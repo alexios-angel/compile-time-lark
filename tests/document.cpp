@@ -1,0 +1,343 @@
+// The ctlark test battery. Compilation IS the test: every claim is a
+// static_assert, so a successful build means a passing suite.
+#include <ctlark.hpp>
+
+using namespace std::string_view_literals;
+
+// ---------------------------------------------------------------------------
+// hello world - lark's canonical first example, and the repr contract
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string hello_grammar = R"(
+start: WORD "," WORD "!"
+WORD: /\w+/
+%ignore " "
+)";
+
+constexpr auto hello = ctlark::parse<hello_grammar, "Hello, World!">();
+
+static_assert(hello.repr() == "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+static_assert(hello.pretty() == "start\n  Hello\n  World\n");
+
+static_assert(hello.data() == "start");
+static_assert(hello.child_count() == 2);
+static_assert(!hello.empty());
+static_assert(hello.is_tree() && !hello.is_token());
+static_assert(decltype(hello)::node_kind == ctlark::kind::tree);
+static_assert(hello.child<0>().is_token());
+static_assert(hello.child<0>().type() == "WORD");
+static_assert(hello.child<0>().value() == "Hello");
+static_assert(hello.child<0>().size() == 5);
+static_assert(hello.child<1>().value() == "World");
+static_assert(hello.child<0>() == "Hello"sv);
+static_assert("World"sv == hello.child<1>());
+static_assert(hello.child<0>().repr() == "Token(WORD, 'Hello')");
+
+// the same parse through the Python-flavoured spelling is the same type
+using hello_parser = ctlark::lark<hello_grammar>;
+static_assert(hello_parser::valid);
+static_assert(hello_parser::error() == "");
+constexpr auto hello2 = hello_parser::parse<"Hello, World!">();
+static_assert(std::is_same_v<decltype(hello), decltype(hello2)>);
+static_assert(hello_parser::matches<"Ahoy, Sailor!">);
+static_assert(!hello_parser::matches<"Hello World!">);
+
+// ---------------------------------------------------------------------------
+// validity as a bool, and what it rejects
+// ---------------------------------------------------------------------------
+
+static_assert(ctlark::grammar_valid<hello_grammar>);
+static_assert(ctlark::is_valid<hello_grammar, "Hi, there!">);
+static_assert(!ctlark::is_valid<hello_grammar, "Hello">);           // parse error
+static_assert(!ctlark::is_valid<hello_grammar, "Hello, W0rld?">);   // lex error: ? matches nothing
+static_assert(!ctlark::is_valid<hello_grammar, "">);
+
+// grammar-text syntax errors
+static constexpr ctll::fixed_string bad_unclosed = "start: (a\n";
+static constexpr ctll::fixed_string bad_quant = "start: *\n";
+static constexpr ctll::fixed_string bad_declare = "%declare A\n";
+static constexpr ctll::fixed_string bad_string = "start: \"a\n";
+static constexpr ctll::fixed_string bad_regex = "A: /a(/\nstart: A\n";
+static constexpr ctll::fixed_string bad_range = "start: \"a\"..\"zz\"\n";
+static_assert(!ctlark::grammar_valid<bad_unclosed>);
+static_assert(!ctlark::grammar_valid<bad_quant>);
+static_assert(!ctlark::grammar_valid<bad_declare>);
+static_assert(!ctlark::grammar_valid<bad_string>);
+static_assert(!ctlark::grammar_valid<bad_regex>);
+static_assert(!ctlark::grammar_valid<bad_range>);
+
+// grammar-structure errors, with a static diagnostic
+static constexpr ctll::fixed_string bad_undefined = "start: missing\n";
+static_assert(!ctlark::grammar_valid<bad_undefined>);
+static_assert(ctlark::grammar_error<bad_undefined>() == "ctlark: reference to an undefined rule");
+
+static constexpr ctll::fixed_string bad_term = "start: A\nA: B\nB: A\n"; // recursive terminal
+static_assert(!ctlark::grammar_valid<bad_term>);
+
+static constexpr ctll::fixed_string bad_import = "start: A\n%import notcommon.A\n";
+static_assert(!ctlark::grammar_valid<bad_import>);
+static_assert(ctlark::grammar_error<bad_import>() == "ctlark: %import supports only common.<NAME>");
+
+static constexpr ctll::fixed_string bad_dup = "a: \"x\"\na: \"y\"\nstart: a\n";
+static_assert(!ctlark::grammar_valid<bad_dup>);
+
+// a missing start rule is caught per parse (the rule may be named)
+static constexpr ctll::fixed_string other_start_g = "thing: \"x\"\n";
+static_assert(ctlark::grammar_valid<other_start_g>);
+static_assert(!ctlark::is_valid<other_start_g, "x">);            // no rule "start"
+static_assert(ctlark::is_valid<other_start_g, "x", "thing">);    // explicit start
+
+// ---------------------------------------------------------------------------
+// the calculator: left recursion, aliases, ? inlining, associativity
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string calc_grammar = R"x(
+?start: expr
+?expr: expr "+" term   -> add
+     | expr "-" term   -> sub
+     | term
+?term: term "*" atom   -> mul
+     | term "/" atom   -> div
+     | atom
+?atom: NUMBER
+     | "(" expr ")"
+NUMBER: /[0-9]+(\.[0-9]+)?/
+%ignore /[ \t]/
+)x";
+using calc = ctlark::lark<calc_grammar>;
+static_assert(calc::valid);
+
+constexpr auto expr = calc::parse<"1 + 2 * (3 - 4) / 5">();
+static_assert(expr.data() == "add");
+static_assert(expr.child<0>().value() == "1");
+static_assert(expr.child<1>().data() == "div");
+static_assert(expr.child<1>().child<0>().data() == "mul");
+static_assert(expr.child<1>().child<0>().child<1>().data() == "sub");
+
+// left recursion gives left associativity: 1-2-3 is (1-2)-3
+constexpr auto assoc = calc::parse<"1-2-3">();
+static_assert(assoc.data() == "sub");
+static_assert(assoc.child<0>().data() == "sub");
+static_assert(assoc.child<1>().value() == "3");
+
+// ? collapses single children all the way down: "42" is just a token
+constexpr auto fortytwo = calc::parse<"42">();
+static_assert(fortytwo.is_token());
+static_assert(fortytwo.value() == "42");
+static_assert(fortytwo.repr() == "Token(NUMBER, '42')");
+
+// ---------------------------------------------------------------------------
+// tree shaping: star splicing, _rules, ! keeping, [maybe], empty rules
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string shape_grammar = R"x(
+start: w* bang? _pair?
+w: WORD
+!bang: "!" WORD
+_pair: "(" WORD ")"
+WORD: /[a-z]+/
+%ignore " "
+)x";
+using shape = ctlark::lark<shape_grammar>;
+static_assert(shape::valid);
+
+constexpr auto shaped = shape::parse<"aa bb !cc (dd)">();
+// w(aa), w(bb), bang(!, cc), dd  -- quantifiers spliced, _pair inlined
+static_assert(shaped.child_count() == 4);
+static_assert(shaped.child<0>().data() == "w");
+static_assert(shaped.child<2>().data() == "bang");
+static_assert(shaped.child<2>().child_count() == 2);            // ! keeps "!"
+static_assert(shaped.child<2>().child<0>().value() == "!");
+static_assert(shaped.child<3>().is_token());                    // spliced from _pair
+static_assert(shaped.child<3>().value() == "dd");
+
+static_assert(shape::parse<"aa">().child_count() == 1);
+static_assert(shape::parse<"">().child_count() == 0);
+static_assert(shape::parse<"">().empty());
+static_assert(shape::parse<"">().repr() == "Tree(start, [])");
+
+// get / count / contains by data name
+static_assert(shaped.contains<"bang">());
+static_assert(!shaped.contains<"nope">());
+static_assert(shaped.count<"w">() == 2);
+static_assert(shaped.get<"bang">().child<1>().value() == "cc");
+
+// for_each_child visits every child with its own type
+constexpr size_t token_children = [] {
+	size_t n = 0;
+	ctlark::for_each_child(shaped, [&](auto child) {
+		if constexpr (decltype(child)::node_kind == ctlark::kind::token) { ++n; }
+	});
+	return n;
+}();
+static_assert(token_children == 1);
+
+// ---------------------------------------------------------------------------
+// ambiguity resolves to the first-listed alternative
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string amb_grammar = R"(
+start: a | b
+a: "x"
+b: "x"
+)";
+constexpr auto amb = ctlark::parse<amb_grammar, "x">();
+static_assert(amb.child<0>().data() == "a");
+
+// ---------------------------------------------------------------------------
+// terminals: priorities, keywords vs patterns, ranges, ci, imports
+// ---------------------------------------------------------------------------
+
+// longest match wins; on a tie a literal beats a pattern (keywords)
+static constexpr ctll::fixed_string kw_grammar = R"(
+start: item+
+?item: "if" -> kw
+     | NAME
+NAME: /[a-z]+/
+%ignore " "
+)";
+constexpr auto kws = ctlark::parse<kw_grammar, "if iffy">();
+static_assert(kws.child<0>().data() == "kw");
+static_assert(kws.child<1>().is_token());
+static_assert(kws.child<1>().value() == "iffy");
+
+// an explicit priority outranks the tie-break
+static constexpr ctll::fixed_string prio_grammar = R"(
+start: T+
+T.2: /a./
+U: /ab/
+%ignore " "
+)";
+constexpr auto prio = ctlark::parse<prio_grammar, "ab">();
+static_assert(prio.child<0>().type() == "T");
+
+// "a".."z" ranges, "..."i case-insensitivity, ~ repetition
+static constexpr ctll::fixed_string misc_grammar = R"(
+start: LETTER BOOL PIN
+LETTER: "a".."f"
+BOOL: "true"i
+PIN: DIGIT ~ 4
+DIGIT: "0".."9"
+%ignore " "
+)";
+using misc = ctlark::lark<misc_grammar>;
+static_assert(misc::valid);
+constexpr auto miscd = misc::parse<"c TRUE 1234">();
+static_assert(miscd.child<0>().value() == "c");
+static_assert(miscd.child<1>().value() == "TRUE");
+static_assert(miscd.child<2>().value() == "1234");
+static_assert(!misc::matches<"g TRUE 1234">);   // out of range
+static_assert(!misc::matches<"c TRUE 123">);    // ~ 4 means exactly 4
+
+// %import common terminals, aliased and listed
+static constexpr ctll::fixed_string imports_grammar = R"(
+start: NAME "=" (SIGNED_NUMBER | ESCAPED_STRING)
+%import common.CNAME -> NAME
+%import common (SIGNED_NUMBER, ESCAPED_STRING, WS)
+%ignore WS
+)";
+using imports = ctlark::lark<imports_grammar>;
+static_assert(imports::valid);
+static_assert(imports::matches<"x_1 = -3.5e2">);
+static_assert(imports::matches<R"(s = "hi \" there")">);
+static_assert(!imports::matches<"1x = 2">);
+
+// keyword merging: a literal in a rule reuses the terminal defined as
+// that literal, so the token keeps its name
+static constexpr ctll::fixed_string merge_grammar = R"(
+start: "let"
+LET: "let"
+)";
+constexpr auto merged = ctlark::parse<merge_grammar, "let">();
+static_assert(merged.child_count() == 1);  // named terminals are kept
+static_assert(merged.child<0>().type() == "LET");
+
+// _TERMINALS are filtered like anonymous ones
+static constexpr ctll::fixed_string uterm_grammar = R"(
+start: WORD _NL WORD
+_NL: /\n/
+WORD: /[a-z]+/
+)";
+constexpr auto uterm = ctlark::parse<uterm_grammar, "ab\ncd">();
+static_assert(uterm.child_count() == 2);
+
+// ---------------------------------------------------------------------------
+// regex subset: classes, escapes, dot, alternation, {n,m}, flags
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string rx_grammar = R"x(
+start: T+
+T: /[a-c]x?(y|z){1,2}|\d\.\w/s
+%ignore " "
+)x";
+using rx = ctlark::lark<rx_grammar>;
+static_assert(rx::valid);
+static_assert(rx::matches<"axy">);
+static_assert(rx::matches<"byz azz">);
+static_assert(rx::matches<"1.a">);
+static_assert(!rx::matches<"dxy">);
+static_assert(!rx::matches<"1_a">);
+
+// multi-line content and comments in the grammar text itself
+static constexpr ctll::fixed_string commented_grammar = R"(
+// a grammar with comments
+start: word          // trailing comment
+     | word word     // two words
+
+word: /[a-z]+/       // the word rule
+%ignore " "
+)";
+static_assert(ctlark::grammar_valid<commented_grammar>);
+static_assert(ctlark::is_valid<commented_grammar, "one two">);
+
+// ---------------------------------------------------------------------------
+// a real grammar: JSON, from the lark tutorial
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string json_grammar = R"(
+?value: dict
+      | list
+      | ESCAPED_STRING -> string
+      | SIGNED_NUMBER  -> number
+      | "true"         -> true
+      | "false"        -> false
+      | "null"         -> null
+
+list: "[" [value ("," value)*] "]"
+dict: "{" [pair ("," pair)*] "}"
+pair: ESCAPED_STRING ":" value
+
+%import common.ESCAPED_STRING
+%import common.SIGNED_NUMBER
+%import common.WS
+%ignore WS
+)";
+using json = ctlark::lark<json_grammar>;
+static_assert(json::valid);
+
+constexpr auto jdoc = json::parse<R"({"name": "ctlark", "tags": ["fast", true], "n": -42.5})", "value">();
+static_assert(jdoc.data() == "dict");
+static_assert(jdoc.count<"pair">() == 3);
+static_assert(jdoc.child<0>().child<0>().value() == R"("name")");
+static_assert(jdoc.child<1>().child<1>().data() == "list");
+static_assert(jdoc.child<1>().child<1>().child<1>().data() == "true");
+static_assert(jdoc.child<2>().child<1>().child<0>().value() == "-42.5");
+static_assert(json::matches<"[]", "value">);
+static_assert(json::matches<"[1, [2, {}], \"x\"]", "value">);
+static_assert(!json::matches<"[1,]", "value">);
+static_assert(!json::matches<"{1: 2}", "value">);
+
+// ---------------------------------------------------------------------------
+// repr escaping
+// ---------------------------------------------------------------------------
+
+static constexpr ctll::fixed_string quote_grammar = R"(
+start: S
+S: /'[^']*'/
+)";
+constexpr auto quoted = ctlark::parse<quote_grammar, "'x'">();
+static_assert(quoted.repr() == R"x(Tree(start, [Token(S, '\'x\'')]))x");
+
+int main() {
+	return hello.repr().size() > 0 ? 0 : 1;
+}

@@ -1,0 +1,11915 @@
+/*
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+    1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+    2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+    3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+    4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+    5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+    6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+    7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+    8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+    9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+    END OF TERMS AND CONDITIONS
+
+    APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+    Copyright [yyyy] [name of copyright owner]
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+
+--- LLVM Exceptions to the Apache 2.0 License ----
+
+As an exception, if, as a result of your compiling your source code, portions
+of this Software are embedded into an Object form of such source code, you
+may redistribute such embedded portions in such Object form without complying
+with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+
+In addition, if you combine or link compiled forms of this Software with
+software that is licensed under the GPLv2 ("Combined Software") and if a
+court of competent jurisdiction determines that the patent provision (Section
+3), the indemnity provision (Section 9) or other Section of the License
+conflicts with the conditions of the GPLv2, you may retroactively and
+prospectively choose to deem waived or otherwise exclude such Section(s) of
+the License, but only in their entirety and only with respect to the Combined
+Software.
+*/
+#ifndef CTLARK__HPP
+#define CTLARK__HPP
+
+#ifndef CTLL__PARSER__HPP
+#define CTLL__PARSER__HPP
+
+#ifndef CTLL__FIXED_STRING__GPP
+#define CTLL__FIXED_STRING__GPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <utility>
+#include <cstddef>
+#include <string_view>
+#include <array>
+#include <cstdint>
+#include <iosfwd>
+#endif
+
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+
+namespace ctll {
+
+struct length_value_t {
+	uint32_t value;
+	uint8_t length;
+};
+
+constexpr length_value_t length_and_value_of_utf8_code_point(uint8_t first_unit) noexcept {
+	if ((first_unit & 0b1000'0000) == 0b0000'0000) return {static_cast<uint32_t>(first_unit), 1};
+	else if ((first_unit & 0b1110'0000) == 0b1100'0000) return {static_cast<uint32_t>(first_unit & 0b0001'1111), 2};
+	else if ((first_unit & 0b1111'0000) == 0b1110'0000) return {static_cast<uint32_t>(first_unit & 0b0000'1111), 3};
+	else if ((first_unit & 0b1111'1000) == 0b1111'0000) return {static_cast<uint32_t>(first_unit & 0b0000'0111), 4};
+	else if ((first_unit & 0b1111'1100) == 0b1111'1000) return {static_cast<uint32_t>(first_unit & 0b0000'0011), 5};
+	else if ((first_unit & 0b1111'1100) == 0b1111'1100) return {static_cast<uint32_t>(first_unit & 0b0000'0001), 6};
+	else return {0, 0};
+}
+
+constexpr char32_t value_of_trailing_utf8_code_point(uint8_t unit, bool & correct) noexcept {
+	if ((unit & 0b1100'0000) == 0b1000'0000) return unit & 0b0011'1111;
+	else {
+		correct = false;
+		return 0;
+	}
+}
+
+constexpr length_value_t length_and_value_of_utf16_code_point(uint16_t first_unit) noexcept {
+	if ((first_unit & 0b1111110000000000) == 0b1101'1000'0000'0000) return {static_cast<uint32_t>(first_unit & 0b0000001111111111), 2};
+	else return {first_unit, 1};
+}
+
+struct construct_from_pointer_t { };
+
+constexpr auto construct_from_pointer = construct_from_pointer_t{};
+
+template <typename> inline constexpr bool always_false_v = false;
+
+// A general purpose compile-time string.
+//
+// The content is stored as UTF-32 code points: construction from char8_t
+// (and, with CTRE_STRING_IS_UTF8, from char) decodes UTF-8, construction
+// from char16_t decodes UTF-16, and wchar_t/char32_t units are taken as
+// code points. `N` is the capacity in input code units; `size()` is the
+// decoded length, which can be smaller. A malformed encoding doesn't fail
+// the compilation by itself, it just sets `correct()` to false.
+//
+// The type is structural (all members public), so values can be used as
+// non-type template parameters in C++20.
+CTLL_EXPORT template <size_t N> struct fixed_string {
+	using value_type = char32_t;
+	using size_type = size_t;
+	using const_reference = const char32_t &;
+	using const_iterator = const char32_t *;
+	using iterator = const_iterator;
+
+	static constexpr size_t npos = static_cast<size_t>(-1);
+
+	char32_t content[N ? N : 1] = {};
+	size_t real_size{0};
+	bool correct_flag{true};
+
+	constexpr fixed_string() noexcept = default;
+
+	template <typename T> constexpr fixed_string(construct_from_pointer_t, const T * input) noexcept {
+		if constexpr (std::is_same_v<T, char>) {
+			#ifdef CTRE_STRING_IS_UTF8
+				size_t out{0};
+				for (size_t i{0}; i < N; ++i) {
+					length_value_t info = length_and_value_of_utf8_code_point(input[i]);
+					switch (info.length) {
+						case 6:
+							if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+							[[fallthrough]];
+						case 5:
+							if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+							[[fallthrough]];
+						case 4:
+							if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+							[[fallthrough]];
+						case 3:
+							if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+							[[fallthrough]];
+						case 2:
+							if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+							[[fallthrough]];
+						case 1:
+							content[out++] = static_cast<char32_t>(info.value);
+							real_size++;
+							break;
+						default:
+							correct_flag = false;
+							return;
+					}
+				}
+			#else
+				for (size_t i{0}; i < N; ++i) {
+					content[i] = static_cast<uint8_t>(input[i]);
+					real_size++;
+				}
+			#endif
+#if defined(__cpp_char8_t)
+		} else if constexpr (std::is_same_v<T, char8_t>) {
+			size_t out{0};
+			for (size_t i{0}; i < N; ++i) {
+				length_value_t info = length_and_value_of_utf8_code_point(input[i]);
+				switch (info.length) {
+					case 6:
+						if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+						[[fallthrough]];
+					case 5:
+						if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+						[[fallthrough]];
+					case 4:
+						if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+						[[fallthrough]];
+					case 3:
+						if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+						[[fallthrough]];
+					case 2:
+						if (++i < N) info.value = (info.value << 6) | value_of_trailing_utf8_code_point(input[i], correct_flag);
+						[[fallthrough]];
+					case 1:
+						content[out++] = static_cast<char32_t>(info.value);
+						real_size++;
+						break;
+					default:
+						correct_flag = false;
+						return;
+				}
+			}
+#endif
+		} else if constexpr (std::is_same_v<T, char16_t>) {
+			size_t out{0};
+			for (size_t i{0}; i < N; ++i) {
+				length_value_t info = length_and_value_of_utf16_code_point(input[i]);
+				if (info.length == 2) {
+					if (++i < N) {
+						if ((input[i] & 0b1111'1100'0000'0000) == 0b1101'1100'0000'0000) {
+							content[out++] = ((info.value << 10) | (input[i] & 0b0000'0011'1111'1111)) + 0x10000;
+						} else {
+							correct_flag = false;
+							break;
+						}
+					}
+				} else {
+					content[out++] = info.value;
+				}
+			}
+			real_size = out;
+		} else if constexpr (std::is_same_v<T, wchar_t> || std::is_same_v<T, char32_t>) {
+			for (size_t i{0}; i < N; ++i) {
+				content[i] = static_cast<char32_t>(input[i]);
+				real_size++;
+			}
+		} else {
+			static_assert(always_false_v<T>, "ctll::fixed_string must be constructed from a character type (char, char8_t, char16_t, char32_t, wchar_t)");
+		}
+	}
+
+	template <typename T> constexpr fixed_string(const std::array<T, N> & in) noexcept: fixed_string{construct_from_pointer, in.data()} { }
+	template <typename T> constexpr fixed_string(const T (&input)[N+1]) noexcept: fixed_string{construct_from_pointer, input} { }
+
+	constexpr fixed_string(const fixed_string & other) noexcept {
+		for (size_t i{0}; i < N; ++i) {
+			content[i] = other.content[i];
+		}
+		real_size = other.real_size;
+		correct_flag = other.correct_flag;
+	}
+	constexpr fixed_string & operator=(const fixed_string & other) noexcept {
+		for (size_t i{0}; i < N; ++i) {
+			content[i] = other.content[i];
+		}
+		real_size = other.real_size;
+		correct_flag = other.correct_flag;
+		return *this;
+	}
+
+	// observers
+	constexpr bool correct() const noexcept {
+		return correct_flag;
+	}
+	constexpr size_t size() const noexcept {
+		return real_size;
+	}
+	constexpr size_t length() const noexcept {
+		return real_size;
+	}
+	static constexpr size_t max_size() noexcept {
+		return N;
+	}
+	static constexpr size_t capacity() noexcept {
+		return N;
+	}
+	constexpr bool empty() const noexcept {
+		return real_size == 0;
+	}
+
+	// element access
+	constexpr const char32_t * data() const noexcept {
+		return content;
+	}
+	constexpr const char32_t * begin() const noexcept {
+		return content;
+	}
+	constexpr const char32_t * end() const noexcept {
+		return content + size();
+	}
+	constexpr const char32_t * cbegin() const noexcept {
+		return begin();
+	}
+	constexpr const char32_t * cend() const noexcept {
+		return end();
+	}
+	constexpr char32_t operator[](size_t i) const noexcept {
+		return content[i];
+	}
+	constexpr char32_t front() const noexcept {
+		return content[0];
+	}
+	constexpr char32_t back() const noexcept {
+		return content[real_size - 1];
+	}
+
+	// conversion
+	constexpr std::basic_string_view<char32_t> view() const noexcept {
+		return std::basic_string_view<char32_t>{content, size()};
+	}
+	constexpr operator std::basic_string_view<char32_t>() const noexcept {
+		return view();
+	}
+
+	// comparison
+	template <size_t M> constexpr bool is_same_as(const fixed_string<M> & rhs) const noexcept {
+		if (real_size != rhs.size()) return false;
+		for (size_t i{0}; i != real_size; ++i) {
+			if (content[i] != rhs[i]) return false;
+		}
+		return true;
+	}
+	// three-way lexicographical comparison, ala std::basic_string_view::compare
+	template <size_t M> constexpr int compare(const fixed_string<M> & rhs) const noexcept {
+		const size_t common = real_size < rhs.size() ? real_size : rhs.size();
+		for (size_t i{0}; i != common; ++i) {
+			if (content[i] < rhs[i]) return -1;
+			if (content[i] > rhs[i]) return 1;
+		}
+		if (real_size < rhs.size()) return -1;
+		if (real_size > rhs.size()) return 1;
+		return 0;
+	}
+
+	// search
+	template <size_t M> constexpr size_t find(const fixed_string<M> & needle, size_t pos = 0) const noexcept {
+		if (pos > real_size) return npos;
+		if (needle.size() > real_size) return npos;
+		for (size_t i{pos}; i + needle.size() <= real_size; ++i) {
+			bool found = true;
+			for (size_t j{0}; j != needle.size(); ++j) {
+				if (content[i + j] != needle[j]) {
+					found = false;
+					break;
+				}
+			}
+			if (found) return i;
+		}
+		return npos;
+	}
+	constexpr size_t find(char32_t needle, size_t pos = 0) const noexcept {
+		for (size_t i{pos}; i < real_size; ++i) {
+			if (content[i] == needle) return i;
+		}
+		return npos;
+	}
+	template <size_t M> constexpr bool contains(const fixed_string<M> & needle) const noexcept {
+		return find(needle) != npos;
+	}
+	constexpr bool contains(char32_t needle) const noexcept {
+		return find(needle) != npos;
+	}
+	template <size_t M> constexpr bool starts_with(const fixed_string<M> & prefix) const noexcept {
+		if (prefix.size() > real_size) return false;
+		for (size_t i{0}; i != prefix.size(); ++i) {
+			if (content[i] != prefix[i]) return false;
+		}
+		return true;
+	}
+	constexpr bool starts_with(char32_t c) const noexcept {
+		return real_size != 0 && content[0] == c;
+	}
+	template <size_t M> constexpr bool ends_with(const fixed_string<M> & suffix) const noexcept {
+		if (suffix.size() > real_size) return false;
+		const size_t offset = real_size - suffix.size();
+		for (size_t i{0}; i != suffix.size(); ++i) {
+			if (content[offset + i] != suffix[i]) return false;
+		}
+		return true;
+	}
+	constexpr bool ends_with(char32_t c) const noexcept {
+		return real_size != 0 && content[real_size - 1] == c;
+	}
+
+	// substring: capacity is computed at compile time, content is clamped
+	// to the decoded size
+	template <size_t Pos, size_t Count = npos> constexpr auto substr() const noexcept {
+		constexpr size_t available_capacity = (Pos < N) ? (N - Pos) : 0;
+		constexpr size_t result_capacity = (Count < available_capacity) ? Count : available_capacity;
+		fixed_string<result_capacity> result;
+		size_t out{0};
+		for (size_t i{Pos}; i < real_size && out != result_capacity; ++i, ++out) {
+			result.content[out] = content[i];
+		}
+		result.real_size = out;
+		result.correct_flag = correct_flag;
+		return result;
+	}
+};
+
+template <typename CharT, size_t N> fixed_string(const CharT (&)[N]) -> fixed_string<N-1>;
+template <typename CharT, size_t N> fixed_string(const std::array<CharT,N> &) -> fixed_string<N>;
+
+template <size_t N> fixed_string(fixed_string<N>) -> fixed_string<N>;
+
+// equality (works across different capacities; compares decoded content)
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator==(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return lhs.is_same_as(rhs);
+}
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator!=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return !lhs.is_same_as(rhs);
+}
+CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr bool operator==(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+	return lhs.is_same_as(fixed_string<M-1>(rhs));
+}
+CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr bool operator!=(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+	return !lhs.is_same_as(fixed_string<M-1>(rhs));
+}
+CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr bool operator==(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+	return rhs.is_same_as(fixed_string<M-1>(lhs));
+}
+CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr bool operator!=(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+	return !rhs.is_same_as(fixed_string<M-1>(lhs));
+}
+
+// lexicographical ordering
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator<(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return lhs.compare(rhs) < 0;
+}
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator<=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return lhs.compare(rhs) <= 0;
+}
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator>(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return lhs.compare(rhs) > 0;
+}
+CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator>=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	return lhs.compare(rhs) >= 0;
+}
+
+// concatenation
+CTLL_EXPORT template <size_t A, size_t B> constexpr auto operator+(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+	fixed_string<A + B> result;
+	size_t out{0};
+	for (size_t i{0}; i != lhs.size(); ++i) {
+		result.content[out++] = lhs[i];
+	}
+	for (size_t i{0}; i != rhs.size(); ++i) {
+		result.content[out++] = rhs[i];
+	}
+	result.real_size = out;
+	result.correct_flag = lhs.correct() && rhs.correct();
+	return result;
+}
+CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr auto operator+(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+	return lhs + fixed_string<M-1>(rhs);
+}
+CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr auto operator+(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+	return fixed_string<M-1>(lhs) + rhs;
+}
+
+// iostream interoperability: the content is encoded as UTF-8 and written
+// with a single formatted output operation (so padding/width apply once)
+CTLL_EXPORT template <typename Traits, size_t N> std::basic_ostream<char, Traits> & operator<<(std::basic_ostream<char, Traits> & stream, const fixed_string<N> & string) {
+	char buffer[4 * (N ? N : 1)];
+	size_t out{0};
+	for (size_t i{0}; i != string.size(); ++i) {
+		const char32_t cp = string[i];
+		if (cp < 0x80) {
+			buffer[out++] = static_cast<char>(cp);
+		} else if (cp < 0x800) {
+			buffer[out++] = static_cast<char>(0xC0 | (cp >> 6));
+			buffer[out++] = static_cast<char>(0x80 | (cp & 0x3F));
+		} else if (cp < 0x10000) {
+			buffer[out++] = static_cast<char>(0xE0 | (cp >> 12));
+			buffer[out++] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+			buffer[out++] = static_cast<char>(0x80 | (cp & 0x3F));
+		} else {
+			buffer[out++] = static_cast<char>(0xF0 | (cp >> 18));
+			buffer[out++] = static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+			buffer[out++] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+			buffer[out++] = static_cast<char>(0x80 | (cp & 0x3F));
+		}
+	}
+	return stream << std::basic_string_view<char, Traits>(buffer, out);
+}
+
+}
+
+#endif
+
+#ifndef CTLL__TYPE_STACK__HPP
+#define CTLL__TYPE_STACK__HPP
+
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+
+namespace ctll {
+
+template <typename... Ts> struct list { };
+	
+struct _nothing { };
+
+using empty_list = list<>;
+
+// calculate size of list content
+template <typename... Ts> constexpr auto size(list<Ts...>) noexcept { return sizeof...(Ts); }
+
+	
+// check if the list is empty
+template <typename... Ts> constexpr bool empty(list<Ts...>) noexcept { return false; }
+constexpr bool empty(empty_list) { return true; }
+
+// concat two lists together left to right
+template <typename... As, typename... Bs> constexpr auto concat(list<As...>, list<Bs...>) noexcept -> list<As..., Bs...> { return {}; }
+
+// push something to the front of a list
+template <typename T, typename... As> constexpr auto push_front(T, list<As...>) noexcept -> list<T, As...> { return {}; }
+
+// pop element from the front of a list
+template <typename T, typename... As> constexpr auto pop_front(list<T, As...>) noexcept -> list<As...> { return {}; }
+constexpr auto pop_front(empty_list) -> empty_list;
+
+// pop element from the front of a list and return new typelist too
+template <typename Front, typename List> struct list_pop_pair {
+	Front front{};
+	List list{};
+	constexpr list_pop_pair() = default;
+};
+
+template <typename Head, typename... As, typename T = _nothing> constexpr auto pop_and_get_front(list<Head, As...>, T = T()) noexcept -> list_pop_pair<Head, list<As...>> { return {}; }
+template <typename T = _nothing> constexpr auto pop_and_get_front(empty_list, T = T()) noexcept -> list_pop_pair<T, empty_list> { return {}; }
+
+// return front of the list
+template <typename Head, typename... As, typename T = _nothing> constexpr auto front(list<Head, As...>, T = T()) noexcept -> Head { return {}; }
+template <typename T = _nothing> constexpr auto front(empty_list, T = T()) noexcept -> T { return {}; }
+
+// rotate list
+template <typename T> struct rotate_item {
+	template <typename... Ts> friend constexpr auto operator+(list<Ts...>, rotate_item<T>) noexcept -> list<T, Ts...> { return {}; }
+};
+
+template <typename... Ts> constexpr auto rotate(list<Ts...>) -> decltype((list<>{} + ... + rotate_item<Ts>{})) {
+	return {};
+}
+
+// set operations
+template <typename T> struct item_matcher {
+	struct not_selected {
+		template <typename... Ts> friend constexpr auto operator+(list<Ts...>, not_selected) -> list<Ts...>;
+	};
+	template <typename Y> struct wrapper {
+		template <typename... Ts> friend constexpr auto operator+(list<Ts...>, wrapper<Y>) -> list<Ts...,Y>;
+	};
+
+	static constexpr auto check(T) { return std::true_type{}; }
+	static constexpr auto check(...) { return std::false_type{}; }
+	static constexpr auto select(T) { return not_selected{}; }
+	template <typename Y> static constexpr auto select(Y) { return wrapper<Y>{}; }
+};
+
+template <typename T, typename... Ts> constexpr bool exists_in(T, list<Ts...>) noexcept {
+	return (item_matcher<T>::check(Ts{}) || ... || false);
+}
+
+template <typename T, typename... Ts> constexpr auto add_item(T item, list<Ts...> l) noexcept {
+	if constexpr (exists_in(item, l)) {
+		return l;
+	} else {
+		return list<Ts..., T>{};
+	}
+}
+
+template <typename T, typename... Ts> constexpr auto remove_item(T, list<Ts...>) noexcept {
+	item_matcher<T> matcher;
+	return decltype((list<>{} + ... + matcher.select(Ts{}))){};
+}
+
+}
+
+#endif
+
+#ifndef CTLL__GRAMMARS__HPP
+#define CTLL__GRAMMARS__HPP
+
+namespace ctll {
+
+// terminal type representing symbol / character of any type
+template <auto v> struct term {
+	static constexpr auto value = v;
+};
+
+// epsilon = nothing on input tape
+// also used as an command for parsing means "do nothing"
+struct epsilon {
+	static constexpr auto value = '-';
+};
+
+// empty_stack_symbol = nothing on stack
+struct empty_stack_symbol {};
+
+// push<T...> is alias to list<T...>
+template <typename... Ts> using push = list<Ts...>;
+
+// accept/reject type for controlling output of LL1 machine
+struct accept { constexpr explicit operator bool() noexcept { return true; } };
+struct reject { constexpr explicit operator bool() noexcept { return false; } };
+
+// action type, every action item in grammar must inherit from
+struct action { 
+	struct action_tag { };
+};
+
+// move one character forward and pop it from stack command
+struct pop_input {
+	struct pop_input_tag { };
+};
+
+// additional overloads for type list
+template <typename... Ts> constexpr auto push_front(pop_input, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... Ts> constexpr auto push_front(epsilon, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... As, typename... Bs> constexpr auto push_front(list<As...>, list<Bs...>) -> list<As..., Bs...> { return {}; }
+
+template <typename T, typename... As> constexpr auto pop_front_and_push_front(T item, list<As...> l) {
+	return push_front(item, pop_front(l));
+}
+
+// SPECIAL matching types for nicer grammars
+
+// match any term
+struct anything {
+	constexpr inline anything() noexcept { }
+	template <auto V> constexpr anything(term<V>) noexcept;
+};
+
+// match range of term A-B
+template <auto A, decltype(A) B> struct range {
+	constexpr inline range() noexcept { }
+	//template <auto V> constexpr range(term<V>) noexcept requires (A <= V) && (V <= B);
+	template <auto V, typename = std::enable_if_t<(A <= V) && (V <= B)>> constexpr range(term<V>) noexcept;
+};
+
+#ifdef __EDG__
+template <auto V, auto... Set> struct contains {
+	static constexpr bool value = ((Set == V) || ... || false);
+};
+#endif
+
+// match terms defined in set
+template <auto... Def> struct set {
+	constexpr inline set() noexcept { }
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<contains<V, Def...>::value>> constexpr set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<((Def == V) || ... || false)>> constexpr set(term<V>) noexcept;
+	#endif
+};
+
+// match terms not defined in set
+template <auto... Def> struct neg_set {
+	constexpr inline neg_set() noexcept { }
+	
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<!contains<V, Def...>::value>> constexpr neg_set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<!((Def == V) || ... || false)>> constexpr neg_set(term<V>) noexcept;
+	#endif
+};
+
+// AUGMENTED grammar which completes user-defined grammar for all other cases
+template <typename Grammar> struct augment_grammar: public Grammar {
+	// start nonterminal is defined in parent type
+	using typename Grammar::_start; 
+	
+	// grammar rules are inherited from Grammar parent type
+	using Grammar::rule; 
+	
+	// term on stack and on input means pop_input;
+	template <auto A> static constexpr auto rule(term<A>, term<A>) -> ctll::pop_input;
+	
+	// if the type on stack (range, set, neg_set, anything) is constructible from the terminal => pop_input
+	template <typename Expected, auto V> static constexpr auto rule(Expected, term<V>) -> std::enable_if_t<std::is_constructible_v<Expected, term<V>>, ctll::pop_input>;
+	
+	// empty stack and empty input means we are accepting 
+	static constexpr auto rule(empty_stack_symbol, epsilon) -> ctll::accept;
+	
+	// not matching anything else => reject
+	static constexpr auto rule(...) -> ctll::reject;
+	
+	// start stack is just a list<Grammar::_start>;
+	using start_stack = list<typename Grammar::_start>;
+};
+
+}
+
+#endif
+
+#ifndef CTLL__ACTIONS__HPP
+#define CTLL__ACTIONS__HPP
+
+namespace ctll {
+	struct empty_subject { };
+	
+	struct empty_actions {
+		// dummy operator so using Actions::operator() later will not give error
+		template <typename Action, typename InputSymbol, typename Subject> static constexpr auto apply(Action, InputSymbol, Subject subject) {
+			return subject;
+		}
+	};
+	
+	template <typename Actions> struct identity: public Actions {
+		using Actions::apply;
+		// allow empty_subject to exists
+		template <typename Action, auto V> constexpr static auto apply(Action, term<V>, empty_subject) -> empty_subject { return {}; }
+		template <typename Action> constexpr static auto apply(Action, epsilon, empty_subject) -> empty_subject { return {}; }	
+	};
+	
+	template <typename Actions> struct ignore_unknown: public Actions {
+		using Actions::apply;
+		// allow flow thru unknown actions
+		template <typename Action, auto V, typename Subject> constexpr static auto apply(Action, term<V>, Subject) -> Subject { return {}; }
+		template <typename Action, typename Subject> constexpr static auto apply(Action, epsilon, Subject) -> Subject { return {}; }	
+	};
+}
+
+#endif
+
+#ifndef CTLL_IN_A_MODULE
+#include <limits>
+#endif
+
+namespace ctll {
+
+enum class decision {
+	reject,
+	accept,
+	undecided
+};
+
+struct placeholder { };
+
+template <size_t> using index_placeholder = placeholder;
+
+#if CTLL_CNTTP_COMPILER_CHECK
+template <typename Grammar, ctll::fixed_string input, typename ActionSelector = empty_actions, bool IgnoreUnknownActions = false> struct parser { // in c++20
+#else
+template <typename Grammar, const auto & input, typename ActionSelector = empty_actions, bool IgnoreUnknownActions = false> struct parser {
+#endif
+	
+	#ifdef __GNUC__ // workaround to GCC bug
+		#if CTLL_CNTTP_COMPILER_CHECK
+		static constexpr auto _input = input;  // c++20 mode
+		#else
+		static constexpr auto & _input = input; // c++17 mode
+		#endif
+	#else
+		static constexpr auto _input = input; // everyone else
+	#endif
+
+	using Actions = ctll::conditional<IgnoreUnknownActions, ignore_unknown<ActionSelector>, identity<ActionSelector>>;
+	using grammar = augment_grammar<Grammar>;
+	
+	template <size_t Pos, typename Stack, typename Subject, decision Decision> struct results {
+	
+		static constexpr bool is_correct = Decision == decision::accept;
+	
+		constexpr inline CTLL_FORCE_INLINE operator bool() const noexcept {
+			return is_correct;
+		}
+		
+		#ifdef __GNUC__ // workaround to GCC bug
+			#if CTLL_CNTTP_COMPILER_CHECK
+			static constexpr auto _input = input;  // c++20 mode
+			#else
+			static constexpr auto & _input = input; // c++17 mode
+			#endif
+		#else
+			static constexpr auto _input = input; // everyone else
+		#endif
+	
+		using output_type = Subject;
+		static constexpr size_t position = Pos;
+    
+		constexpr auto operator+(placeholder) const noexcept {
+			if constexpr (Decision == decision::undecided) {
+				// parse for current char (RPos) with previous stack and subject :)
+				return parser<Grammar, _input, ActionSelector, IgnoreUnknownActions>::template decide<Pos, Stack, Subject>({}, {});
+			} else {
+				// if there is decision already => just push it to the end of fold expression
+				return *this;
+			}
+		}
+	};
+	
+	template <size_t Pos> static constexpr auto get_current_term() noexcept {
+		if constexpr (Pos < input.size()) {
+			constexpr auto value = input[Pos];
+			if constexpr (value <= static_cast<decltype(value)>((std::numeric_limits<char>::max)())) {
+				return term<static_cast<char>(value)>{};
+			} else {
+				return term<value>{};
+			}
+			
+		} else {
+			// return epsilon if we are past the input
+			return epsilon{};
+		}
+	}
+	template <size_t Pos> static constexpr auto get_previous_term() noexcept {
+		if constexpr (Pos == 0) {
+			// there is no previous character on input if we are on start
+			return epsilon{};
+		} else if constexpr ((Pos-1) < input.size()) {
+			constexpr auto value = input[Pos-1];
+			if constexpr (value <= static_cast<decltype(value)>((std::numeric_limits<char>::max)())) {
+				return term<static_cast<char>(value)>{};
+			} else {
+				return term<value>{};
+			}
+		} else {
+			return epsilon{};
+		}
+	}
+	// if rule is accept => return true and subject
+	template <size_t Pos, typename Terminal, typename Stack, typename Subject> 
+	static constexpr auto move(ctll::accept, Terminal, Stack, Subject) noexcept {
+		return typename parser<Grammar, _input, ActionSelector, IgnoreUnknownActions>::template results<Pos, Stack, Subject, decision::accept>();
+	}
+	// if rule is reject => return false and subject
+	template <size_t Pos, typename Terminal, typename Stack, typename Subject>
+	static constexpr auto move(ctll::reject, Terminal, Stack, Subject) noexcept {
+		return typename parser<Grammar, _input, ActionSelector, IgnoreUnknownActions>::template results<Pos, Stack, Subject, decision::reject>();
+	}
+	// if rule is pop_input => move to next character
+	template <size_t Pos, typename Terminal, typename Stack, typename Subject>
+	static constexpr auto move(ctll::pop_input, Terminal, Stack, Subject) noexcept {
+		return typename parser<Grammar, _input, ActionSelector, IgnoreUnknownActions>::template results<Pos+1, Stack, Subject, decision::undecided>();
+	}
+	// if rule is string => push it to the front of stack
+	template <size_t Pos, typename... Content, typename Terminal, typename Stack, typename Subject>
+	static constexpr auto move(push<Content...> string, Terminal, Stack stack, Subject subject) noexcept {
+		return decide<Pos>(push_front(string, stack), subject);
+	}
+	// if rule is epsilon (empty string) => continue
+	template <size_t Pos, typename Terminal, typename Stack, typename Subject>
+	static constexpr auto move(epsilon, Terminal, Stack stack, Subject subject) noexcept {
+		return decide<Pos>(stack, subject);
+	}
+	// if rule is string with current character at the beginning (term<V>) => move to next character 
+	// and push string without the character (quick LL(1))
+	template <size_t Pos, auto V, typename... Content, typename Stack, typename Subject>
+	static constexpr auto move(push<term<V>, Content...>, term<V>, Stack stack, Subject) noexcept {
+		constexpr auto local_input = input;
+		return typename parser<Grammar, local_input, ActionSelector, IgnoreUnknownActions>::template results<Pos+1, decltype(push_front(list<Content...>(), stack)), Subject, decision::undecided>();
+	}
+	// if rule is string with any character at the beginning (compatible with current term<T>) => move to next character 
+	// and push string without the character (quick LL(1))
+	template <size_t Pos, auto V, typename... Content, auto T, typename Stack, typename Subject>
+	static constexpr auto move(push<anything, Content...>, term<T>, Stack stack, Subject) noexcept {
+		constexpr auto local_input = input;
+		return typename parser<Grammar, local_input, ActionSelector, IgnoreUnknownActions>::template results<Pos+1, decltype(push_front(list<Content...>(), stack)), Subject, decision::undecided>();
+	}
+	// decide if we need to take action or move
+	template <size_t Pos, typename Stack, typename Subject> static constexpr auto decide(Stack previous_stack, Subject previous_subject) noexcept {
+		// each call means we pop something from stack
+		auto top_symbol = decltype(ctll::front(previous_stack, empty_stack_symbol()))();
+		// gcc pedantic warning
+		[[maybe_unused]] auto stack = decltype(ctll::pop_front(previous_stack))();
+		
+		// in case top_symbol is action type (apply it on previous subject and get new one)
+		if constexpr (std::is_base_of_v<ctll::action, decltype(top_symbol)>) {
+			auto subject = Actions::apply(top_symbol, get_previous_term<Pos>(), previous_subject);
+			
+			// in case that semantic action is error => reject input
+			if constexpr (std::is_same_v<ctll::reject, decltype(subject)>) {
+				return typename parser<Grammar, _input, ActionSelector, IgnoreUnknownActions>::template results<Pos, Stack, Subject, decision::reject>();
+			} else {
+				return decide<Pos>(stack, subject);
+			}
+		} else {
+			// all other cases are ordinary for LL(1) parser
+			auto current_term = get_current_term<Pos>();
+			auto rule = decltype(grammar::rule(top_symbol,current_term))();
+			return move<Pos>(rule, current_term, stack, previous_subject);
+		}
+	}
+	
+	// trampolines with folded expression
+	template <typename Subject, size_t... Pos> static constexpr auto trampoline_decide(Subject, std::index_sequence<Pos...>) noexcept {
+		// parse everything for first char and than for next and next ...
+		// Pos+1 is needed as we want to finish calculation with epsilons on stack
+		auto v = (decide<0, typename grammar::start_stack, Subject>({}, {}) + ... + index_placeholder<Pos+1>());
+		return v;
+	}
+	
+	template <typename Subject = empty_subject> static constexpr auto trampoline_decide(Subject subject = {}) noexcept {
+		// there will be no recursion, just sequence long as the input
+		return trampoline_decide(subject, std::make_index_sequence<input.size()>());
+	}
+	
+	template <typename Subject = empty_subject> using output = decltype(trampoline_decide<Subject>());
+	template <typename Subject = empty_subject> static inline constexpr bool correct_with = trampoline_decide<Subject>();
+
+};
+
+} // end of ctll namespace
+
+#endif
+
+#ifndef CTLARK__LARK__HPP
+#define CTLARK__LARK__HPP
+
+// THIS FILE WAS GENERATED BY TABLEWRIGHT TOOL, DO NOT MODIFY THIS FILE
+
+#ifndef CTLL__GRAMMARS__HPP
+#define CTLL__GRAMMARS__HPP
+
+namespace ctll {
+
+// terminal type representing symbol / character of any type
+template <auto v> struct term {
+	static constexpr auto value = v;
+};
+
+// epsilon = nothing on input tape
+// also used as an command for parsing means "do nothing"
+struct epsilon {
+	static constexpr auto value = '-';
+};
+
+// empty_stack_symbol = nothing on stack
+struct empty_stack_symbol {};
+
+// push<T...> is alias to list<T...>
+template <typename... Ts> using push = list<Ts...>;
+
+// accept/reject type for controlling output of LL1 machine
+struct accept { constexpr explicit operator bool() noexcept { return true; } };
+struct reject { constexpr explicit operator bool() noexcept { return false; } };
+
+// action type, every action item in grammar must inherit from
+struct action { 
+	struct action_tag { };
+};
+
+// move one character forward and pop it from stack command
+struct pop_input {
+	struct pop_input_tag { };
+};
+
+// additional overloads for type list
+template <typename... Ts> constexpr auto push_front(pop_input, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... Ts> constexpr auto push_front(epsilon, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... As, typename... Bs> constexpr auto push_front(list<As...>, list<Bs...>) -> list<As..., Bs...> { return {}; }
+
+template <typename T, typename... As> constexpr auto pop_front_and_push_front(T item, list<As...> l) {
+	return push_front(item, pop_front(l));
+}
+
+// SPECIAL matching types for nicer grammars
+
+// match any term
+struct anything {
+	constexpr inline anything() noexcept { }
+	template <auto V> constexpr anything(term<V>) noexcept;
+};
+
+// match range of term A-B
+template <auto A, decltype(A) B> struct range {
+	constexpr inline range() noexcept { }
+	//template <auto V> constexpr range(term<V>) noexcept requires (A <= V) && (V <= B);
+	template <auto V, typename = std::enable_if_t<(A <= V) && (V <= B)>> constexpr range(term<V>) noexcept;
+};
+
+#ifdef __EDG__
+template <auto V, auto... Set> struct contains {
+	static constexpr bool value = ((Set == V) || ... || false);
+};
+#endif
+
+// match terms defined in set
+template <auto... Def> struct set {
+	constexpr inline set() noexcept { }
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<contains<V, Def...>::value>> constexpr set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<((Def == V) || ... || false)>> constexpr set(term<V>) noexcept;
+	#endif
+};
+
+// match terms not defined in set
+template <auto... Def> struct neg_set {
+	constexpr inline neg_set() noexcept { }
+	
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<!contains<V, Def...>::value>> constexpr neg_set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<!((Def == V) || ... || false)>> constexpr neg_set(term<V>) noexcept;
+	#endif
+};
+
+// AUGMENTED grammar which completes user-defined grammar for all other cases
+template <typename Grammar> struct augment_grammar: public Grammar {
+	// start nonterminal is defined in parent type
+	using typename Grammar::_start; 
+	
+	// grammar rules are inherited from Grammar parent type
+	using Grammar::rule; 
+	
+	// term on stack and on input means pop_input;
+	template <auto A> static constexpr auto rule(term<A>, term<A>) -> ctll::pop_input;
+	
+	// if the type on stack (range, set, neg_set, anything) is constructible from the terminal => pop_input
+	template <typename Expected, auto V> static constexpr auto rule(Expected, term<V>) -> std::enable_if_t<std::is_constructible_v<Expected, term<V>>, ctll::pop_input>;
+	
+	// empty stack and empty input means we are accepting 
+	static constexpr auto rule(empty_stack_symbol, epsilon) -> ctll::accept;
+	
+	// not matching anything else => reject
+	static constexpr auto rule(...) -> ctll::reject;
+	
+	// start stack is just a list<Grammar::_start>;
+	using start_stack = list<typename Grammar::_start>;
+};
+
+}
+
+#endif
+
+namespace ctlark {
+
+struct lark_grammar {
+
+	// NONTERMINALS:
+	struct after_alias {};
+	struct after_rule_ref {};
+	struct after_term_ref {};
+	struct alias_name {};
+	struct alias_tail {};
+	struct alias_uscore_run {};
+	struct cls_after_char {};
+	struct cls_after_range {};
+	struct cls_escape {};
+	struct cls_first {};
+	struct cls_first_pos {};
+	struct cls_items {};
+	struct cls_range_end {};
+	struct cls_range_escape {};
+	struct comment_tail {};
+	struct exp_after_nl {};
+	struct exp_atoms {};
+	struct exp_atoms_rep {};
+	struct import_alias_lc {};
+	struct import_alias_name {};
+	struct import_alias_run {};
+	struct import_alias_uc {};
+	struct import_list_lc {};
+	struct import_list_name {};
+	struct import_list_post {};
+	struct import_list_run {};
+	struct import_list_uc {};
+	struct import_path {};
+	struct import_post {};
+	struct import_post2 {};
+	struct import_seg_lc {};
+	struct import_seg_run {};
+	struct import_seg_uc {};
+	struct item {};
+	struct item_after_bang {};
+	struct item_rule_name {};
+	struct item_uscore_rule {};
+	struct item_uscore_run {};
+	struct items {};
+	struct lark_file {}; using _start = lark_file;
+	struct line_end {};
+	struct number {};
+	struct number_tail {};
+	struct range_second {};
+	struct range_string_body {};
+	struct range_string_escape {};
+	struct ref_uscore_run {};
+	struct regex_or_comment {};
+	struct rule_def_post {};
+	struct rule_def_post2 {};
+	struct rule_name_tail {};
+	struct rule_ref_tail {};
+	struct rx_atoms {};
+	struct rx_brace {};
+	struct rx_brace2 {};
+	struct rx_class_open {};
+	struct rx_escape {};
+	struct rx_first {};
+	struct rx_flags {};
+	struct rx_group_first {};
+	struct rx_group_open {};
+	struct skip {};
+	struct statement {};
+	struct statement_i {};
+	struct string_body {};
+	struct string_escape {};
+	struct string_post {};
+	struct string_post_i {};
+	struct term_def_post {};
+	struct term_def_post2 {};
+	struct term_name_tail {};
+	struct term_ref_tail {};
+	struct ws {};
+	struct ws1 {};
+
+	// 'action' types:
+	struct attach_alias: ctll::action {};
+	struct begin_name: ctll::action {};
+	struct begin_number: ctll::action {};
+	struct begin_string: ctll::action {};
+	struct branch: ctll::action {};
+	struct close_class: ctll::action {};
+	struct close_group: ctll::action {};
+	struct close_maybe: ctll::action {};
+	struct close_regex: ctll::action {};
+	struct cls_class_digit: ctll::action {};
+	struct cls_class_not_digit: ctll::action {};
+	struct cls_class_not_space: ctll::action {};
+	struct cls_class_not_word: ctll::action {};
+	struct cls_class_space: ctll::action {};
+	struct cls_class_word: ctll::action {};
+	struct cls_esc_char: ctll::action {};
+	struct cls_esc_code: ctll::action {};
+	struct cls_hex_char: ctll::action {};
+	struct cls_make_range: ctll::action {};
+	struct cls_push_char: ctll::action {};
+	struct cls_push_minus: ctll::action {};
+	struct cls_push_rbracket: ctll::action {};
+	struct cls_range_esc_char: ctll::action {};
+	struct cls_range_esc_code: ctll::action {};
+	struct cls_range_hex_char: ctll::action {};
+	struct def_rule: ctll::action {};
+	struct def_term: ctll::action {};
+	struct end_item: ctll::action {};
+	struct end_string: ctll::action {};
+	struct import_alias: ctll::action {};
+	struct import_list_add: ctll::action {};
+	struct import_seg: ctll::action {};
+	struct make_char_range: ctll::action {};
+	struct make_opt: ctll::action {};
+	struct make_plus: ctll::action {};
+	struct make_rep_exact: ctll::action {};
+	struct make_rep_open: ctll::action {};
+	struct make_rep_range: ctll::action {};
+	struct make_rule_ref: ctll::action {};
+	struct make_star: ctll::action {};
+	struct make_term_ref: ctll::action {};
+	struct mark_bang: ctll::action {};
+	struct mark_ci: ctll::action {};
+	struct mark_class_neg: ctll::action {};
+	struct mark_cond: ctll::action {};
+	struct mark_ignore: ctll::action {};
+	struct mark_import: ctll::action {};
+	struct negate_number: ctll::action {};
+	struct new_branch: ctll::action {};
+	struct open_class: ctll::action {};
+	struct open_group: ctll::action {};
+	struct open_maybe: ctll::action {};
+	struct open_regex: ctll::action {};
+	struct push_esc_char: ctll::action {};
+	struct push_esc_code: ctll::action {};
+	struct push_hex_high: ctll::action {};
+	struct push_hex_low: ctll::action {};
+	struct push_name_char: ctll::action {};
+	struct push_number_digit: ctll::action {};
+	struct push_str_char: ctll::action {};
+	struct rx_class_digit: ctll::action {};
+	struct rx_class_not_digit: ctll::action {};
+	struct rx_class_not_space: ctll::action {};
+	struct rx_class_not_word: ctll::action {};
+	struct rx_class_space: ctll::action {};
+	struct rx_class_word: ctll::action {};
+	struct rx_dot: ctll::action {};
+	struct rx_esc_code: ctll::action {};
+	struct rx_flag_ci: ctll::action {};
+	struct rx_flag_dotall: ctll::action {};
+	struct rx_hex_char: ctll::action {};
+	struct rx_push_char: ctll::action {};
+
+	// TERMINALS
+	using set_1 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_2 = ctll::set<'!','%','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using slash = ctll::term<'/'>;
+	using inline_ws__x0a = ctll::set<'\x09','\x0A','\x0D',' '>;
+	using set_3 = ctll::set<'!','%','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|'>;
+	using comment_char = ctll::neg_set<'\x0A'>;
+	using newline = ctll::term<'\x0A'>;
+	using excl = ctll::term<'!'>;
+	using quest = ctll::term<'?'>;
+	using uscore = ctll::term<'_'>;
+	using set_4 = ctll::set<'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_5 = ctll::set<'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using percent = ctll::term<'%'>;
+	using set_6 = ctll::set<'_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_7 = ctll::set<'0','1','2','3','4','5','6','7','8','9','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using inline_ws__dot__colon = ctll::set<'\x09','\x0D',' ','.',':'>;
+	using set_8 = ctll::set<'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'>;
+	using inline_ws = ctll::set<'\x09','\x0D',' '>;
+	using dot = ctll::term<'.'>;
+	using colon = ctll::term<':'>;
+	using digit = ctll::set<'0','1','2','3','4','5','6','7','8','9'>;
+	using minus = ctll::term<'-'>;
+	using set_9 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+',',','-','.','/',':','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','\x7D','~'>;
+	using set_10 = ctll::set<'\x0A','!','\"','%','\x28','\x29','*','+','-','/','0','1','2','3','4','5','6','7','8','9','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','\x7D','~'>;
+	using gt = ctll::term<'>'>;
+	using pipe = ctll::term<'|'>;
+	using star = ctll::term<'*'>;
+	using plus = ctll::term<'+'>;
+	using tilde = ctll::term<'~'>;
+	using lparen = ctll::term<'\x28'>;
+	using rparen = ctll::term<'\x29'>;
+	using lbracket = ctll::term<'['>;
+	using rbracket = ctll::term<']'>;
+	using quote = ctll::term<'\"'>;
+	using exclamation_mark__percent = ctll::set<'!','%'>;
+	using set_11 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','~'>;
+	using set_12 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','|'>;
+	using set_13 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','|','~'>;
+	using set_14 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','[',']','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','~'>;
+	using set_15 = ctll::set<'!','%','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_16 = ctll::set<'!','%','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'>;
+	using str_char = ctll::neg_set<'\x0A','\"','\\'>;
+	using backslash = ctll::term<'\\'>;
+	using hexdig = ctll::set<'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F','a','b','c','d','e','f'>;
+	using f__n__r__t = ctll::set<'f','n','r','t'>;
+	using doublequote__quote__slash__backslash = ctll::set<'\"','\'','/','\\'>;
+	using x = ctll::term<'x'>;
+	using i = ctll::term<'i'>;
+	using set_17 = ctll::set<'a','b','c','d','e','f','g','h','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using open__dot__sopen__backslash__pipe = ctll::set<'\x28','.','[','\\','|'>;
+	using rx_char = ctll::neg_set<'\x0A','$','\x28','\x29','*','+','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
+	using lbrace = ctll::term<'\x7B'>;
+	using set_18 = ctll::set<'\x28','\x29','*','+','.','/','[','\\','\x7B','|'>;
+	using rbrace = ctll::term<'\x7D'>;
+	using comma = ctll::term<','>;
+	using w = ctll::term<'w'>;
+	using d = ctll::term<'d'>;
+	using s = ctll::term<'s'>;
+	using W = ctll::term<'W'>;
+	using D = ctll::term<'D'>;
+	using S = ctll::term<'S'>;
+	using set_19 = ctll::set<'$','\x28','\x29','*','+',',','-','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
+	using l__m__u = ctll::set<'l','m','u'>;
+	using set_20 = ctll::set<'a','b','c','d','e','f','g','h','j','k','n','o','p','q','r','t','v','w','x','y','z'>;
+	using caret = ctll::term<'^'>;
+	using backslash__sclose = ctll::set<'\\',']'>;
+	using cls_char = ctll::neg_set<'\x0A','-','\\',']','^'>;
+	using backslash__sclose__caret = ctll::set<'\\',']','^'>;
+	using set_21 = ctll::set<'$','*','+','-','.','/','?','[','\\',']','^'>;
+	using minus__sopen__backslash__sclose__caret = ctll::set<'-','[','\\',']','^'>;
+	using n = ctll::term<'n'>;
+	using o = ctll::term<'o'>;
+	using r = ctll::term<'r'>;
+	using e = ctll::term<'e'>;
+	using p = ctll::term<'p'>;
+	using t = ctll::term<'t'>;
+	using g = ctll::term<'g'>;
+	using m = ctll::term<'m'>;
+	using set_22 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','.','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using set_23 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','.','/','?','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_24 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using set_25 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using inline_ws__close__comma = ctll::set<'\x09','\x0D',' ','\x29',','>;
+
+	// (q)LL1 function:
+	static constexpr auto rule(lark_file, set_1) -> ctll::push<skip, items>;
+	static constexpr auto rule(lark_file, ctll::epsilon) -> ctll::push<skip, items>;
+
+	static constexpr auto rule(items, set_2) -> ctll::push<item, end_item, items>;
+	static constexpr auto rule(items, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(skip, inline_ws__x0a) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(skip, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(skip, set_3) -> ctll::epsilon;
+	static constexpr auto rule(skip, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(comment_tail, comment_char) -> ctll::push<ctll::anything, comment_tail>;
+	static constexpr auto rule(comment_tail, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(comment_tail, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(item, excl) -> ctll::push<ctll::anything, mark_bang, item_after_bang>;
+	static constexpr auto rule(item, quest) -> ctll::push<ctll::anything, mark_cond, item_rule_name>;
+	static constexpr auto rule(item, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, item_uscore_run>;
+	static constexpr auto rule(item, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_name_tail>;
+	static constexpr auto rule(item, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_name_tail>;
+	static constexpr auto rule(item, percent) -> ctll::push<ctll::anything, statement>;
+
+	static constexpr auto rule(item_after_bang, quest) -> ctll::push<ctll::anything, mark_cond, item_rule_name>;
+	static constexpr auto rule(item_after_bang, set_6) -> ctll::push<item_rule_name>;
+
+	static constexpr auto rule(item_rule_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, item_uscore_rule>;
+	static constexpr auto rule(item_rule_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_name_tail>;
+
+	static constexpr auto rule(item_uscore_rule, uscore) -> ctll::push<ctll::anything, push_name_char, item_uscore_rule>;
+	static constexpr auto rule(item_uscore_rule, set_4) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+
+	static constexpr auto rule(item_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, item_uscore_run>;
+	static constexpr auto rule(item_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+	static constexpr auto rule(item_uscore_run, set_5) -> ctll::push<ctll::anything, push_name_char, term_name_tail>;
+
+	static constexpr auto rule(rule_name_tail, set_7) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+	static constexpr auto rule(rule_name_tail, inline_ws__dot__colon) -> ctll::push<rule_def_post>;
+
+	static constexpr auto rule(term_name_tail, set_8) -> ctll::push<ctll::anything, push_name_char, term_name_tail>;
+	static constexpr auto rule(term_name_tail, inline_ws__dot__colon) -> ctll::push<term_def_post>;
+
+	static constexpr auto rule(rule_def_post, inline_ws) -> ctll::push<ctll::anything, rule_def_post>;
+	static constexpr auto rule(rule_def_post, dot) -> ctll::push<ctll::anything, number, rule_def_post2>;
+	static constexpr auto rule(rule_def_post, colon) -> ctll::push<ctll::anything, def_rule, ws, exp_atoms>;
+
+	static constexpr auto rule(rule_def_post2, inline_ws) -> ctll::push<ctll::anything, rule_def_post2>;
+	static constexpr auto rule(rule_def_post2, colon) -> ctll::push<ctll::anything, def_rule, ws, exp_atoms>;
+
+	static constexpr auto rule(term_def_post, inline_ws) -> ctll::push<ctll::anything, term_def_post>;
+	static constexpr auto rule(term_def_post, dot) -> ctll::push<ctll::anything, number, term_def_post2>;
+	static constexpr auto rule(term_def_post, colon) -> ctll::push<ctll::anything, def_term, ws, exp_atoms>;
+
+	static constexpr auto rule(term_def_post2, inline_ws) -> ctll::push<ctll::anything, term_def_post2>;
+	static constexpr auto rule(term_def_post2, colon) -> ctll::push<ctll::anything, def_term, ws, exp_atoms>;
+
+	static constexpr auto rule(number, minus) -> ctll::push<ctll::anything, begin_number, negate_number, digit, push_number_digit, number_tail>;
+	static constexpr auto rule(number, digit) -> ctll::push<ctll::anything, begin_number, push_number_digit, number_tail>;
+
+	static constexpr auto rule(number_tail, digit) -> ctll::push<ctll::anything, push_number_digit, number_tail>;
+	static constexpr auto rule(number_tail, set_9) -> ctll::epsilon;
+	static constexpr auto rule(number_tail, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(ws, inline_ws) -> ctll::push<ctll::anything, ws>;
+	static constexpr auto rule(ws, set_10) -> ctll::epsilon;
+	static constexpr auto rule(ws, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(exp_atoms, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(exp_atoms, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(exp_atoms, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(exp_atoms, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(exp_atoms, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(exp_atoms, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(exp_atoms, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(exp_atoms, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(exp_atoms, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(exp_atoms, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(exp_atoms, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(exp_atoms, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(exp_atoms, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(exp_atoms, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(exp_atoms, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(exp_atoms, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(exp_atoms_rep, dot) -> ctll::push<ctll::anything, dot, ws, number, make_rep_range, exp_atoms>;
+	static constexpr auto rule(exp_atoms_rep, set_11) -> ctll::push<exp_atoms>;
+	static constexpr auto rule(exp_atoms_rep, ctll::epsilon) -> ctll::push<exp_atoms>;
+
+	static constexpr auto rule(exp_after_nl, pipe) -> ctll::push<ctll::anything, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(exp_after_nl, set_2) -> ctll::epsilon;
+	static constexpr auto rule(exp_after_nl, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(alias_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, alias_uscore_run>;
+	static constexpr auto rule(alias_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, alias_tail>;
+
+	static constexpr auto rule(alias_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, alias_uscore_run>;
+	static constexpr auto rule(alias_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, alias_tail>;
+
+	static constexpr auto rule(alias_tail, set_7) -> ctll::push<ctll::anything, push_name_char, alias_tail>;
+	static constexpr auto rule(alias_tail, set_12) -> ctll::push<attach_alias, after_alias>;
+	static constexpr auto rule(alias_tail, ctll::epsilon) -> ctll::push<attach_alias, after_alias>;
+
+	static constexpr auto rule(after_alias, inline_ws) -> ctll::push<ctll::anything, after_alias>;
+	static constexpr auto rule(after_alias, pipe) -> ctll::push<ctll::anything, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(after_alias, newline) -> ctll::push<ctll::anything, skip, exp_after_nl>;
+	static constexpr auto rule(after_alias, slash) -> ctll::push<ctll::anything, slash, comment_tail, exp_after_nl>;
+	static constexpr auto rule(after_alias, set_2) -> ctll::epsilon;
+	static constexpr auto rule(after_alias, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(ref_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(ref_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(ref_uscore_run, set_5) -> ctll::push<ctll::anything, push_name_char, term_ref_tail>;
+
+	static constexpr auto rule(rule_ref_tail, set_7) -> ctll::push<ctll::anything, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(rule_ref_tail, set_13) -> ctll::push<make_rule_ref, after_rule_ref>;
+	static constexpr auto rule(rule_ref_tail, ctll::epsilon) -> ctll::push<make_rule_ref, after_rule_ref>;
+
+	static constexpr auto rule(term_ref_tail, set_8) -> ctll::push<ctll::anything, push_name_char, term_ref_tail>;
+	static constexpr auto rule(term_ref_tail, set_14) -> ctll::push<make_term_ref, after_term_ref>;
+	static constexpr auto rule(term_ref_tail, ctll::epsilon) -> ctll::push<make_term_ref, after_term_ref>;
+
+	static constexpr auto rule(after_rule_ref, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(after_rule_ref, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(after_rule_ref, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(after_rule_ref, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(after_rule_ref, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(after_rule_ref, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(after_rule_ref, set_15) -> ctll::epsilon;
+	static constexpr auto rule(after_rule_ref, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(after_term_ref, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(after_term_ref, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(after_term_ref, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(after_term_ref, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(after_term_ref, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(after_term_ref, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(after_term_ref, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(after_term_ref, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(after_term_ref, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(after_term_ref, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(after_term_ref, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(after_term_ref, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(after_term_ref, set_16) -> ctll::epsilon;
+	static constexpr auto rule(after_term_ref, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(string_body, str_char) -> ctll::push<ctll::anything, push_str_char, string_body>;
+	static constexpr auto rule(string_body, backslash) -> ctll::push<ctll::anything, string_escape>;
+	static constexpr auto rule(string_body, quote) -> ctll::push<ctll::anything, end_string, string_post>;
+
+	static constexpr auto rule(string_escape, f__n__r__t) -> ctll::push<ctll::anything, push_esc_code, string_body>;
+	static constexpr auto rule(string_escape, doublequote__quote__slash__backslash) -> ctll::push<ctll::anything, push_esc_char, string_body>;
+	static constexpr auto rule(string_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, push_hex_low, string_body>;
+
+	static constexpr auto rule(string_post, i) -> ctll::push<ctll::anything, mark_ci, string_post_i>;
+	static constexpr auto rule(string_post, dot) -> ctll::push<ctll::anything, dot, ws, range_second>;
+	static constexpr auto rule(string_post, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(string_post, set_17) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(string_post, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(string_post, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(string_post, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(string_post, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(string_post, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(string_post, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(string_post, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(string_post, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(string_post, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(string_post, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(string_post, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(string_post, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(string_post, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(string_post, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(string_post_i, dot) -> ctll::push<ctll::anything, dot, ws, range_second>;
+	static constexpr auto rule(string_post_i, set_11) -> ctll::push<exp_atoms>;
+	static constexpr auto rule(string_post_i, ctll::epsilon) -> ctll::push<exp_atoms>;
+
+	static constexpr auto rule(range_second, quote) -> ctll::push<ctll::anything, begin_string, range_string_body>;
+
+	static constexpr auto rule(range_string_body, str_char) -> ctll::push<ctll::anything, push_str_char, range_string_body>;
+	static constexpr auto rule(range_string_body, backslash) -> ctll::push<ctll::anything, range_string_escape>;
+	static constexpr auto rule(range_string_body, quote) -> ctll::push<ctll::anything, end_string, make_char_range, exp_atoms>;
+
+	static constexpr auto rule(range_string_escape, f__n__r__t) -> ctll::push<ctll::anything, push_esc_code, range_string_body>;
+	static constexpr auto rule(range_string_escape, doublequote__quote__slash__backslash) -> ctll::push<ctll::anything, push_esc_char, range_string_body>;
+	static constexpr auto rule(range_string_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, push_hex_low, range_string_body>;
+
+	static constexpr auto rule(regex_or_comment, slash) -> ctll::push<ctll::anything, branch, comment_tail, exp_after_nl>;
+	static constexpr auto rule(regex_or_comment, open__dot__sopen__backslash__pipe) -> ctll::push<open_regex, new_branch, rx_first>;
+	static constexpr auto rule(regex_or_comment, rx_char) -> ctll::push<open_regex, new_branch, rx_first>;
+
+	static constexpr auto rule(rx_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_first, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_first, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_first, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_first, backslash) -> ctll::push<ctll::anything, rx_escape>;
+
+	static constexpr auto rule(rx_atoms, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_atoms, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_atoms, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_atoms, star) -> ctll::push<ctll::anything, make_star, rx_atoms>;
+	static constexpr auto rule(rx_atoms, plus) -> ctll::push<ctll::anything, make_plus, rx_atoms>;
+	static constexpr auto rule(rx_atoms, quest) -> ctll::push<ctll::anything, make_opt, rx_atoms>;
+	static constexpr auto rule(rx_atoms, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_atoms, rparen) -> ctll::push<ctll::anything, close_group, rx_atoms>;
+	static constexpr auto rule(rx_atoms, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_atoms, lbrace) -> ctll::push<ctll::anything, ws, number, rx_brace>;
+	static constexpr auto rule(rx_atoms, backslash) -> ctll::push<ctll::anything, rx_escape>;
+	static constexpr auto rule(rx_atoms, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
+
+	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, colon, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_open, set_18) -> ctll::push<open_group, new_branch, rx_group_first>;
+	static constexpr auto rule(rx_group_open, rx_char) -> ctll::push<open_group, new_branch, rx_group_first>;
+
+	static constexpr auto rule(rx_group_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_group_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_group_first, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_first, star) -> ctll::push<ctll::anything, make_star, rx_atoms>;
+	static constexpr auto rule(rx_group_first, plus) -> ctll::push<ctll::anything, make_plus, rx_atoms>;
+	static constexpr auto rule(rx_group_first, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_group_first, rparen) -> ctll::push<ctll::anything, close_group, rx_atoms>;
+	static constexpr auto rule(rx_group_first, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_group_first, lbrace) -> ctll::push<ctll::anything, ws, number, rx_brace>;
+	static constexpr auto rule(rx_group_first, backslash) -> ctll::push<ctll::anything, rx_escape>;
+	static constexpr auto rule(rx_group_first, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
+
+	static constexpr auto rule(rx_brace, rbrace) -> ctll::push<ctll::anything, make_rep_exact, rx_atoms>;
+	static constexpr auto rule(rx_brace, comma) -> ctll::push<ctll::anything, ws, rx_brace2>;
+
+	static constexpr auto rule(rx_brace2, rbrace) -> ctll::push<ctll::anything, make_rep_open, rx_atoms>;
+	static constexpr auto rule(rx_brace2, digit) -> ctll::push<ctll::anything, begin_number, push_number_digit, number_tail, rbrace, make_rep_range, rx_atoms>;
+
+	static constexpr auto rule(rx_escape, f__n__r__t) -> ctll::push<ctll::anything, rx_esc_code, rx_atoms>;
+	static constexpr auto rule(rx_escape, w) -> ctll::push<ctll::anything, rx_class_word, rx_atoms>;
+	static constexpr auto rule(rx_escape, d) -> ctll::push<ctll::anything, rx_class_digit, rx_atoms>;
+	static constexpr auto rule(rx_escape, s) -> ctll::push<ctll::anything, rx_class_space, rx_atoms>;
+	static constexpr auto rule(rx_escape, W) -> ctll::push<ctll::anything, rx_class_not_word, rx_atoms>;
+	static constexpr auto rule(rx_escape, D) -> ctll::push<ctll::anything, rx_class_not_digit, rx_atoms>;
+	static constexpr auto rule(rx_escape, S) -> ctll::push<ctll::anything, rx_class_not_space, rx_atoms>;
+	static constexpr auto rule(rx_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, rx_hex_char, rx_atoms>;
+	static constexpr auto rule(rx_escape, set_19) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+
+	static constexpr auto rule(rx_flags, i) -> ctll::push<ctll::anything, rx_flag_ci, rx_flags>;
+	static constexpr auto rule(rx_flags, s) -> ctll::push<ctll::anything, rx_flag_dotall, rx_flags>;
+	static constexpr auto rule(rx_flags, l__m__u) -> ctll::push<ctll::anything, rx_flags>;
+	static constexpr auto rule(rx_flags, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(rx_flags, set_20) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(rx_flags, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(rx_flags, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(rx_flags, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(rx_flags, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(rx_flags, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(rx_flags, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(rx_flags, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(rx_flags, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(rx_flags, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(rx_flags, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(rx_flags, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(rx_flags, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(rx_flags, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(rx_flags, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(rx_class_open, caret) -> ctll::push<ctll::anything, open_class, mark_class_neg, cls_first>;
+	static constexpr auto rule(rx_class_open, backslash__sclose) -> ctll::push<open_class, cls_first_pos>;
+	static constexpr auto rule(rx_class_open, cls_char) -> ctll::push<open_class, cls_first_pos>;
+
+	static constexpr auto rule(cls_first, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
+	static constexpr auto rule(cls_first, caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first, backslash) -> ctll::push<ctll::anything, cls_escape>;
+
+	static constexpr auto rule(cls_first_pos, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
+	static constexpr auto rule(cls_first_pos, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first_pos, backslash) -> ctll::push<ctll::anything, cls_escape>;
+
+	static constexpr auto rule(cls_items, caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_items, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_items, backslash) -> ctll::push<ctll::anything, cls_escape>;
+	static constexpr auto rule(cls_items, rbracket) -> ctll::push<ctll::anything, close_class, rx_atoms>;
+
+	static constexpr auto rule(cls_after_char, minus) -> ctll::push<ctll::anything, cls_range_end>;
+	static constexpr auto rule(cls_after_char, backslash__sclose__caret) -> ctll::push<cls_items>;
+	static constexpr auto rule(cls_after_char, cls_char) -> ctll::push<cls_items>;
+
+	static constexpr auto rule(cls_range_end, caret) -> ctll::push<ctll::anything, cls_make_range, cls_after_range>;
+	static constexpr auto rule(cls_range_end, cls_char) -> ctll::push<ctll::anything, cls_make_range, cls_after_range>;
+	static constexpr auto rule(cls_range_end, backslash) -> ctll::push<ctll::anything, cls_range_escape>;
+	static constexpr auto rule(cls_range_end, rbracket) -> ctll::push<ctll::anything, cls_push_minus, close_class, rx_atoms>;
+
+	static constexpr auto rule(cls_after_range, backslash__sclose__caret) -> ctll::push<cls_items>;
+	static constexpr auto rule(cls_after_range, cls_char) -> ctll::push<cls_items>;
+
+	static constexpr auto rule(cls_escape, f__n__r__t) -> ctll::push<ctll::anything, cls_esc_code, cls_after_char>;
+	static constexpr auto rule(cls_escape, w) -> ctll::push<ctll::anything, cls_class_word, cls_items>;
+	static constexpr auto rule(cls_escape, d) -> ctll::push<ctll::anything, cls_class_digit, cls_items>;
+	static constexpr auto rule(cls_escape, s) -> ctll::push<ctll::anything, cls_class_space, cls_items>;
+	static constexpr auto rule(cls_escape, W) -> ctll::push<ctll::anything, cls_class_not_word, cls_items>;
+	static constexpr auto rule(cls_escape, D) -> ctll::push<ctll::anything, cls_class_not_digit, cls_items>;
+	static constexpr auto rule(cls_escape, S) -> ctll::push<ctll::anything, cls_class_not_space, cls_items>;
+	static constexpr auto rule(cls_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, cls_hex_char, cls_after_char>;
+	static constexpr auto rule(cls_escape, set_21) -> ctll::push<ctll::anything, cls_esc_char, cls_after_char>;
+
+	static constexpr auto rule(cls_range_escape, f__n__r__t) -> ctll::push<ctll::anything, cls_range_esc_code, cls_after_range>;
+	static constexpr auto rule(cls_range_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, cls_range_hex_char, cls_after_range>;
+	static constexpr auto rule(cls_range_escape, minus__sopen__backslash__sclose__caret) -> ctll::push<ctll::anything, cls_range_esc_char, cls_after_range>;
+
+	static constexpr auto rule(statement, i) -> ctll::push<ctll::anything, statement_i>;
+
+	static constexpr auto rule(statement_i, g) -> ctll::push<ctll::anything, n, o, r, e, mark_ignore, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(statement_i, m) -> ctll::push<ctll::anything, p, o, r, t, mark_import, ws1, import_path>;
+
+	static constexpr auto rule(ws1, inline_ws) -> ctll::push<ctll::anything, ws>;
+
+	static constexpr auto rule(import_path, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_run>;
+	static constexpr auto rule(import_path, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_path, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_uc>;
+
+	static constexpr auto rule(import_seg_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_seg_run>;
+	static constexpr auto rule(import_seg_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_seg_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_seg_uc>;
+
+	static constexpr auto rule(import_seg_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_seg_lc, set_22) -> ctll::push<import_seg, import_post>;
+	static constexpr auto rule(import_seg_lc, ctll::epsilon) -> ctll::push<import_seg, import_post>;
+
+	static constexpr auto rule(import_seg_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_seg_uc>;
+	static constexpr auto rule(import_seg_uc, set_23) -> ctll::push<import_seg, import_post>;
+	static constexpr auto rule(import_seg_uc, ctll::epsilon) -> ctll::push<import_seg, import_post>;
+
+	static constexpr auto rule(import_post, dot) -> ctll::push<ctll::anything, import_path>;
+	static constexpr auto rule(import_post, inline_ws) -> ctll::push<ctll::anything, import_post2>;
+	static constexpr auto rule(import_post, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(import_post, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(import_post, set_2) -> ctll::epsilon;
+	static constexpr auto rule(import_post, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(import_post2, inline_ws) -> ctll::push<ctll::anything, import_post2>;
+	static constexpr auto rule(import_post2, minus) -> ctll::push<ctll::anything, gt, ws, import_alias_name>;
+	static constexpr auto rule(import_post2, lparen) -> ctll::push<ctll::anything, ws, import_list_name>;
+	static constexpr auto rule(import_post2, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(import_post2, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(import_post2, set_2) -> ctll::epsilon;
+	static constexpr auto rule(import_post2, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(import_alias_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_run>;
+	static constexpr auto rule(import_alias_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_name, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_uc>;
+
+	static constexpr auto rule(import_alias_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_alias_run>;
+	static constexpr auto rule(import_alias_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_alias_uc>;
+
+	static constexpr auto rule(import_alias_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_lc, set_24) -> ctll::push<import_alias, line_end>;
+	static constexpr auto rule(import_alias_lc, ctll::epsilon) -> ctll::push<import_alias, line_end>;
+
+	static constexpr auto rule(import_alias_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_alias_uc>;
+	static constexpr auto rule(import_alias_uc, set_25) -> ctll::push<import_alias, line_end>;
+	static constexpr auto rule(import_alias_uc, ctll::epsilon) -> ctll::push<import_alias, line_end>;
+
+	static constexpr auto rule(import_list_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_run>;
+	static constexpr auto rule(import_list_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_name, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_uc>;
+
+	static constexpr auto rule(import_list_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_list_run>;
+	static constexpr auto rule(import_list_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_list_uc>;
+
+	static constexpr auto rule(import_list_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_lc, inline_ws__close__comma) -> ctll::push<import_list_add, import_list_post>;
+
+	static constexpr auto rule(import_list_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_list_uc>;
+	static constexpr auto rule(import_list_uc, inline_ws__close__comma) -> ctll::push<import_list_add, import_list_post>;
+
+	static constexpr auto rule(import_list_post, inline_ws) -> ctll::push<ctll::anything, import_list_post>;
+	static constexpr auto rule(import_list_post, comma) -> ctll::push<ctll::anything, ws, import_list_name>;
+	static constexpr auto rule(import_list_post, rparen) -> ctll::push<ctll::anything, line_end>;
+
+	static constexpr auto rule(line_end, inline_ws) -> ctll::push<ctll::anything, line_end>;
+	static constexpr auto rule(line_end, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(line_end, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(line_end, set_2) -> ctll::epsilon;
+	static constexpr auto rule(line_end, ctll::epsilon) -> ctll::epsilon;
+
+};
+
+}
+
+#endif //CTLARK__LARK__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK__ACTIONS__HPP
+#define CTLARK__ACTIONS__HPP
+
+#ifndef CTLARK__LARK__HPP
+#define CTLARK__LARK__HPP
+
+// THIS FILE WAS GENERATED BY TABLEWRIGHT TOOL, DO NOT MODIFY THIS FILE
+
+#ifndef CTLL__GRAMMARS__HPP
+#define CTLL__GRAMMARS__HPP
+
+namespace ctll {
+
+// terminal type representing symbol / character of any type
+template <auto v> struct term {
+	static constexpr auto value = v;
+};
+
+// epsilon = nothing on input tape
+// also used as an command for parsing means "do nothing"
+struct epsilon {
+	static constexpr auto value = '-';
+};
+
+// empty_stack_symbol = nothing on stack
+struct empty_stack_symbol {};
+
+// push<T...> is alias to list<T...>
+template <typename... Ts> using push = list<Ts...>;
+
+// accept/reject type for controlling output of LL1 machine
+struct accept { constexpr explicit operator bool() noexcept { return true; } };
+struct reject { constexpr explicit operator bool() noexcept { return false; } };
+
+// action type, every action item in grammar must inherit from
+struct action { 
+	struct action_tag { };
+};
+
+// move one character forward and pop it from stack command
+struct pop_input {
+	struct pop_input_tag { };
+};
+
+// additional overloads for type list
+template <typename... Ts> constexpr auto push_front(pop_input, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... Ts> constexpr auto push_front(epsilon, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... As, typename... Bs> constexpr auto push_front(list<As...>, list<Bs...>) -> list<As..., Bs...> { return {}; }
+
+template <typename T, typename... As> constexpr auto pop_front_and_push_front(T item, list<As...> l) {
+	return push_front(item, pop_front(l));
+}
+
+// SPECIAL matching types for nicer grammars
+
+// match any term
+struct anything {
+	constexpr inline anything() noexcept { }
+	template <auto V> constexpr anything(term<V>) noexcept;
+};
+
+// match range of term A-B
+template <auto A, decltype(A) B> struct range {
+	constexpr inline range() noexcept { }
+	//template <auto V> constexpr range(term<V>) noexcept requires (A <= V) && (V <= B);
+	template <auto V, typename = std::enable_if_t<(A <= V) && (V <= B)>> constexpr range(term<V>) noexcept;
+};
+
+#ifdef __EDG__
+template <auto V, auto... Set> struct contains {
+	static constexpr bool value = ((Set == V) || ... || false);
+};
+#endif
+
+// match terms defined in set
+template <auto... Def> struct set {
+	constexpr inline set() noexcept { }
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<contains<V, Def...>::value>> constexpr set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<((Def == V) || ... || false)>> constexpr set(term<V>) noexcept;
+	#endif
+};
+
+// match terms not defined in set
+template <auto... Def> struct neg_set {
+	constexpr inline neg_set() noexcept { }
+	
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<!contains<V, Def...>::value>> constexpr neg_set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<!((Def == V) || ... || false)>> constexpr neg_set(term<V>) noexcept;
+	#endif
+};
+
+// AUGMENTED grammar which completes user-defined grammar for all other cases
+template <typename Grammar> struct augment_grammar: public Grammar {
+	// start nonterminal is defined in parent type
+	using typename Grammar::_start; 
+	
+	// grammar rules are inherited from Grammar parent type
+	using Grammar::rule; 
+	
+	// term on stack and on input means pop_input;
+	template <auto A> static constexpr auto rule(term<A>, term<A>) -> ctll::pop_input;
+	
+	// if the type on stack (range, set, neg_set, anything) is constructible from the terminal => pop_input
+	template <typename Expected, auto V> static constexpr auto rule(Expected, term<V>) -> std::enable_if_t<std::is_constructible_v<Expected, term<V>>, ctll::pop_input>;
+	
+	// empty stack and empty input means we are accepting 
+	static constexpr auto rule(empty_stack_symbol, epsilon) -> ctll::accept;
+	
+	// not matching anything else => reject
+	static constexpr auto rule(...) -> ctll::reject;
+	
+	// start stack is just a list<Grammar::_start>;
+	using start_stack = list<typename Grammar::_start>;
+};
+
+}
+
+#endif
+
+namespace ctlark {
+
+struct lark_grammar {
+
+	// NONTERMINALS:
+	struct after_alias {};
+	struct after_rule_ref {};
+	struct after_term_ref {};
+	struct alias_name {};
+	struct alias_tail {};
+	struct alias_uscore_run {};
+	struct cls_after_char {};
+	struct cls_after_range {};
+	struct cls_escape {};
+	struct cls_first {};
+	struct cls_first_pos {};
+	struct cls_items {};
+	struct cls_range_end {};
+	struct cls_range_escape {};
+	struct comment_tail {};
+	struct exp_after_nl {};
+	struct exp_atoms {};
+	struct exp_atoms_rep {};
+	struct import_alias_lc {};
+	struct import_alias_name {};
+	struct import_alias_run {};
+	struct import_alias_uc {};
+	struct import_list_lc {};
+	struct import_list_name {};
+	struct import_list_post {};
+	struct import_list_run {};
+	struct import_list_uc {};
+	struct import_path {};
+	struct import_post {};
+	struct import_post2 {};
+	struct import_seg_lc {};
+	struct import_seg_run {};
+	struct import_seg_uc {};
+	struct item {};
+	struct item_after_bang {};
+	struct item_rule_name {};
+	struct item_uscore_rule {};
+	struct item_uscore_run {};
+	struct items {};
+	struct lark_file {}; using _start = lark_file;
+	struct line_end {};
+	struct number {};
+	struct number_tail {};
+	struct range_second {};
+	struct range_string_body {};
+	struct range_string_escape {};
+	struct ref_uscore_run {};
+	struct regex_or_comment {};
+	struct rule_def_post {};
+	struct rule_def_post2 {};
+	struct rule_name_tail {};
+	struct rule_ref_tail {};
+	struct rx_atoms {};
+	struct rx_brace {};
+	struct rx_brace2 {};
+	struct rx_class_open {};
+	struct rx_escape {};
+	struct rx_first {};
+	struct rx_flags {};
+	struct rx_group_first {};
+	struct rx_group_open {};
+	struct skip {};
+	struct statement {};
+	struct statement_i {};
+	struct string_body {};
+	struct string_escape {};
+	struct string_post {};
+	struct string_post_i {};
+	struct term_def_post {};
+	struct term_def_post2 {};
+	struct term_name_tail {};
+	struct term_ref_tail {};
+	struct ws {};
+	struct ws1 {};
+
+	// 'action' types:
+	struct attach_alias: ctll::action {};
+	struct begin_name: ctll::action {};
+	struct begin_number: ctll::action {};
+	struct begin_string: ctll::action {};
+	struct branch: ctll::action {};
+	struct close_class: ctll::action {};
+	struct close_group: ctll::action {};
+	struct close_maybe: ctll::action {};
+	struct close_regex: ctll::action {};
+	struct cls_class_digit: ctll::action {};
+	struct cls_class_not_digit: ctll::action {};
+	struct cls_class_not_space: ctll::action {};
+	struct cls_class_not_word: ctll::action {};
+	struct cls_class_space: ctll::action {};
+	struct cls_class_word: ctll::action {};
+	struct cls_esc_char: ctll::action {};
+	struct cls_esc_code: ctll::action {};
+	struct cls_hex_char: ctll::action {};
+	struct cls_make_range: ctll::action {};
+	struct cls_push_char: ctll::action {};
+	struct cls_push_minus: ctll::action {};
+	struct cls_push_rbracket: ctll::action {};
+	struct cls_range_esc_char: ctll::action {};
+	struct cls_range_esc_code: ctll::action {};
+	struct cls_range_hex_char: ctll::action {};
+	struct def_rule: ctll::action {};
+	struct def_term: ctll::action {};
+	struct end_item: ctll::action {};
+	struct end_string: ctll::action {};
+	struct import_alias: ctll::action {};
+	struct import_list_add: ctll::action {};
+	struct import_seg: ctll::action {};
+	struct make_char_range: ctll::action {};
+	struct make_opt: ctll::action {};
+	struct make_plus: ctll::action {};
+	struct make_rep_exact: ctll::action {};
+	struct make_rep_open: ctll::action {};
+	struct make_rep_range: ctll::action {};
+	struct make_rule_ref: ctll::action {};
+	struct make_star: ctll::action {};
+	struct make_term_ref: ctll::action {};
+	struct mark_bang: ctll::action {};
+	struct mark_ci: ctll::action {};
+	struct mark_class_neg: ctll::action {};
+	struct mark_cond: ctll::action {};
+	struct mark_ignore: ctll::action {};
+	struct mark_import: ctll::action {};
+	struct negate_number: ctll::action {};
+	struct new_branch: ctll::action {};
+	struct open_class: ctll::action {};
+	struct open_group: ctll::action {};
+	struct open_maybe: ctll::action {};
+	struct open_regex: ctll::action {};
+	struct push_esc_char: ctll::action {};
+	struct push_esc_code: ctll::action {};
+	struct push_hex_high: ctll::action {};
+	struct push_hex_low: ctll::action {};
+	struct push_name_char: ctll::action {};
+	struct push_number_digit: ctll::action {};
+	struct push_str_char: ctll::action {};
+	struct rx_class_digit: ctll::action {};
+	struct rx_class_not_digit: ctll::action {};
+	struct rx_class_not_space: ctll::action {};
+	struct rx_class_not_word: ctll::action {};
+	struct rx_class_space: ctll::action {};
+	struct rx_class_word: ctll::action {};
+	struct rx_dot: ctll::action {};
+	struct rx_esc_code: ctll::action {};
+	struct rx_flag_ci: ctll::action {};
+	struct rx_flag_dotall: ctll::action {};
+	struct rx_hex_char: ctll::action {};
+	struct rx_push_char: ctll::action {};
+
+	// TERMINALS
+	using set_1 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_2 = ctll::set<'!','%','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using slash = ctll::term<'/'>;
+	using inline_ws__x0a = ctll::set<'\x09','\x0A','\x0D',' '>;
+	using set_3 = ctll::set<'!','%','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|'>;
+	using comment_char = ctll::neg_set<'\x0A'>;
+	using newline = ctll::term<'\x0A'>;
+	using excl = ctll::term<'!'>;
+	using quest = ctll::term<'?'>;
+	using uscore = ctll::term<'_'>;
+	using set_4 = ctll::set<'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_5 = ctll::set<'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using percent = ctll::term<'%'>;
+	using set_6 = ctll::set<'_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_7 = ctll::set<'0','1','2','3','4','5','6','7','8','9','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using inline_ws__dot__colon = ctll::set<'\x09','\x0D',' ','.',':'>;
+	using set_8 = ctll::set<'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'>;
+	using inline_ws = ctll::set<'\x09','\x0D',' '>;
+	using dot = ctll::term<'.'>;
+	using colon = ctll::term<':'>;
+	using digit = ctll::set<'0','1','2','3','4','5','6','7','8','9'>;
+	using minus = ctll::term<'-'>;
+	using set_9 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+',',','-','.','/',':','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','\x7D','~'>;
+	using set_10 = ctll::set<'\x0A','!','\"','%','\x28','\x29','*','+','-','/','0','1','2','3','4','5','6','7','8','9','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','\x7D','~'>;
+	using gt = ctll::term<'>'>;
+	using pipe = ctll::term<'|'>;
+	using star = ctll::term<'*'>;
+	using plus = ctll::term<'+'>;
+	using tilde = ctll::term<'~'>;
+	using lparen = ctll::term<'\x28'>;
+	using rparen = ctll::term<'\x29'>;
+	using lbracket = ctll::term<'['>;
+	using rbracket = ctll::term<']'>;
+	using quote = ctll::term<'\"'>;
+	using exclamation_mark__percent = ctll::set<'!','%'>;
+	using set_11 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','~'>;
+	using set_12 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','|'>;
+	using set_13 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','[',']','|','~'>;
+	using set_14 = ctll::set<'\x09','\x0A','\x0D',' ','!','\"','%','\x28','\x29','*','+','-','/','?','[',']','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','|','~'>;
+	using set_15 = ctll::set<'!','%','_','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_16 = ctll::set<'!','%','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'>;
+	using str_char = ctll::neg_set<'\x0A','\"','\\'>;
+	using backslash = ctll::term<'\\'>;
+	using hexdig = ctll::set<'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F','a','b','c','d','e','f'>;
+	using f__n__r__t = ctll::set<'f','n','r','t'>;
+	using doublequote__quote__slash__backslash = ctll::set<'\"','\'','/','\\'>;
+	using x = ctll::term<'x'>;
+	using i = ctll::term<'i'>;
+	using set_17 = ctll::set<'a','b','c','d','e','f','g','h','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using open__dot__sopen__backslash__pipe = ctll::set<'\x28','.','[','\\','|'>;
+	using rx_char = ctll::neg_set<'\x0A','$','\x28','\x29','*','+','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
+	using lbrace = ctll::term<'\x7B'>;
+	using set_18 = ctll::set<'\x28','\x29','*','+','.','/','[','\\','\x7B','|'>;
+	using rbrace = ctll::term<'\x7D'>;
+	using comma = ctll::term<','>;
+	using w = ctll::term<'w'>;
+	using d = ctll::term<'d'>;
+	using s = ctll::term<'s'>;
+	using W = ctll::term<'W'>;
+	using D = ctll::term<'D'>;
+	using S = ctll::term<'S'>;
+	using set_19 = ctll::set<'$','\x28','\x29','*','+',',','-','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
+	using l__m__u = ctll::set<'l','m','u'>;
+	using set_20 = ctll::set<'a','b','c','d','e','f','g','h','j','k','n','o','p','q','r','t','v','w','x','y','z'>;
+	using caret = ctll::term<'^'>;
+	using backslash__sclose = ctll::set<'\\',']'>;
+	using cls_char = ctll::neg_set<'\x0A','-','\\',']','^'>;
+	using backslash__sclose__caret = ctll::set<'\\',']','^'>;
+	using set_21 = ctll::set<'$','*','+','-','.','/','?','[','\\',']','^'>;
+	using minus__sopen__backslash__sclose__caret = ctll::set<'-','[','\\',']','^'>;
+	using n = ctll::term<'n'>;
+	using o = ctll::term<'o'>;
+	using r = ctll::term<'r'>;
+	using e = ctll::term<'e'>;
+	using p = ctll::term<'p'>;
+	using t = ctll::term<'t'>;
+	using g = ctll::term<'g'>;
+	using m = ctll::term<'m'>;
+	using set_22 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','.','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using set_23 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','.','/','?','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using set_24 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'>;
+	using set_25 = ctll::set<'\x09','\x0A','\x0D',' ','!','%','/','?','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'>;
+	using inline_ws__close__comma = ctll::set<'\x09','\x0D',' ','\x29',','>;
+
+	// (q)LL1 function:
+	static constexpr auto rule(lark_file, set_1) -> ctll::push<skip, items>;
+	static constexpr auto rule(lark_file, ctll::epsilon) -> ctll::push<skip, items>;
+
+	static constexpr auto rule(items, set_2) -> ctll::push<item, end_item, items>;
+	static constexpr auto rule(items, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(skip, inline_ws__x0a) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(skip, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(skip, set_3) -> ctll::epsilon;
+	static constexpr auto rule(skip, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(comment_tail, comment_char) -> ctll::push<ctll::anything, comment_tail>;
+	static constexpr auto rule(comment_tail, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(comment_tail, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(item, excl) -> ctll::push<ctll::anything, mark_bang, item_after_bang>;
+	static constexpr auto rule(item, quest) -> ctll::push<ctll::anything, mark_cond, item_rule_name>;
+	static constexpr auto rule(item, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, item_uscore_run>;
+	static constexpr auto rule(item, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_name_tail>;
+	static constexpr auto rule(item, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_name_tail>;
+	static constexpr auto rule(item, percent) -> ctll::push<ctll::anything, statement>;
+
+	static constexpr auto rule(item_after_bang, quest) -> ctll::push<ctll::anything, mark_cond, item_rule_name>;
+	static constexpr auto rule(item_after_bang, set_6) -> ctll::push<item_rule_name>;
+
+	static constexpr auto rule(item_rule_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, item_uscore_rule>;
+	static constexpr auto rule(item_rule_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_name_tail>;
+
+	static constexpr auto rule(item_uscore_rule, uscore) -> ctll::push<ctll::anything, push_name_char, item_uscore_rule>;
+	static constexpr auto rule(item_uscore_rule, set_4) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+
+	static constexpr auto rule(item_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, item_uscore_run>;
+	static constexpr auto rule(item_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+	static constexpr auto rule(item_uscore_run, set_5) -> ctll::push<ctll::anything, push_name_char, term_name_tail>;
+
+	static constexpr auto rule(rule_name_tail, set_7) -> ctll::push<ctll::anything, push_name_char, rule_name_tail>;
+	static constexpr auto rule(rule_name_tail, inline_ws__dot__colon) -> ctll::push<rule_def_post>;
+
+	static constexpr auto rule(term_name_tail, set_8) -> ctll::push<ctll::anything, push_name_char, term_name_tail>;
+	static constexpr auto rule(term_name_tail, inline_ws__dot__colon) -> ctll::push<term_def_post>;
+
+	static constexpr auto rule(rule_def_post, inline_ws) -> ctll::push<ctll::anything, rule_def_post>;
+	static constexpr auto rule(rule_def_post, dot) -> ctll::push<ctll::anything, number, rule_def_post2>;
+	static constexpr auto rule(rule_def_post, colon) -> ctll::push<ctll::anything, def_rule, ws, exp_atoms>;
+
+	static constexpr auto rule(rule_def_post2, inline_ws) -> ctll::push<ctll::anything, rule_def_post2>;
+	static constexpr auto rule(rule_def_post2, colon) -> ctll::push<ctll::anything, def_rule, ws, exp_atoms>;
+
+	static constexpr auto rule(term_def_post, inline_ws) -> ctll::push<ctll::anything, term_def_post>;
+	static constexpr auto rule(term_def_post, dot) -> ctll::push<ctll::anything, number, term_def_post2>;
+	static constexpr auto rule(term_def_post, colon) -> ctll::push<ctll::anything, def_term, ws, exp_atoms>;
+
+	static constexpr auto rule(term_def_post2, inline_ws) -> ctll::push<ctll::anything, term_def_post2>;
+	static constexpr auto rule(term_def_post2, colon) -> ctll::push<ctll::anything, def_term, ws, exp_atoms>;
+
+	static constexpr auto rule(number, minus) -> ctll::push<ctll::anything, begin_number, negate_number, digit, push_number_digit, number_tail>;
+	static constexpr auto rule(number, digit) -> ctll::push<ctll::anything, begin_number, push_number_digit, number_tail>;
+
+	static constexpr auto rule(number_tail, digit) -> ctll::push<ctll::anything, push_number_digit, number_tail>;
+	static constexpr auto rule(number_tail, set_9) -> ctll::epsilon;
+	static constexpr auto rule(number_tail, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(ws, inline_ws) -> ctll::push<ctll::anything, ws>;
+	static constexpr auto rule(ws, set_10) -> ctll::epsilon;
+	static constexpr auto rule(ws, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(exp_atoms, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(exp_atoms, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(exp_atoms, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(exp_atoms, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(exp_atoms, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(exp_atoms, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(exp_atoms, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(exp_atoms, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(exp_atoms, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(exp_atoms, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(exp_atoms, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(exp_atoms, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(exp_atoms, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(exp_atoms, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(exp_atoms, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(exp_atoms, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(exp_atoms, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(exp_atoms_rep, dot) -> ctll::push<ctll::anything, dot, ws, number, make_rep_range, exp_atoms>;
+	static constexpr auto rule(exp_atoms_rep, set_11) -> ctll::push<exp_atoms>;
+	static constexpr auto rule(exp_atoms_rep, ctll::epsilon) -> ctll::push<exp_atoms>;
+
+	static constexpr auto rule(exp_after_nl, pipe) -> ctll::push<ctll::anything, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(exp_after_nl, set_2) -> ctll::epsilon;
+	static constexpr auto rule(exp_after_nl, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(alias_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, alias_uscore_run>;
+	static constexpr auto rule(alias_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, alias_tail>;
+
+	static constexpr auto rule(alias_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, alias_uscore_run>;
+	static constexpr auto rule(alias_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, alias_tail>;
+
+	static constexpr auto rule(alias_tail, set_7) -> ctll::push<ctll::anything, push_name_char, alias_tail>;
+	static constexpr auto rule(alias_tail, set_12) -> ctll::push<attach_alias, after_alias>;
+	static constexpr auto rule(alias_tail, ctll::epsilon) -> ctll::push<attach_alias, after_alias>;
+
+	static constexpr auto rule(after_alias, inline_ws) -> ctll::push<ctll::anything, after_alias>;
+	static constexpr auto rule(after_alias, pipe) -> ctll::push<ctll::anything, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(after_alias, newline) -> ctll::push<ctll::anything, skip, exp_after_nl>;
+	static constexpr auto rule(after_alias, slash) -> ctll::push<ctll::anything, slash, comment_tail, exp_after_nl>;
+	static constexpr auto rule(after_alias, set_2) -> ctll::epsilon;
+	static constexpr auto rule(after_alias, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(ref_uscore_run, uscore) -> ctll::push<ctll::anything, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(ref_uscore_run, set_4) -> ctll::push<ctll::anything, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(ref_uscore_run, set_5) -> ctll::push<ctll::anything, push_name_char, term_ref_tail>;
+
+	static constexpr auto rule(rule_ref_tail, set_7) -> ctll::push<ctll::anything, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(rule_ref_tail, set_13) -> ctll::push<make_rule_ref, after_rule_ref>;
+	static constexpr auto rule(rule_ref_tail, ctll::epsilon) -> ctll::push<make_rule_ref, after_rule_ref>;
+
+	static constexpr auto rule(term_ref_tail, set_8) -> ctll::push<ctll::anything, push_name_char, term_ref_tail>;
+	static constexpr auto rule(term_ref_tail, set_14) -> ctll::push<make_term_ref, after_term_ref>;
+	static constexpr auto rule(term_ref_tail, ctll::epsilon) -> ctll::push<make_term_ref, after_term_ref>;
+
+	static constexpr auto rule(after_rule_ref, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(after_rule_ref, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(after_rule_ref, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(after_rule_ref, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(after_rule_ref, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(after_rule_ref, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(after_rule_ref, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(after_rule_ref, set_15) -> ctll::epsilon;
+	static constexpr auto rule(after_rule_ref, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(after_term_ref, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(after_term_ref, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(after_term_ref, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(after_term_ref, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(after_term_ref, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(after_term_ref, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(after_term_ref, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(after_term_ref, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(after_term_ref, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(after_term_ref, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(after_term_ref, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(after_term_ref, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(after_term_ref, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(after_term_ref, set_16) -> ctll::epsilon;
+	static constexpr auto rule(after_term_ref, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(string_body, str_char) -> ctll::push<ctll::anything, push_str_char, string_body>;
+	static constexpr auto rule(string_body, backslash) -> ctll::push<ctll::anything, string_escape>;
+	static constexpr auto rule(string_body, quote) -> ctll::push<ctll::anything, end_string, string_post>;
+
+	static constexpr auto rule(string_escape, f__n__r__t) -> ctll::push<ctll::anything, push_esc_code, string_body>;
+	static constexpr auto rule(string_escape, doublequote__quote__slash__backslash) -> ctll::push<ctll::anything, push_esc_char, string_body>;
+	static constexpr auto rule(string_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, push_hex_low, string_body>;
+
+	static constexpr auto rule(string_post, i) -> ctll::push<ctll::anything, mark_ci, string_post_i>;
+	static constexpr auto rule(string_post, dot) -> ctll::push<ctll::anything, dot, ws, range_second>;
+	static constexpr auto rule(string_post, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(string_post, set_17) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(string_post, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(string_post, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(string_post, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(string_post, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(string_post, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(string_post, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(string_post, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(string_post, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(string_post, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(string_post, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(string_post, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(string_post, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(string_post, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(string_post, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(string_post, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(string_post_i, dot) -> ctll::push<ctll::anything, dot, ws, range_second>;
+	static constexpr auto rule(string_post_i, set_11) -> ctll::push<exp_atoms>;
+	static constexpr auto rule(string_post_i, ctll::epsilon) -> ctll::push<exp_atoms>;
+
+	static constexpr auto rule(range_second, quote) -> ctll::push<ctll::anything, begin_string, range_string_body>;
+
+	static constexpr auto rule(range_string_body, str_char) -> ctll::push<ctll::anything, push_str_char, range_string_body>;
+	static constexpr auto rule(range_string_body, backslash) -> ctll::push<ctll::anything, range_string_escape>;
+	static constexpr auto rule(range_string_body, quote) -> ctll::push<ctll::anything, end_string, make_char_range, exp_atoms>;
+
+	static constexpr auto rule(range_string_escape, f__n__r__t) -> ctll::push<ctll::anything, push_esc_code, range_string_body>;
+	static constexpr auto rule(range_string_escape, doublequote__quote__slash__backslash) -> ctll::push<ctll::anything, push_esc_char, range_string_body>;
+	static constexpr auto rule(range_string_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, push_hex_low, range_string_body>;
+
+	static constexpr auto rule(regex_or_comment, slash) -> ctll::push<ctll::anything, branch, comment_tail, exp_after_nl>;
+	static constexpr auto rule(regex_or_comment, open__dot__sopen__backslash__pipe) -> ctll::push<open_regex, new_branch, rx_first>;
+	static constexpr auto rule(regex_or_comment, rx_char) -> ctll::push<open_regex, new_branch, rx_first>;
+
+	static constexpr auto rule(rx_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_first, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_first, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_first, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_first, backslash) -> ctll::push<ctll::anything, rx_escape>;
+
+	static constexpr auto rule(rx_atoms, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_atoms, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_atoms, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_atoms, star) -> ctll::push<ctll::anything, make_star, rx_atoms>;
+	static constexpr auto rule(rx_atoms, plus) -> ctll::push<ctll::anything, make_plus, rx_atoms>;
+	static constexpr auto rule(rx_atoms, quest) -> ctll::push<ctll::anything, make_opt, rx_atoms>;
+	static constexpr auto rule(rx_atoms, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_atoms, rparen) -> ctll::push<ctll::anything, close_group, rx_atoms>;
+	static constexpr auto rule(rx_atoms, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_atoms, lbrace) -> ctll::push<ctll::anything, ws, number, rx_brace>;
+	static constexpr auto rule(rx_atoms, backslash) -> ctll::push<ctll::anything, rx_escape>;
+	static constexpr auto rule(rx_atoms, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
+
+	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, colon, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_open, set_18) -> ctll::push<open_group, new_branch, rx_group_first>;
+	static constexpr auto rule(rx_group_open, rx_char) -> ctll::push<open_group, new_branch, rx_group_first>;
+
+	static constexpr auto rule(rx_group_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+	static constexpr auto rule(rx_group_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
+	static constexpr auto rule(rx_group_first, pipe) -> ctll::push<ctll::anything, branch, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_first, star) -> ctll::push<ctll::anything, make_star, rx_atoms>;
+	static constexpr auto rule(rx_group_first, plus) -> ctll::push<ctll::anything, make_plus, rx_atoms>;
+	static constexpr auto rule(rx_group_first, lparen) -> ctll::push<ctll::anything, rx_group_open>;
+	static constexpr auto rule(rx_group_first, rparen) -> ctll::push<ctll::anything, close_group, rx_atoms>;
+	static constexpr auto rule(rx_group_first, lbracket) -> ctll::push<ctll::anything, rx_class_open>;
+	static constexpr auto rule(rx_group_first, lbrace) -> ctll::push<ctll::anything, ws, number, rx_brace>;
+	static constexpr auto rule(rx_group_first, backslash) -> ctll::push<ctll::anything, rx_escape>;
+	static constexpr auto rule(rx_group_first, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
+
+	static constexpr auto rule(rx_brace, rbrace) -> ctll::push<ctll::anything, make_rep_exact, rx_atoms>;
+	static constexpr auto rule(rx_brace, comma) -> ctll::push<ctll::anything, ws, rx_brace2>;
+
+	static constexpr auto rule(rx_brace2, rbrace) -> ctll::push<ctll::anything, make_rep_open, rx_atoms>;
+	static constexpr auto rule(rx_brace2, digit) -> ctll::push<ctll::anything, begin_number, push_number_digit, number_tail, rbrace, make_rep_range, rx_atoms>;
+
+	static constexpr auto rule(rx_escape, f__n__r__t) -> ctll::push<ctll::anything, rx_esc_code, rx_atoms>;
+	static constexpr auto rule(rx_escape, w) -> ctll::push<ctll::anything, rx_class_word, rx_atoms>;
+	static constexpr auto rule(rx_escape, d) -> ctll::push<ctll::anything, rx_class_digit, rx_atoms>;
+	static constexpr auto rule(rx_escape, s) -> ctll::push<ctll::anything, rx_class_space, rx_atoms>;
+	static constexpr auto rule(rx_escape, W) -> ctll::push<ctll::anything, rx_class_not_word, rx_atoms>;
+	static constexpr auto rule(rx_escape, D) -> ctll::push<ctll::anything, rx_class_not_digit, rx_atoms>;
+	static constexpr auto rule(rx_escape, S) -> ctll::push<ctll::anything, rx_class_not_space, rx_atoms>;
+	static constexpr auto rule(rx_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, rx_hex_char, rx_atoms>;
+	static constexpr auto rule(rx_escape, set_19) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
+
+	static constexpr auto rule(rx_flags, i) -> ctll::push<ctll::anything, rx_flag_ci, rx_flags>;
+	static constexpr auto rule(rx_flags, s) -> ctll::push<ctll::anything, rx_flag_dotall, rx_flags>;
+	static constexpr auto rule(rx_flags, l__m__u) -> ctll::push<ctll::anything, rx_flags>;
+	static constexpr auto rule(rx_flags, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, ref_uscore_run>;
+	static constexpr auto rule(rx_flags, set_20) -> ctll::push<ctll::anything, begin_name, push_name_char, rule_ref_tail>;
+	static constexpr auto rule(rx_flags, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, term_ref_tail>;
+	static constexpr auto rule(rx_flags, inline_ws) -> ctll::push<ctll::anything, exp_atoms>;
+	static constexpr auto rule(rx_flags, pipe) -> ctll::push<ctll::anything, branch, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, star) -> ctll::push<ctll::anything, make_star, exp_atoms>;
+	static constexpr auto rule(rx_flags, plus) -> ctll::push<ctll::anything, make_plus, exp_atoms>;
+	static constexpr auto rule(rx_flags, quest) -> ctll::push<ctll::anything, make_opt, exp_atoms>;
+	static constexpr auto rule(rx_flags, tilde) -> ctll::push<ctll::anything, ws, number, exp_atoms_rep>;
+	static constexpr auto rule(rx_flags, minus) -> ctll::push<ctll::anything, gt, branch, ws, alias_name>;
+	static constexpr auto rule(rx_flags, lparen) -> ctll::push<ctll::anything, open_group, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, rparen) -> ctll::push<ctll::anything, close_group, exp_atoms>;
+	static constexpr auto rule(rx_flags, lbracket) -> ctll::push<ctll::anything, open_maybe, new_branch, exp_atoms>;
+	static constexpr auto rule(rx_flags, rbracket) -> ctll::push<ctll::anything, close_maybe, exp_atoms>;
+	static constexpr auto rule(rx_flags, quote) -> ctll::push<ctll::anything, begin_string, string_body>;
+	static constexpr auto rule(rx_flags, slash) -> ctll::push<ctll::anything, regex_or_comment>;
+	static constexpr auto rule(rx_flags, newline) -> ctll::push<ctll::anything, branch, skip, exp_after_nl>;
+	static constexpr auto rule(rx_flags, exclamation_mark__percent) -> ctll::epsilon;
+	static constexpr auto rule(rx_flags, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(rx_class_open, caret) -> ctll::push<ctll::anything, open_class, mark_class_neg, cls_first>;
+	static constexpr auto rule(rx_class_open, backslash__sclose) -> ctll::push<open_class, cls_first_pos>;
+	static constexpr auto rule(rx_class_open, cls_char) -> ctll::push<open_class, cls_first_pos>;
+
+	static constexpr auto rule(cls_first, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
+	static constexpr auto rule(cls_first, caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first, backslash) -> ctll::push<ctll::anything, cls_escape>;
+
+	static constexpr auto rule(cls_first_pos, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
+	static constexpr auto rule(cls_first_pos, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first_pos, backslash) -> ctll::push<ctll::anything, cls_escape>;
+
+	static constexpr auto rule(cls_items, caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_items, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_items, backslash) -> ctll::push<ctll::anything, cls_escape>;
+	static constexpr auto rule(cls_items, rbracket) -> ctll::push<ctll::anything, close_class, rx_atoms>;
+
+	static constexpr auto rule(cls_after_char, minus) -> ctll::push<ctll::anything, cls_range_end>;
+	static constexpr auto rule(cls_after_char, backslash__sclose__caret) -> ctll::push<cls_items>;
+	static constexpr auto rule(cls_after_char, cls_char) -> ctll::push<cls_items>;
+
+	static constexpr auto rule(cls_range_end, caret) -> ctll::push<ctll::anything, cls_make_range, cls_after_range>;
+	static constexpr auto rule(cls_range_end, cls_char) -> ctll::push<ctll::anything, cls_make_range, cls_after_range>;
+	static constexpr auto rule(cls_range_end, backslash) -> ctll::push<ctll::anything, cls_range_escape>;
+	static constexpr auto rule(cls_range_end, rbracket) -> ctll::push<ctll::anything, cls_push_minus, close_class, rx_atoms>;
+
+	static constexpr auto rule(cls_after_range, backslash__sclose__caret) -> ctll::push<cls_items>;
+	static constexpr auto rule(cls_after_range, cls_char) -> ctll::push<cls_items>;
+
+	static constexpr auto rule(cls_escape, f__n__r__t) -> ctll::push<ctll::anything, cls_esc_code, cls_after_char>;
+	static constexpr auto rule(cls_escape, w) -> ctll::push<ctll::anything, cls_class_word, cls_items>;
+	static constexpr auto rule(cls_escape, d) -> ctll::push<ctll::anything, cls_class_digit, cls_items>;
+	static constexpr auto rule(cls_escape, s) -> ctll::push<ctll::anything, cls_class_space, cls_items>;
+	static constexpr auto rule(cls_escape, W) -> ctll::push<ctll::anything, cls_class_not_word, cls_items>;
+	static constexpr auto rule(cls_escape, D) -> ctll::push<ctll::anything, cls_class_not_digit, cls_items>;
+	static constexpr auto rule(cls_escape, S) -> ctll::push<ctll::anything, cls_class_not_space, cls_items>;
+	static constexpr auto rule(cls_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, cls_hex_char, cls_after_char>;
+	static constexpr auto rule(cls_escape, set_21) -> ctll::push<ctll::anything, cls_esc_char, cls_after_char>;
+
+	static constexpr auto rule(cls_range_escape, f__n__r__t) -> ctll::push<ctll::anything, cls_range_esc_code, cls_after_range>;
+	static constexpr auto rule(cls_range_escape, x) -> ctll::push<ctll::anything, hexdig, push_hex_high, hexdig, cls_range_hex_char, cls_after_range>;
+	static constexpr auto rule(cls_range_escape, minus__sopen__backslash__sclose__caret) -> ctll::push<ctll::anything, cls_range_esc_char, cls_after_range>;
+
+	static constexpr auto rule(statement, i) -> ctll::push<ctll::anything, statement_i>;
+
+	static constexpr auto rule(statement_i, g) -> ctll::push<ctll::anything, n, o, r, e, mark_ignore, new_branch, ws, exp_atoms>;
+	static constexpr auto rule(statement_i, m) -> ctll::push<ctll::anything, p, o, r, t, mark_import, ws1, import_path>;
+
+	static constexpr auto rule(ws1, inline_ws) -> ctll::push<ctll::anything, ws>;
+
+	static constexpr auto rule(import_path, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_run>;
+	static constexpr auto rule(import_path, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_path, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_seg_uc>;
+
+	static constexpr auto rule(import_seg_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_seg_run>;
+	static constexpr auto rule(import_seg_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_seg_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_seg_uc>;
+
+	static constexpr auto rule(import_seg_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_seg_lc>;
+	static constexpr auto rule(import_seg_lc, set_22) -> ctll::push<import_seg, import_post>;
+	static constexpr auto rule(import_seg_lc, ctll::epsilon) -> ctll::push<import_seg, import_post>;
+
+	static constexpr auto rule(import_seg_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_seg_uc>;
+	static constexpr auto rule(import_seg_uc, set_23) -> ctll::push<import_seg, import_post>;
+	static constexpr auto rule(import_seg_uc, ctll::epsilon) -> ctll::push<import_seg, import_post>;
+
+	static constexpr auto rule(import_post, dot) -> ctll::push<ctll::anything, import_path>;
+	static constexpr auto rule(import_post, inline_ws) -> ctll::push<ctll::anything, import_post2>;
+	static constexpr auto rule(import_post, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(import_post, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(import_post, set_2) -> ctll::epsilon;
+	static constexpr auto rule(import_post, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(import_post2, inline_ws) -> ctll::push<ctll::anything, import_post2>;
+	static constexpr auto rule(import_post2, minus) -> ctll::push<ctll::anything, gt, ws, import_alias_name>;
+	static constexpr auto rule(import_post2, lparen) -> ctll::push<ctll::anything, ws, import_list_name>;
+	static constexpr auto rule(import_post2, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(import_post2, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(import_post2, set_2) -> ctll::epsilon;
+	static constexpr auto rule(import_post2, ctll::epsilon) -> ctll::epsilon;
+
+	static constexpr auto rule(import_alias_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_run>;
+	static constexpr auto rule(import_alias_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_name, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_alias_uc>;
+
+	static constexpr auto rule(import_alias_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_alias_run>;
+	static constexpr auto rule(import_alias_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_alias_uc>;
+
+	static constexpr auto rule(import_alias_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_alias_lc>;
+	static constexpr auto rule(import_alias_lc, set_24) -> ctll::push<import_alias, line_end>;
+	static constexpr auto rule(import_alias_lc, ctll::epsilon) -> ctll::push<import_alias, line_end>;
+
+	static constexpr auto rule(import_alias_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_alias_uc>;
+	static constexpr auto rule(import_alias_uc, set_25) -> ctll::push<import_alias, line_end>;
+	static constexpr auto rule(import_alias_uc, ctll::epsilon) -> ctll::push<import_alias, line_end>;
+
+	static constexpr auto rule(import_list_name, uscore) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_run>;
+	static constexpr auto rule(import_list_name, set_4) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_name, set_5) -> ctll::push<ctll::anything, begin_name, push_name_char, import_list_uc>;
+
+	static constexpr auto rule(import_list_run, uscore) -> ctll::push<ctll::anything, push_name_char, import_list_run>;
+	static constexpr auto rule(import_list_run, set_4) -> ctll::push<ctll::anything, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_run, set_5) -> ctll::push<ctll::anything, push_name_char, import_list_uc>;
+
+	static constexpr auto rule(import_list_lc, set_7) -> ctll::push<ctll::anything, push_name_char, import_list_lc>;
+	static constexpr auto rule(import_list_lc, inline_ws__close__comma) -> ctll::push<import_list_add, import_list_post>;
+
+	static constexpr auto rule(import_list_uc, set_8) -> ctll::push<ctll::anything, push_name_char, import_list_uc>;
+	static constexpr auto rule(import_list_uc, inline_ws__close__comma) -> ctll::push<import_list_add, import_list_post>;
+
+	static constexpr auto rule(import_list_post, inline_ws) -> ctll::push<ctll::anything, import_list_post>;
+	static constexpr auto rule(import_list_post, comma) -> ctll::push<ctll::anything, ws, import_list_name>;
+	static constexpr auto rule(import_list_post, rparen) -> ctll::push<ctll::anything, line_end>;
+
+	static constexpr auto rule(line_end, inline_ws) -> ctll::push<ctll::anything, line_end>;
+	static constexpr auto rule(line_end, newline) -> ctll::push<ctll::anything, skip>;
+	static constexpr auto rule(line_end, slash) -> ctll::push<ctll::anything, slash, comment_tail>;
+	static constexpr auto rule(line_end, set_2) -> ctll::epsilon;
+	static constexpr auto rule(line_end, ctll::epsilon) -> ctll::epsilon;
+
+};
+
+}
+
+#endif //CTLARK__LARK__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLL__TYPE_STACK__HPP
+#define CTLL__TYPE_STACK__HPP
+
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+
+namespace ctll {
+
+template <typename... Ts> struct list { };
+	
+struct _nothing { };
+
+using empty_list = list<>;
+
+// calculate size of list content
+template <typename... Ts> constexpr auto size(list<Ts...>) noexcept { return sizeof...(Ts); }
+
+	
+// check if the list is empty
+template <typename... Ts> constexpr bool empty(list<Ts...>) noexcept { return false; }
+constexpr bool empty(empty_list) { return true; }
+
+// concat two lists together left to right
+template <typename... As, typename... Bs> constexpr auto concat(list<As...>, list<Bs...>) noexcept -> list<As..., Bs...> { return {}; }
+
+// push something to the front of a list
+template <typename T, typename... As> constexpr auto push_front(T, list<As...>) noexcept -> list<T, As...> { return {}; }
+
+// pop element from the front of a list
+template <typename T, typename... As> constexpr auto pop_front(list<T, As...>) noexcept -> list<As...> { return {}; }
+constexpr auto pop_front(empty_list) -> empty_list;
+
+// pop element from the front of a list and return new typelist too
+template <typename Front, typename List> struct list_pop_pair {
+	Front front{};
+	List list{};
+	constexpr list_pop_pair() = default;
+};
+
+template <typename Head, typename... As, typename T = _nothing> constexpr auto pop_and_get_front(list<Head, As...>, T = T()) noexcept -> list_pop_pair<Head, list<As...>> { return {}; }
+template <typename T = _nothing> constexpr auto pop_and_get_front(empty_list, T = T()) noexcept -> list_pop_pair<T, empty_list> { return {}; }
+
+// return front of the list
+template <typename Head, typename... As, typename T = _nothing> constexpr auto front(list<Head, As...>, T = T()) noexcept -> Head { return {}; }
+template <typename T = _nothing> constexpr auto front(empty_list, T = T()) noexcept -> T { return {}; }
+
+// rotate list
+template <typename T> struct rotate_item {
+	template <typename... Ts> friend constexpr auto operator+(list<Ts...>, rotate_item<T>) noexcept -> list<T, Ts...> { return {}; }
+};
+
+template <typename... Ts> constexpr auto rotate(list<Ts...>) -> decltype((list<>{} + ... + rotate_item<Ts>{})) {
+	return {};
+}
+
+// set operations
+template <typename T> struct item_matcher {
+	struct not_selected {
+		template <typename... Ts> friend constexpr auto operator+(list<Ts...>, not_selected) -> list<Ts...>;
+	};
+	template <typename Y> struct wrapper {
+		template <typename... Ts> friend constexpr auto operator+(list<Ts...>, wrapper<Y>) -> list<Ts...,Y>;
+	};
+
+	static constexpr auto check(T) { return std::true_type{}; }
+	static constexpr auto check(...) { return std::false_type{}; }
+	static constexpr auto select(T) { return not_selected{}; }
+	template <typename Y> static constexpr auto select(Y) { return wrapper<Y>{}; }
+};
+
+template <typename T, typename... Ts> constexpr bool exists_in(T, list<Ts...>) noexcept {
+	return (item_matcher<T>::check(Ts{}) || ... || false);
+}
+
+template <typename T, typename... Ts> constexpr auto add_item(T item, list<Ts...> l) noexcept {
+	if constexpr (exists_in(item, l)) {
+		return l;
+	} else {
+		return list<Ts..., T>{};
+	}
+}
+
+template <typename T, typename... Ts> constexpr auto remove_item(T, list<Ts...>) noexcept {
+	item_matcher<T> matcher;
+	return decltype((list<>{} + ... + matcher.select(Ts{}))){};
+}
+
+}
+
+#endif
+
+#ifndef CTLL__GRAMMARS__HPP
+#define CTLL__GRAMMARS__HPP
+
+namespace ctll {
+
+// terminal type representing symbol / character of any type
+template <auto v> struct term {
+	static constexpr auto value = v;
+};
+
+// epsilon = nothing on input tape
+// also used as an command for parsing means "do nothing"
+struct epsilon {
+	static constexpr auto value = '-';
+};
+
+// empty_stack_symbol = nothing on stack
+struct empty_stack_symbol {};
+
+// push<T...> is alias to list<T...>
+template <typename... Ts> using push = list<Ts...>;
+
+// accept/reject type for controlling output of LL1 machine
+struct accept { constexpr explicit operator bool() noexcept { return true; } };
+struct reject { constexpr explicit operator bool() noexcept { return false; } };
+
+// action type, every action item in grammar must inherit from
+struct action { 
+	struct action_tag { };
+};
+
+// move one character forward and pop it from stack command
+struct pop_input {
+	struct pop_input_tag { };
+};
+
+// additional overloads for type list
+template <typename... Ts> constexpr auto push_front(pop_input, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... Ts> constexpr auto push_front(epsilon, list<Ts...>) -> list<Ts...> { return {}; }
+
+template <typename... As, typename... Bs> constexpr auto push_front(list<As...>, list<Bs...>) -> list<As..., Bs...> { return {}; }
+
+template <typename T, typename... As> constexpr auto pop_front_and_push_front(T item, list<As...> l) {
+	return push_front(item, pop_front(l));
+}
+
+// SPECIAL matching types for nicer grammars
+
+// match any term
+struct anything {
+	constexpr inline anything() noexcept { }
+	template <auto V> constexpr anything(term<V>) noexcept;
+};
+
+// match range of term A-B
+template <auto A, decltype(A) B> struct range {
+	constexpr inline range() noexcept { }
+	//template <auto V> constexpr range(term<V>) noexcept requires (A <= V) && (V <= B);
+	template <auto V, typename = std::enable_if_t<(A <= V) && (V <= B)>> constexpr range(term<V>) noexcept;
+};
+
+#ifdef __EDG__
+template <auto V, auto... Set> struct contains {
+	static constexpr bool value = ((Set == V) || ... || false);
+};
+#endif
+
+// match terms defined in set
+template <auto... Def> struct set {
+	constexpr inline set() noexcept { }
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<contains<V, Def...>::value>> constexpr set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<((Def == V) || ... || false)>> constexpr set(term<V>) noexcept;
+	#endif
+};
+
+// match terms not defined in set
+template <auto... Def> struct neg_set {
+	constexpr inline neg_set() noexcept { }
+	
+	#ifdef __EDG__
+	template <auto V, typename = std::enable_if_t<!contains<V, Def...>::value>> constexpr neg_set(term<V>) noexcept;
+	#else
+	template <auto V, typename = std::enable_if_t<!((Def == V) || ... || false)>> constexpr neg_set(term<V>) noexcept;
+	#endif
+};
+
+// AUGMENTED grammar which completes user-defined grammar for all other cases
+template <typename Grammar> struct augment_grammar: public Grammar {
+	// start nonterminal is defined in parent type
+	using typename Grammar::_start; 
+	
+	// grammar rules are inherited from Grammar parent type
+	using Grammar::rule; 
+	
+	// term on stack and on input means pop_input;
+	template <auto A> static constexpr auto rule(term<A>, term<A>) -> ctll::pop_input;
+	
+	// if the type on stack (range, set, neg_set, anything) is constructible from the terminal => pop_input
+	template <typename Expected, auto V> static constexpr auto rule(Expected, term<V>) -> std::enable_if_t<std::is_constructible_v<Expected, term<V>>, ctll::pop_input>;
+	
+	// empty stack and empty input means we are accepting 
+	static constexpr auto rule(empty_stack_symbol, epsilon) -> ctll::accept;
+	
+	// not matching anything else => reject
+	static constexpr auto rule(...) -> ctll::reject;
+	
+	// start stack is just a list<Grammar::_start>;
+	using start_stack = list<typename Grammar::_start>;
+};
+
+}
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <type_traits>
+#endif
+
+// Semantic actions building the type-level grammar AST while CTLL
+// parses the grammar text (the same architecture as CTRE's
+// pcre_actions). Atoms accumulate on a type stack above branch
+// markers; | collapses them into a branch; closing a definition,
+// group or regex collapses branches against the marker its opening
+// action pushed. Malformed structure (an unclosed group, a quantifier
+// with nothing to repeat, an alias on a group branch, ...) folds to
+// ctll::reject, which makes the parse - and the build - fail.
+
+namespace ctlark {
+
+// the parser subject: just a stack of partial results
+template <typename Stack = ctll::list<>> struct context {
+	using stack_type = Stack;
+	constexpr context() noexcept { }
+	constexpr context(Stack) noexcept { }
+};
+
+template <typename... Content> context(ctll::list<Content...>) -> context<ctll::list<Content...>>;
+
+// parse-time markers
+namespace mk {
+
+struct m_bang { };                                     // ! before a rule name
+struct m_cond { };                                     // ? before a rule name
+struct bmark { };                                      // start of a branch (alternative)
+struct gmark { };                                      // ( group
+struct mmark { };                                      // [ maybe
+struct xmark { };                                      // / regex
+struct cmark { };                                      // [ character class
+struct cmark_neg { };                                  // [^ character class
+template <typename Name, bool Bang, bool Cond, int Prio> struct rmark { }; // rule being defined
+template <typename Name, int Prio> struct tmark { };   // terminal being defined
+struct imark { };                                      // %ignore
+struct pmark { };                                      // %import
+template <int High> struct hmark { };                  // pending \x high nibble
+template <int Value, bool Neg> struct num { };         // pending number
+template <typename Text> struct listed { };            // %import (A, B) entry
+template <typename Text> struct alias_mark { };        // %import ... -> alias
+
+} // namespace mk
+
+namespace detail {
+
+// --- classification
+
+template <typename T> struct is_expr : std::false_type { };
+template <typename... E> struct is_expr<ast::seq<E...>> : std::true_type { };
+template <typename... E> struct is_expr<ast::alt<E...>> : std::true_type { };
+template <typename E> struct is_expr<ast::star<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::plus<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::opt<E>> : std::true_type { };
+template <typename E, int Mi, int Ma> struct is_expr<ast::rep<E, Mi, Ma>> : std::true_type { };
+template <auto C> struct is_expr<ast::chr<C>> : std::true_type { };
+template <auto L, auto H> struct is_expr<ast::crange<L, H>> : std::true_type { };
+template <> struct is_expr<ast::any_char> : std::true_type { };
+template <typename T, bool Ci> struct is_expr<ast::lit<T, Ci>> : std::true_type { };
+template <> struct is_expr<ast::word_class> : std::true_type { };
+template <> struct is_expr<ast::digit_class> : std::true_type { };
+template <> struct is_expr<ast::space_class> : std::true_type { };
+template <> struct is_expr<ast::not_word_class> : std::true_type { };
+template <> struct is_expr<ast::not_digit_class> : std::true_type { };
+template <> struct is_expr<ast::not_space_class> : std::true_type { };
+template <bool N, typename... M> struct is_expr<ast::cls<N, M...>> : std::true_type { };
+template <typename N> struct is_expr<ast::rule_ref<N>> : std::true_type { };
+template <typename N> struct is_expr<ast::term_ref<N>> : std::true_type { };
+template <typename E> struct is_expr<ast::ci<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::dotall<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::rx<E>> : std::true_type { };
+
+template <typename T> struct is_branch : std::false_type { };
+template <typename S, typename A> struct is_branch<ast::branch<S, A>> : std::true_type { };
+
+// --- small conversions
+
+constexpr int hexval(char32_t c) noexcept {
+	if (c >= U'0' && c <= U'9') { return static_cast<int>(c - U'0'); }
+	if (c >= U'a' && c <= U'f') { return static_cast<int>(c - U'a') + 10; }
+	return static_cast<int>(c - U'A') + 10;
+}
+
+constexpr char32_t esc_code(char32_t c) noexcept {
+	switch (c) {
+		case U'n': return U'\x0A';
+		case U't': return U'\x09';
+		case U'r': return U'\x0D';
+		default:   return U'\x0C'; // f
+	}
+}
+
+template <typename Text> struct first_char_of;
+template <auto C0, auto... Cs> struct first_char_of<text<C0, Cs...>> {
+	static constexpr auto value = C0;
+};
+
+// --- folding pending numbers: [num, expr, ...] becomes [rep, ...]
+
+template <typename... Ts> constexpr auto normalize(ctll::list<Ts...> stack) noexcept {
+	return stack;
+}
+template <int V, bool Neg, typename E, typename... Ts>
+constexpr auto normalize(ctll::list<mk::num<V, Neg>, E, Ts...>) noexcept {
+	if constexpr (!Neg && is_expr<E>::value) {
+		return ctll::list<ast::rep<E, V, V>, Ts...>{};
+	} else {
+		return ctll::reject{};
+	}
+}
+template <int V, bool Neg> constexpr auto normalize(ctll::list<mk::num<V, Neg>>) noexcept {
+	return ctll::reject{};
+}
+
+// --- collapsing the atoms of the current branch against its bmark
+
+// fold results travel as list<taken<Seq>, Rest...>
+template <typename Seq> struct taken { };
+
+template <typename... As> constexpr auto take_exprs(ast::seq<As...>, ctll::list<>) noexcept {
+	return ctll::list<taken<ast::seq<As...>>>{};
+}
+template <typename... As, typename Head, typename... Ts>
+constexpr auto take_exprs(ast::seq<As...>, ctll::list<Head, Ts...>) noexcept {
+	if constexpr (is_expr<Head>::value) {
+		return take_exprs(ast::seq<Head, As...>{}, ctll::list<Ts...>{});
+	} else {
+		return ctll::list<taken<ast::seq<As...>>, Head, Ts...>{};
+	}
+}
+
+// bmark on top: fold the gathered sequence into a branch
+template <typename Seq, typename... Ts>
+constexpr auto collapse_from(ctll::list<taken<Seq>, mk::bmark, Ts...>) noexcept {
+	return ctll::list<ast::branch<Seq, void>, Ts...>{};
+}
+// no bmark: only legal when nothing was gathered (the branch was
+// already collapsed, e.g. by an alias or a preceding newline)
+template <typename Seq, typename... Ts>
+constexpr auto collapse_from(ctll::list<taken<Seq>, Ts...>) noexcept {
+	if constexpr (std::is_same_v<Seq, ast::seq<>>) {
+		return ctll::list<Ts...>{};
+	} else {
+		return ctll::reject{};
+	}
+}
+
+template <typename... Ts> constexpr auto collapse_branch(ctll::list<Ts...> stack) noexcept {
+	auto normalized = normalize(stack);
+	if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+		return ctll::reject{};
+	} else {
+		return collapse_from(take_exprs(ast::seq<>{}, normalized));
+	}
+}
+
+// strict variant: there MUST be an open branch (the branch action)
+template <typename... Ts> constexpr auto collapse_strict_from(ctll::list<Ts...>) noexcept {
+	return ctll::reject{};
+}
+template <typename Seq, typename... Ts>
+constexpr auto collapse_strict_from(ctll::list<taken<Seq>, mk::bmark, Ts...>) noexcept {
+	return ctll::list<ast::branch<Seq, void>, Ts...>{};
+}
+template <typename... Ts> constexpr auto collapse_branch_strict(ctll::list<Ts...> stack) noexcept {
+	auto normalized = normalize(stack);
+	if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+		return ctll::reject{};
+	} else {
+		return collapse_strict_from(take_exprs(ast::seq<>{}, normalized));
+	}
+}
+
+// --- gathering collapsed branches back to a scope marker
+
+template <typename... Bs> struct branch_pack { };
+
+template <typename... Bs> constexpr auto take_branches(branch_pack<Bs...>, ctll::list<>) noexcept {
+	return ctll::list<branch_pack<Bs...>>{};
+}
+template <typename... Bs, typename Head, typename... Ts>
+constexpr auto take_branches(branch_pack<Bs...>, ctll::list<Head, Ts...>) noexcept {
+	if constexpr (is_branch<Head>::value) {
+		return take_branches(branch_pack<Head, Bs...>{}, ctll::list<Ts...>{});
+	} else {
+		return ctll::list<branch_pack<Bs...>, Head, Ts...>{};
+	}
+}
+
+// --- building the expression a closed group stands for
+
+template <typename Br> struct branch_seq;
+template <typename S, typename A> struct branch_seq<ast::branch<S, A>> {
+	using type = S;
+	static constexpr bool aliased = !std::is_void_v<A>;
+};
+
+template <typename... Bs> constexpr auto group_expr(branch_pack<Bs...>) noexcept {
+	if constexpr (sizeof...(Bs) == 0 || (branch_seq<Bs>::aliased || ...)) {
+		return ctll::reject{}; // no branches, or an alias inside a group
+	} else if constexpr (sizeof...(Bs) == 1) {
+		return typename branch_seq<Bs...>::type{};
+	} else {
+		return ast::alt<typename branch_seq<Bs>::type...>{};
+	}
+}
+
+template <typename Marker, bool Maybe, typename... Ts>
+constexpr auto close_scope_gathered(ctll::list<Ts...>) noexcept {
+	return ctll::reject{};
+}
+template <typename Marker, bool Maybe, typename... Bs, typename Found, typename... Ts>
+constexpr auto close_scope_gathered(ctll::list<branch_pack<Bs...>, Found, Ts...>) noexcept {
+	if constexpr (!std::is_same_v<Found, Marker>) {
+		return ctll::reject{}; // mismatched or unclosed scope
+	} else {
+		auto expr = group_expr(branch_pack<Bs...>{});
+		if constexpr (std::is_same_v<decltype(expr), ctll::reject>) {
+			return ctll::reject{};
+		} else if constexpr (Maybe) {
+			return ctll::list<ast::opt<decltype(expr)>, Ts...>{};
+		} else if constexpr (std::is_same_v<Marker, mk::xmark>) {
+			return ctll::list<ast::rx<decltype(expr)>, Ts...>{};
+		} else {
+			return ctll::list<decltype(expr), Ts...>{};
+		}
+	}
+}
+
+// close a scope: collapse the open branch, gather branches, match the
+// expected marker, push what the scope folds to
+template <typename Marker, bool Maybe, typename... Ts>
+constexpr auto close_scope(ctll::list<Ts...> stack) noexcept {
+	auto collapsed = collapse_branch(stack);
+	if constexpr (std::is_same_v<decltype(collapsed), ctll::reject>) {
+		return ctll::reject{};
+	} else {
+		return close_scope_gathered<Marker, Maybe>(take_branches(branch_pack<>{}, collapsed));
+	}
+}
+
+// --- folding a finished item (rule / terminal / %ignore / %import)
+
+template <typename... Ts> constexpr auto fold_def(ctll::list<Ts...>) noexcept {
+	return ctll::reject{};
+}
+template <typename... Bs, typename Name, bool Bang, bool Cond, int Prio, typename... Ts>
+constexpr auto fold_def(ctll::list<branch_pack<Bs...>, mk::rmark<Name, Bang, Cond, Prio>, Ts...>) noexcept {
+	return ctll::list<ast::rule_def<Name, Bang, Cond, Prio, Bs...>, Ts...>{};
+}
+template <typename... Bs, typename Name, int Prio, typename... Ts>
+constexpr auto fold_def(ctll::list<branch_pack<Bs...>, mk::tmark<Name, Prio>, Ts...>) noexcept {
+	return ctll::list<ast::term_def<Name, Prio, Bs...>, Ts...>{};
+}
+template <typename... Bs, typename... Ts>
+constexpr auto fold_def(ctll::list<branch_pack<Bs...>, mk::imark, Ts...>) noexcept {
+	return ctll::list<ast::ignore_def<Bs...>, Ts...>{};
+}
+
+// %import folding
+
+template <typename S> constexpr auto last_of(ctll::list<S>) noexcept {
+	return S{};
+}
+template <typename S0, typename S1, typename... Ss>
+constexpr auto last_of(ctll::list<S0, S1, Ss...>) noexcept {
+	return last_of(ctll::list<S1, Ss...>{});
+}
+
+// gather the path segments down to the pmark (prepending restores
+// source order)
+template <typename... Segs> struct seg_pack { };
+
+template <typename... Ss, typename... Ts>
+constexpr auto take_segs(seg_pack<Ss...>, ctll::list<Ts...>) noexcept {
+	return ctll::reject{};
+}
+template <typename... Ss, typename... Ts>
+constexpr auto take_segs(seg_pack<Ss...>, ctll::list<mk::pmark, Ts...>) noexcept {
+	return ctll::list<seg_pack<Ss...>, Ts...>{};
+}
+template <typename... Ss, auto... Cs, typename... Ts>
+constexpr auto take_segs(seg_pack<Ss...>, ctll::list<text<Cs...>, Ts...>) noexcept {
+	return take_segs(seg_pack<text<Cs...>, Ss...>{}, ctll::list<Ts...>{});
+}
+
+// %import path [-> alias]: one import_def
+template <typename Alias, typename... Ss, typename... Ts>
+constexpr auto import_single(ctll::list<seg_pack<Ss...>, Ts...>) noexcept {
+	if constexpr (sizeof...(Ss) == 0) {
+		return ctll::reject{};
+	} else if constexpr (std::is_void_v<Alias>) {
+		using last = decltype(last_of(ctll::list<Ss...>{}));
+		return ctll::list<ast::import_def<last, Ss...>, Ts...>{};
+	} else {
+		return ctll::list<ast::import_def<Alias, Ss...>, Ts...>{};
+	}
+}
+template <typename Alias> constexpr auto import_single(ctll::reject) noexcept {
+	return ctll::reject{};
+}
+
+template <typename Alias, typename... Ts>
+constexpr auto fold_import(ctll::list<Ts...> stack) noexcept {
+	return import_single<Alias>(take_segs(seg_pack<>{}, stack));
+}
+
+// %import path (A, B): one import_def per listed name
+template <typename... Done> struct listed_pack { };
+
+template <typename... Done, typename... Ss, typename... Ts>
+constexpr auto import_expand(listed_pack<Done...>, ctll::list<seg_pack<Ss...>, Ts...>) noexcept {
+	if constexpr (sizeof...(Ss) == 0 || sizeof...(Done) == 0) {
+		return ctll::reject{};
+	} else {
+		return ctll::list<ast::import_def<Done, Ss..., Done>..., Ts...>{};
+	}
+}
+template <typename... Done> constexpr auto import_expand(listed_pack<Done...>, ctll::reject) noexcept {
+	return ctll::reject{};
+}
+
+template <typename... Done, typename... Ts>
+constexpr auto fold_import_listed(listed_pack<Done...>, ctll::list<Ts...> stack) noexcept {
+	return import_expand(listed_pack<Done...>{}, take_segs(seg_pack<>{}, stack));
+}
+template <typename... Done, typename N, typename... Ts>
+constexpr auto fold_import_listed(listed_pack<Done...>, ctll::list<mk::listed<N>, Ts...>) noexcept {
+	return fold_import_listed(listed_pack<N, Done...>{}, ctll::list<Ts...>{});
+}
+
+// item folding dispatch, by the head of the collapsed stack
+template <typename... Ts> constexpr auto fold_item_by_head(ctll::list<Ts...> stack) noexcept {
+	return fold_def(take_branches(branch_pack<>{}, stack));
+}
+template <typename A, typename... Ts>
+constexpr auto fold_item_by_head(ctll::list<mk::alias_mark<A>, Ts...>) noexcept {
+	return fold_import<A>(ctll::list<Ts...>{});
+}
+template <typename N, typename... Ts>
+constexpr auto fold_item_by_head(ctll::list<mk::listed<N>, Ts...>) noexcept {
+	return fold_import_listed(listed_pack<>{}, ctll::list<mk::listed<N>, Ts...>{});
+}
+template <auto... Cs, typename... Ts>
+constexpr auto fold_item_by_head(ctll::list<text<Cs...>, Ts...>) noexcept {
+	return fold_import<void>(ctll::list<text<Cs...>, Ts...>{});
+}
+
+template <typename... Ts> constexpr auto fold_item(ctll::list<Ts...> stack) noexcept {
+	auto collapsed = collapse_branch(stack);
+	if constexpr (std::is_same_v<decltype(collapsed), ctll::reject>) {
+		return ctll::reject{};
+	} else {
+		return fold_item_by_head(collapsed);
+	}
+}
+
+// --- character class member gathering
+
+template <typename T> struct is_cls_member : std::false_type { };
+template <auto C> struct is_cls_member<ast::chr<C>> : std::true_type { };
+template <auto L, auto H> struct is_cls_member<ast::crange<L, H>> : std::true_type { };
+template <> struct is_cls_member<ast::word_class> : std::true_type { };
+template <> struct is_cls_member<ast::digit_class> : std::true_type { };
+template <> struct is_cls_member<ast::space_class> : std::true_type { };
+template <> struct is_cls_member<ast::not_word_class> : std::true_type { };
+template <> struct is_cls_member<ast::not_digit_class> : std::true_type { };
+template <> struct is_cls_member<ast::not_space_class> : std::true_type { };
+
+template <typename... Ms> struct member_pack { };
+
+template <typename... Ms, typename... Ts>
+constexpr auto take_members(member_pack<Ms...>, ctll::list<Ts...>) noexcept {
+	return ctll::reject{};
+}
+template <typename... Ms, typename... Ts>
+constexpr auto take_members(member_pack<Ms...>, ctll::list<mk::cmark, Ts...>) noexcept {
+	if constexpr (sizeof...(Ms) == 0) {
+		return ctll::reject{};
+	} else {
+		return ctll::list<ast::cls<false, Ms...>, Ts...>{};
+	}
+}
+template <typename... Ms, typename... Ts>
+constexpr auto take_members(member_pack<Ms...>, ctll::list<mk::cmark_neg, Ts...>) noexcept {
+	if constexpr (sizeof...(Ms) == 0) {
+		return ctll::reject{};
+	} else {
+		return ctll::list<ast::cls<true, Ms...>, Ts...>{};
+	}
+}
+template <typename... Ms, typename Head, typename... Ts>
+constexpr auto take_members(member_pack<Ms...>, ctll::list<Head, Ts...>) noexcept {
+	if constexpr (is_cls_member<Head>::value) {
+		return take_members(member_pack<Head, Ms...>{}, ctll::list<Ts...>{});
+	} else {
+		return ctll::reject{};
+	}
+}
+
+} // namespace detail
+
+// --- the action table
+
+struct lark_actions {
+
+	// helper: wrap a folded stack (or reject) back into a context
+	template <typename Result> static constexpr auto wrap(Result) noexcept {
+		if constexpr (std::is_same_v<Result, ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context<Result>{};
+		}
+	}
+
+	// --- names and numbers
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::begin_name, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(text<>{}, normalized)};
+		}
+	}
+
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_name_char, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<text<Cs..., V>, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::begin_number, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::num<0, false>, Ts...>>{};
+	}
+
+	template <auto V, int N, bool Neg, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_number_digit, ctll::term<V>, context<ctll::list<mk::num<N, Neg>, Ts...>>) {
+		return context<ctll::list<mk::num<N * 10 + static_cast<int>(V - U'0'), Neg>, Ts...>>{};
+	}
+
+	template <auto V, int N, typename... Ts>
+	static constexpr auto apply(lark_grammar::negate_number, ctll::term<V>, context<ctll::list<mk::num<N, false>, Ts...>>) {
+		return context<ctll::list<mk::num<N, true>, Ts...>>{};
+	}
+
+	// --- item openers
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_bang, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::m_bang, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_cond, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::m_cond, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_ignore, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::imark, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_import, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::pmark, Ts...>>{};
+	}
+
+	// def_rule / def_term: pop [num?, name, m_cond?, m_bang?], push the
+	// definition marker and the first branch marker
+	template <auto V, int P, bool Neg, auto... Name, typename... Ts>
+	static constexpr auto apply(lark_grammar::def_rule, ctll::term<V>, context<ctll::list<mk::num<P, Neg>, text<Name...>, Ts...>>) {
+		return def_rule_flags<(Neg ? -P : P), text<Name...>>(ctll::list<Ts...>{});
+	}
+	template <auto V, auto... Name, typename... Ts>
+	static constexpr auto apply(lark_grammar::def_rule, ctll::term<V>, context<ctll::list<text<Name...>, Ts...>>) {
+		return def_rule_flags<0, text<Name...>>(ctll::list<Ts...>{});
+	}
+
+	template <int P, typename Name, typename... Ts>
+	static constexpr auto def_rule_flags(ctll::list<mk::m_cond, mk::m_bang, Ts...>) {
+		return context<ctll::list<mk::bmark, mk::rmark<Name, true, true, P>, Ts...>>{};
+	}
+	template <int P, typename Name, typename... Ts>
+	static constexpr auto def_rule_flags(ctll::list<mk::m_cond, Ts...>) {
+		return context<ctll::list<mk::bmark, mk::rmark<Name, false, true, P>, Ts...>>{};
+	}
+	template <int P, typename Name, typename... Ts>
+	static constexpr auto def_rule_flags(ctll::list<mk::m_bang, Ts...>) {
+		return context<ctll::list<mk::bmark, mk::rmark<Name, true, false, P>, Ts...>>{};
+	}
+	template <int P, typename Name, typename... Ts>
+	static constexpr auto def_rule_flags(ctll::list<Ts...>) {
+		return context<ctll::list<mk::bmark, mk::rmark<Name, false, false, P>, Ts...>>{};
+	}
+
+	template <auto V, int P, bool Neg, auto... Name, typename... Ts>
+	static constexpr auto apply(lark_grammar::def_term, ctll::term<V>, context<ctll::list<mk::num<P, Neg>, text<Name...>, Ts...>>) {
+		return context<ctll::list<mk::bmark, mk::tmark<text<Name...>, (Neg ? -P : P)>, Ts...>>{};
+	}
+	template <auto V, auto... Name, typename... Ts>
+	static constexpr auto apply(lark_grammar::def_term, ctll::term<V>, context<ctll::list<text<Name...>, Ts...>>) {
+		return context<ctll::list<mk::bmark, mk::tmark<text<Name...>, 0>, Ts...>>{};
+	}
+
+	// --- branches
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::branch, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::collapse_branch_strict(ctll::list<Ts...>{}));
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::new_branch, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::bmark, Ts...>>{};
+	}
+
+	template <auto V, auto... Cs, typename Seq, typename... Ts>
+	static constexpr auto apply(lark_grammar::attach_alias, ctll::term<V>, context<ctll::list<text<Cs...>, ast::branch<Seq, void>, Ts...>>) {
+		return context<ctll::list<ast::branch<Seq, text<Cs...>>, Ts...>>{};
+	}
+
+	// --- groups, maybes, regexes
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_group, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::gmark{}, normalized)};
+		}
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_maybe, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::mmark{}, normalized)};
+		}
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_regex, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::xmark{}, normalized)};
+		}
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::close_group, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::close_scope<mk::gmark, false>(ctll::list<Ts...>{}));
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::close_maybe, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::close_scope<mk::mmark, true>(ctll::list<Ts...>{}));
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::close_regex, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::close_scope<mk::xmark, false>(ctll::list<Ts...>{}));
+	}
+
+	// --- quantifiers
+
+	template <auto V, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_star, ctll::term<V>, context<ctll::list<E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value) {
+			return context<ctll::list<ast::star<E>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+	template <auto V, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_plus, ctll::term<V>, context<ctll::list<E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value) {
+			return context<ctll::list<ast::plus<E>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+	template <auto V, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_opt, ctll::term<V>, context<ctll::list<E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value) {
+			return context<ctll::list<ast::opt<E>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+
+	template <auto V, int N, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_rep_exact, ctll::term<V>, context<ctll::list<mk::num<N, false>, E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value && N >= 0) {
+			return context<ctll::list<ast::rep<E, N, N>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+	template <auto V, int N, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_rep_open, ctll::term<V>, context<ctll::list<mk::num<N, false>, E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value && N >= 0) {
+			return context<ctll::list<ast::rep<E, N, -1>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+	template <auto V, int Hi, int Lo, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_rep_range, ctll::term<V>, context<ctll::list<mk::num<Hi, false>, mk::num<Lo, false>, E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value && Lo >= 0 && Hi >= Lo) {
+			return context<ctll::list<ast::rep<E, Lo, Hi>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+
+	// --- references
+
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_rule_ref, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<ast::rule_ref<text<Cs...>>, Ts...>>{};
+	}
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_term_ref, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<ast::term_ref<text<Cs...>>, Ts...>>{};
+	}
+
+	// --- strings
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::begin_string, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(text<>{}, normalized)};
+		}
+	}
+
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_str_char, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<text<Cs..., V>, Ts...>>{};
+	}
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_esc_char, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<text<Cs..., V>, Ts...>>{};
+	}
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_esc_code, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<text<Cs..., detail::esc_code(V)>, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_hex_high, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::hmark<detail::hexval(V)>, Ts...>>{};
+	}
+	template <auto V, int H, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::push_hex_low, ctll::term<V>, context<ctll::list<mk::hmark<H>, text<Cs...>, Ts...>>) {
+		return context<ctll::list<text<Cs..., static_cast<char32_t>(H * 16 + detail::hexval(V))>, Ts...>>{};
+	}
+
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::end_string, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<ast::lit<text<Cs...>, false>, Ts...>>{};
+	}
+
+	template <auto V, typename T, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_ci, ctll::term<V>, context<ctll::list<ast::lit<T, false>, Ts...>>) {
+		return context<ctll::list<ast::lit<T, true>, Ts...>>{};
+	}
+
+	template <auto V, typename T2, typename T1, typename... Ts>
+	static constexpr auto apply(lark_grammar::make_char_range, ctll::term<V>, context<ctll::list<ast::lit<T2, false>, ast::lit<T1, false>, Ts...>>) {
+		if constexpr (T1::size() == 1 && T2::size() == 1) {
+			return context<ctll::list<ast::crange<detail::first_char_of<T1>::value, detail::first_char_of<T2>::value>, Ts...>>{};
+		} else {
+			return ctll::reject{}; // range endpoints must be single characters
+		}
+	}
+
+	// --- regex bodies
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_push_char, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<V>, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_dot, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::any_char, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_esc_code, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<detail::esc_code(V)>, Ts...>>{};
+	}
+	template <auto V, int H, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_hex_char, ctll::term<V>, context<ctll::list<mk::hmark<H>, Ts...>>) {
+		return context<ctll::list<ast::chr<static_cast<char32_t>(H * 16 + detail::hexval(V))>, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_word, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::word_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_digit, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::digit_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_space, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::space_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_not_word, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_word_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_not_digit, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_digit_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_class_not_space, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_space_class, Ts...>>{};
+	}
+
+	template <auto V, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_flag_ci, ctll::term<V>, context<ctll::list<E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value) {
+			return context<ctll::list<ast::ci<E>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+	template <auto V, typename E, typename... Ts>
+	static constexpr auto apply(lark_grammar::rx_flag_dotall, ctll::term<V>, context<ctll::list<E, Ts...>>) {
+		if constexpr (detail::is_expr<E>::value) {
+			return context<ctll::list<ast::dotall<E>, Ts...>>{};
+		} else {
+			return ctll::reject{};
+		}
+	}
+
+	// --- character classes
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_class, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<mk::cmark, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::mark_class_neg, ctll::term<V>, context<ctll::list<mk::cmark, Ts...>>) {
+		return context<ctll::list<mk::cmark_neg, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_push_char, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<V>, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_push_rbracket, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<U']'>, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_push_minus, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<U'-'>, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_esc_char, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<V>, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_esc_code, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::chr<detail::esc_code(V)>, Ts...>>{};
+	}
+	template <auto V, int H, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_hex_char, ctll::term<V>, context<ctll::list<mk::hmark<H>, Ts...>>) {
+		return context<ctll::list<ast::chr<static_cast<char32_t>(H * 16 + detail::hexval(V))>, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_word, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::word_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_digit, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::digit_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_space, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::space_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_not_word, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_word_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_not_digit, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_digit_class, Ts...>>{};
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_class_not_space, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return context<ctll::list<ast::not_space_class, Ts...>>{};
+	}
+
+	template <auto V, auto C1, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_make_range, ctll::term<V>, context<ctll::list<ast::chr<C1>, Ts...>>) {
+		return context<ctll::list<ast::crange<C1, V>, Ts...>>{};
+	}
+	template <auto V, auto C1, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_range_esc_char, ctll::term<V>, context<ctll::list<ast::chr<C1>, Ts...>>) {
+		return context<ctll::list<ast::crange<C1, V>, Ts...>>{};
+	}
+	template <auto V, auto C1, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_range_esc_code, ctll::term<V>, context<ctll::list<ast::chr<C1>, Ts...>>) {
+		return context<ctll::list<ast::crange<C1, detail::esc_code(V)>, Ts...>>{};
+	}
+	template <auto V, int H, auto C1, typename... Ts>
+	static constexpr auto apply(lark_grammar::cls_range_hex_char, ctll::term<V>, context<ctll::list<mk::hmark<H>, ast::chr<C1>, Ts...>>) {
+		return context<ctll::list<ast::crange<C1, static_cast<char32_t>(H * 16 + detail::hexval(V))>, Ts...>>{};
+	}
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::close_class, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::take_members(detail::member_pack<>{}, ctll::list<Ts...>{}));
+	}
+
+	// --- imports
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::import_seg, ctll::term<V>, context<ctll::list<Ts...>> subject) {
+		return subject; // segments stay on the stack as texts
+	}
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::import_alias, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<mk::alias_mark<text<Cs...>>, Ts...>>{};
+	}
+	template <auto V, auto... Cs, typename... Ts>
+	static constexpr auto apply(lark_grammar::import_list_add, ctll::term<V>, context<ctll::list<text<Cs...>, Ts...>>) {
+		return context<ctll::list<mk::listed<text<Cs...>>, Ts...>>{};
+	}
+
+	// --- finishing an item
+
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::end_item, ctll::term<V>, context<ctll::list<Ts...>>) {
+		return wrap(detail::fold_item(ctll::list<Ts...>{}));
+	}
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK__COMPILE__HPP
+#define CTLARK__COMPILE__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK__COMMON__HPP
+#define CTLARK__COMMON__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <string_view>
+#endif
+
+// The supported subset of lark's common.lark, embedded as grammar AST
+// snippets: %import common.X emits the matching pattern and defines it
+// as a terminal. Everything here is self-contained (no references), so
+// imports cannot recurse.
+
+namespace ctlark::detail {
+
+namespace builtin {
+
+using namespace ctlark::ast;
+
+using u_digit = crange<'0', '9'>;
+using u_lcase = crange<'a', 'z'>;
+using u_ucase = crange<'A', 'Z'>;
+using u_letter = cls<false, u_lcase, u_ucase>;
+using u_sign = opt<cls<false, chr<'+'>, chr<'-'>>>;
+
+using DIGIT = u_digit;
+using HEXDIGIT = cls<false, u_digit, crange<'a', 'f'>, crange<'A', 'F'>>;
+using INT = plus<u_digit>;
+using SIGNED_INT = seq<u_sign, INT>;
+// INT "." INT? | "." INT
+using DECIMAL = alt<seq<INT, chr<'.'>, opt<INT>>, seq<chr<'.'>, INT>>;
+using u_exp = seq<cls<false, chr<'e'>, chr<'E'>>, u_sign, INT>;
+using FLOAT = alt<seq<INT, u_exp>, seq<DECIMAL, opt<u_exp>>>;
+using SIGNED_FLOAT = seq<u_sign, FLOAT>;
+using NUMBER = alt<FLOAT, INT>;
+using SIGNED_NUMBER = seq<u_sign, NUMBER>;
+
+// "..." with backslash escapes, single line
+using ESCAPED_STRING = seq<
+	chr<'"'>,
+	star<alt<seq<chr<'\\'>, any_char>,
+	         cls<true, chr<'"'>, chr<'\\'>, chr<'\x0A'>>>>,
+	chr<'"'>>;
+
+using LCASE_LETTER = u_lcase;
+using UCASE_LETTER = u_ucase;
+using LETTER = u_letter;
+using WORD = plus<u_letter>;
+using CNAME = seq<cls<false, chr<'_'>, u_lcase, u_ucase>,
+                  star<cls<false, chr<'_'>, u_lcase, u_ucase, u_digit>>>;
+
+using WS_INLINE = plus<cls<false, chr<' '>, chr<'\x09'>>>;
+using WS = plus<space_class>;
+using CR = chr<'\x0D'>;
+using LF = chr<'\x0A'>;
+using NEWLINE = plus<seq<opt<CR>, LF>>;
+
+using SH_COMMENT = seq<chr<'#'>, star<cls<true, chr<'\x0A'>>>>;
+using CPP_COMMENT = seq<chr<'/'>, chr<'/'>, star<cls<true, chr<'\x0A'>>>>;
+// /* ([^*] | *+[^*/])* *+ /
+using C_COMMENT = seq<
+	chr<'/'>, chr<'*'>,
+	star<alt<cls<true, chr<'*'>>,
+	         seq<plus<chr<'*'>>, cls<true, chr<'*'>, chr<'/'>>>>>,
+	plus<chr<'*'>>, chr<'/'>>;
+using SQL_COMMENT = seq<chr<'-'>, chr<'-'>, star<cls<true, chr<'\x0A'>>>>;
+
+} // namespace builtin
+
+// emit the named builtin into the builder; returns the root node id or
+// -1 when the name is not a supported common.lark terminal
+template <typename B> constexpr int emit_common(std::string_view name, B & b) {
+	if (name == "DIGIT") { return builtin::DIGIT::emit(b); }
+	if (name == "HEXDIGIT") { return builtin::HEXDIGIT::emit(b); }
+	if (name == "INT") { return builtin::INT::emit(b); }
+	if (name == "SIGNED_INT") { return builtin::SIGNED_INT::emit(b); }
+	if (name == "DECIMAL") { return builtin::DECIMAL::emit(b); }
+	if (name == "FLOAT") { return builtin::FLOAT::emit(b); }
+	if (name == "SIGNED_FLOAT") { return builtin::SIGNED_FLOAT::emit(b); }
+	if (name == "NUMBER") { return builtin::NUMBER::emit(b); }
+	if (name == "SIGNED_NUMBER") { return builtin::SIGNED_NUMBER::emit(b); }
+	if (name == "ESCAPED_STRING") { return builtin::ESCAPED_STRING::emit(b); }
+	if (name == "LCASE_LETTER") { return builtin::LCASE_LETTER::emit(b); }
+	if (name == "UCASE_LETTER") { return builtin::UCASE_LETTER::emit(b); }
+	if (name == "LETTER") { return builtin::LETTER::emit(b); }
+	if (name == "WORD") { return builtin::WORD::emit(b); }
+	if (name == "CNAME") { return builtin::CNAME::emit(b); }
+	if (name == "WS_INLINE") { return builtin::WS_INLINE::emit(b); }
+	if (name == "WS") { return builtin::WS::emit(b); }
+	if (name == "CR") { return builtin::CR::emit(b); }
+	if (name == "LF") { return builtin::LF::emit(b); }
+	if (name == "NEWLINE") { return builtin::NEWLINE::emit(b); }
+	if (name == "SH_COMMENT") { return builtin::SH_COMMENT::emit(b); }
+	if (name == "CPP_COMMENT") { return builtin::CPP_COMMENT::emit(b); }
+	if (name == "C_COMMENT") { return builtin::C_COMMENT::emit(b); }
+	if (name == "SQL_COMMENT") { return builtin::SQL_COMMENT::emit(b); }
+	return -1;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// Lowering the type-level grammar AST into constexpr tables:
+//
+//   * symbols (rules and terminals) interned by name; string literals
+//     in rule bodies become keyword terminals (merged with an existing
+//     terminal defined as the same literal), regexes and ranges become
+//     anonymous pattern terminals
+//   * quantifiers, groups and alternations inside rule bodies are
+//     desugared into synthetic helper rules marked splice, so the
+//     productions Earley sees are a plain CFG
+//   * every terminal pattern is compiled to a Thompson NFA over bytes
+//     (edges carry 256-bit masks), with terminal-in-terminal
+//     references inlined and case-insensitivity/dotall propagated
+//   * nullability is computed for the Aycock-Horspool Earley fix
+//
+// Everything is plain constexpr evaluation - by the time Earley runs
+// (earley.hpp) the grammar is data, not types. Errors set ok=false
+// and a static message; the entry points static_assert on ok.
+
+namespace ctlark::detail {
+
+using ast::pk;
+
+// capacities, derived from the grammar text length
+template <size_t N> struct climits {
+	static constexpr int nodes = static_cast<int>(4 * N + 320);
+	static constexpr int pool = static_cast<int>(4 * N + 512);
+	static constexpr int syms = static_cast<int>(N + 64);
+	static constexpr int alts = static_cast<int>(N + 32);
+	static constexpr int prods = static_cast<int>(4 * N + 64);
+	static constexpr int rhs = static_cast<int>(8 * N + 128);
+	static constexpr int states = static_cast<int>(16 * N + 1024);
+	static constexpr int edges = static_cast<int>(16 * N + 1024);
+	static constexpr int ignores = 64;
+	static constexpr int max_rhs_len = 128;
+	static constexpr int max_depth = 64;
+};
+
+struct cnode {
+	pk kind;
+	int a;
+	int b;
+	int child;
+	int sib;
+};
+
+struct csym {
+	int name_off;
+	int name_len;
+	bool terminal;
+	bool defined;
+	bool ignored;
+	bool keyword;   // anonymous string literal from a rule body
+	bool anon;      // anonymous pattern terminal
+	bool ci;        // keyword literal with the i flag
+	int lit_off;    // keyword content, for merging (-1 otherwise)
+	int lit_len;
+	int prio;
+	int pattern;    // terminals: root node id (-1 = not defined)
+	bool bang;      // rules: ! keep all tokens
+	bool cond;      // rules: ? inline when a single child
+	bool inlined;   // rules: name starts with _
+	bool splice;    // rules: synthetic helper, always splice children
+	int nfa_start;
+	int nfa_accept;
+};
+
+struct calt {
+	int sym;
+	int root;
+	int alias_off;
+	int alias_len;
+};
+
+struct cprod {
+	int lhs;
+	int rhs_off;
+	int rhs_len;
+	int alias_off;
+	int alias_len;
+};
+
+// a 256-bit byte set
+struct mask256 {
+	std::uint64_t w[4]{};
+	constexpr void set(int c) noexcept {
+		w[(c & 0xFF) >> 6] |= (std::uint64_t{1} << (c & 63));
+	}
+	constexpr bool get(int c) const noexcept {
+		return (w[(c & 0xFF) >> 6] >> (c & 63)) & 1;
+	}
+	constexpr void set_range(int lo, int hi) noexcept {
+		for (int c = lo; c <= hi && c <= 0xFF; ++c) { set(c); }
+	}
+	constexpr void invert() noexcept {
+		for (auto & x : w) { x = ~x; }
+	}
+	constexpr void merge(const mask256 & o) noexcept {
+		for (int i = 0; i < 4; ++i) { w[i] |= o.w[i]; }
+	}
+	// close under ASCII case flipping
+	constexpr void ci_close() noexcept {
+		for (int c = 'a'; c <= 'z'; ++c) {
+			if (get(c)) { set(c - 32); }
+		}
+		for (int c = 'A'; c <= 'Z'; ++c) {
+			if (get(c)) { set(c + 32); }
+		}
+	}
+};
+
+constexpr mask256 mask_digit() noexcept {
+	mask256 m{};
+	m.set_range('0', '9');
+	return m;
+}
+constexpr mask256 mask_word() noexcept {
+	mask256 m = mask_digit();
+	m.set_range('a', 'z');
+	m.set_range('A', 'Z');
+	m.set('_');
+	return m;
+}
+constexpr mask256 mask_space() noexcept {
+	mask256 m{};
+	m.set(' ');
+	m.set_range(0x09, 0x0D); // \t \n \v \f \r
+	return m;
+}
+constexpr mask256 mask_not(mask256 m) noexcept {
+	m.invert();
+	return m;
+}
+
+struct cedge {
+	int to;
+	bool eps;
+	mask256 mask;
+	int next; // next edge of the same state
+};
+
+struct nfa_frag {
+	int in;
+	int out;
+};
+
+// punctuation names for anonymous keyword terminals (lark-style)
+constexpr std::string_view punct_name(char c) noexcept {
+	switch (c) {
+		case '+': return "PLUS";
+		case '-': return "MINUS";
+		case '*': return "STAR";
+		case '/': return "SLASH";
+		case '\\': return "BACKSLASH";
+		case '(': return "LPAR";
+		case ')': return "RPAR";
+		case '[': return "LSQB";
+		case ']': return "RSQB";
+		case '{': return "LBRACE";
+		case '}': return "RBRACE";
+		case ',': return "COMMA";
+		case ';': return "SEMICOLON";
+		case ':': return "COLON";
+		case '=': return "EQUAL";
+		case '.': return "DOT";
+		case '!': return "BANG";
+		case '?': return "QMARK";
+		case '<': return "LESSTHAN";
+		case '>': return "MORETHAN";
+		case '|': return "VBAR";
+		case '&': return "AMPERSAND";
+		case '^': return "CIRCUMFLEX";
+		case '%': return "PERCENT";
+		case '~': return "TILDE";
+		case '@': return "AT";
+		case '#': return "HASH";
+		case '$': return "DOLLAR";
+		case '"': return "DBLQUOTE";
+		case '\'': return "QUOTE";
+		case '`': return "BACKQUOTE";
+		default: return "";
+	}
+}
+
+template <size_t N> struct grammar_tables {
+	using lim = climits<N>;
+
+	bool ok = true;
+	char error[96]{};
+
+	cnode nodes[static_cast<size_t>(lim::nodes)]{};
+	int node_count = 0;
+
+	char pool[static_cast<size_t>(lim::pool)]{};
+	int pool_count = 0;
+
+	csym syms[static_cast<size_t>(lim::syms)]{};
+	int sym_count = 0;
+
+	calt alts[static_cast<size_t>(lim::alts)]{};
+	int alt_count = 0;
+
+	int ignore_roots[static_cast<size_t>(lim::ignores)]{};
+	int ignore_count = 0;
+
+	cprod prods[static_cast<size_t>(lim::prods)]{};
+	int prod_count = 0;
+	int rhs_pool[static_cast<size_t>(lim::rhs)]{};
+	int rhs_count = 0;
+
+	int state_first_edge[static_cast<size_t>(lim::states)]{};
+	int state_count = 0;
+	cedge edges[static_cast<size_t>(lim::edges)]{};
+	int edge_count = 0;
+
+	bool nullable[static_cast<size_t>(lim::syms)]{};
+	int anon_counter = 0;
+	int helper_counter = 0;
+
+	// --- error handling
+
+	constexpr void fail(std::string_view msg) noexcept {
+		if (!ok) { return; }
+		ok = false;
+		size_t i = 0;
+		for (; i < msg.size() && i + 1 < sizeof(error); ++i) { error[i] = msg[i]; }
+		error[i] = '\0';
+	}
+	constexpr std::string_view error_view() const noexcept {
+		size_t n = 0;
+		while (n < sizeof(error) && error[n] != '\0') { ++n; }
+		return std::string_view{error, n};
+	}
+
+	// --- pools
+
+	constexpr int pool_add(std::string_view s) noexcept {
+		if (pool_count + static_cast<int>(s.size()) > lim::pool) {
+			fail("ctlark: grammar too large (string pool)");
+			return 0;
+		}
+		const int off = pool_count;
+		for (const char c : s) { pool[static_cast<size_t>(pool_count++)] = c; }
+		return off;
+	}
+	constexpr std::string_view pool_view(int off, int len) const noexcept {
+		return std::string_view{pool + off, static_cast<size_t>(len)};
+	}
+	constexpr std::string_view name_of(int sym) const noexcept {
+		return pool_view(syms[sym].name_off, syms[sym].name_len);
+	}
+
+	// --- AST emission interface (called by ast::* nodes)
+
+	constexpr int add(pk kind, int a = 0, int b = 0) noexcept {
+		if (node_count >= lim::nodes) {
+			fail("ctlark: grammar too large (node pool)");
+			return 0;
+		}
+		nodes[node_count] = cnode{kind, a, b, -1, -1};
+		return node_count++;
+	}
+	constexpr int link(int parent, int last, int child) noexcept {
+		if (!ok) { return child; }
+		if (last < 0) {
+			nodes[parent].child = child;
+		} else {
+			nodes[last].sib = child;
+		}
+		return child;
+	}
+	constexpr int add_str(std::string_view s, bool ci) noexcept {
+		const int off = pool_add(s);
+		const int n = add(pk::str, off, static_cast<int>(s.size()));
+		if (ci) {
+			const int w = add(pk::ci);
+			if (ok) { nodes[w].child = n; }
+			return w;
+		}
+		return n;
+	}
+	constexpr int intern(std::string_view name, bool terminal) noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal == terminal && name_of(i) == name) { return i; }
+		}
+		if (sym_count >= lim::syms) {
+			fail("ctlark: grammar too large (symbols)");
+			return 0;
+		}
+		csym s{};
+		s.name_off = pool_add(name);
+		s.name_len = static_cast<int>(name.size());
+		s.terminal = terminal;
+		s.lit_off = -1;
+		s.lit_len = 0;
+		s.pattern = -1;
+		s.nfa_start = -1;
+		s.nfa_accept = -1;
+		s.inlined = !terminal && !name.empty() && name[0] == '_';
+		syms[sym_count] = s;
+		return sym_count++;
+	}
+	constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+		return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
+	}
+	constexpr int def_rule(std::string_view name, bool bang, bool cond, int prio) noexcept {
+		const int s = intern(name, false);
+		if (syms[s].defined) { fail("ctlark: duplicate rule definition"); }
+		syms[s].defined = true;
+		syms[s].bang = bang;
+		syms[s].cond = cond;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr int def_term(std::string_view name, int prio) noexcept {
+		const int s = intern(name, true);
+		if (syms[s].defined) { fail("ctlark: duplicate terminal definition"); }
+		syms[s].defined = true;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr void add_alternative(int sym, int root, std::string_view alias) noexcept {
+		if (alt_count >= lim::alts) {
+			fail("ctlark: grammar too large (alternatives)");
+			return;
+		}
+		const int aoff = alias.empty() ? -1 : pool_add(alias);
+		alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
+	}
+	constexpr void add_term_alternative(int sym, int root) noexcept {
+		if (!ok) { return; }
+		if (syms[sym].pattern < 0) {
+			syms[sym].pattern = root;
+			return;
+		}
+		// further alternatives merge under an alt node
+		const int existing = syms[sym].pattern;
+		if (nodes[existing].kind == pk::alt) {
+			int last = nodes[existing].child;
+			while (last >= 0 && nodes[last].sib >= 0) { last = nodes[last].sib; }
+			nodes[last].sib = root;
+		} else {
+			const int a = add(pk::alt);
+			if (!ok) { return; }
+			nodes[a].child = existing;
+			nodes[existing].sib = root;
+			syms[sym].pattern = a;
+		}
+	}
+	constexpr void add_ignore(int root) noexcept {
+		if (ignore_count >= lim::ignores) {
+			fail("ctlark: too many %ignore statements");
+			return;
+		}
+		ignore_roots[ignore_count++] = root;
+	}
+	constexpr void import_builtin(const std::string_view * segs, size_t n, std::string_view alias) noexcept {
+		if (n != 2 || segs[0] != "common") {
+			fail("ctlark: %import supports only common.<NAME>");
+			return;
+		}
+		const int root = emit_common(segs[1], *this);
+		if (root < 0) {
+			fail("ctlark: %import: not a supported common.* terminal");
+			return;
+		}
+		const int s = intern(alias, true);
+		if (syms[s].defined) {
+			fail("ctlark: duplicate terminal definition (%import)");
+			return;
+		}
+		syms[s].defined = true;
+		syms[s].pattern = root;
+	}
+
+	// --- lowering rule bodies to productions
+
+	struct rhs_buf {
+		int ids[static_cast<size_t>(lim::max_rhs_len)]{};
+		int len = 0;
+	};
+
+	constexpr void buf_push(rhs_buf & b, int sym) noexcept {
+		if (b.len >= lim::max_rhs_len) {
+			fail("ctlark: rule alternative too long");
+			return;
+		}
+		b.ids[b.len++] = sym;
+	}
+
+	constexpr void add_prod(int lhs, const rhs_buf & b, int alias_off, int alias_len) noexcept {
+		if (prod_count >= lim::prods || rhs_count + b.len > lim::rhs) {
+			fail("ctlark: grammar too large (productions)");
+			return;
+		}
+		const int off = rhs_count;
+		for (int i = 0; i < b.len; ++i) { rhs_pool[rhs_count++] = b.ids[i]; }
+		prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len};
+	}
+
+	constexpr int new_helper() noexcept {
+		char name[16]{'_', '_', 'h'};
+		int len = 3;
+		int v = helper_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, false);
+		syms[s].defined = true;
+		syms[s].splice = true;
+		return s;
+	}
+
+	constexpr int new_anon_pattern(int root) noexcept {
+		char name[20]{'_', '_', 'a', 'n', 'o', 'n', '_'};
+		int len = 7;
+		int v = anon_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, true);
+		syms[s].defined = true;
+		syms[s].anon = true;
+		syms[s].pattern = root;
+		return s;
+	}
+
+	// a keyword terminal for a string literal in a rule body; merged
+	// with an existing identical keyword, or with a defined terminal
+	// whose whole pattern is the same literal
+	constexpr int keyword_sym(int str_node, bool ci) noexcept {
+		const int off = nodes[str_node].a;
+		const int len = nodes[str_node].b;
+		const std::string_view content = pool_view(off, len);
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal) { continue; }
+			if (syms[i].keyword && syms[i].ci == ci && pool_view(syms[i].lit_off, syms[i].lit_len) == content) {
+				return i;
+			}
+			// a user terminal defined as exactly this literal
+			if (syms[i].defined && !syms[i].keyword && syms[i].pattern >= 0) {
+				int p = syms[i].pattern;
+				bool pci = false;
+				if (nodes[p].kind == pk::ci && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					pci = true;
+					p = nodes[p].child;
+				}
+				// terminal bodies are seq-rooted; unwrap single-child seqs
+				while (nodes[p].kind == pk::seq && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					p = nodes[p].child;
+					if (nodes[p].kind == pk::ci && nodes[p].child >= 0) {
+						pci = true;
+						p = nodes[p].child;
+					}
+				}
+				if (nodes[p].kind == pk::str && pci == ci && pool_view(nodes[p].a, nodes[p].b) == content) {
+					return i;
+				}
+			}
+		}
+		// name it like lark does: IF for word literals, PLUS for + ...
+		char name[64]{};
+		int nlen = 0;
+		bool wordy = !content.empty();
+		for (const char c : content) {
+			const bool w = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+			if (!w) { wordy = false; }
+		}
+		if (wordy && content.size() < 32 && !(content[0] >= '0' && content[0] <= '9')) {
+			for (const char c : content) {
+				name[nlen++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+			}
+		} else if (!content.empty() && content.size() * 12 < 60) {
+			bool all_punct = true;
+			for (const char c : content) {
+				if (punct_name(c).empty()) { all_punct = false; }
+			}
+			if (all_punct) {
+				for (const char c : content) {
+					if (nlen > 0) { name[nlen++] = '_'; }
+					for (const char pc : punct_name(c)) { name[nlen++] = pc; }
+				}
+			}
+		}
+		if (nlen == 0) {
+			return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+		}
+		// collision with an existing symbol name gets the anon treatment
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal && name_of(i) == std::string_view{name, static_cast<size_t>(nlen)}) {
+				return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+			}
+		}
+		const int s = intern(std::string_view{name, static_cast<size_t>(nlen)}, true);
+		syms[s].defined = true;
+		syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
+		return finish_keyword(s, str_node, ci);
+	}
+
+	constexpr int wrap_ci(int node) noexcept {
+		const int w = add(pk::ci);
+		if (ok) { nodes[w].child = node; }
+		return w;
+	}
+
+	constexpr int finish_keyword(int s, int str_node, bool ci) noexcept {
+		syms[s].keyword = true;
+		syms[s].ci = ci;
+		syms[s].lit_off = nodes[str_node].a;
+		syms[s].lit_len = nodes[str_node].b;
+		if (syms[s].anon) { syms[s].pattern = ci ? wrap_ci(str_node) : str_node; }
+		return s;
+	}
+
+	// does this subtree contain a rule reference?
+	constexpr bool has_rref(int node, int depth = 0) const noexcept {
+		if (node < 0 || depth > lim::max_depth) { return false; }
+		if (nodes[node].kind == pk::rref) { return true; }
+		for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
+			if (has_rref(c, depth + 1)) { return true; }
+		}
+		return false;
+	}
+
+	// lower one expression node into a symbol sequence
+	constexpr void lower_into(rhs_buf & out, int node, int depth) noexcept {
+		if (!ok) { return; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: rule body too deeply nested");
+			return;
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq:
+				for (int c = n.child; c >= 0; c = nodes[c].sib) { lower_into(out, c, depth + 1); }
+				return;
+			case pk::rref:
+			case pk::tref:
+				buf_push(out, n.a);
+				return;
+			case pk::str:
+				buf_push(out, keyword_sym(node, false));
+				return;
+			case pk::ci:
+				if (n.child >= 0 && nodes[n.child].kind == pk::str) {
+					buf_push(out, keyword_sym(n.child, true));
+				} else {
+					buf_push(out, new_anon_pattern(node));
+				}
+				return;
+			case pk::rx:
+			case pk::dotall:
+			case pk::range:
+			case pk::any:
+			case pk::chr:
+			case pk::cls:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				buf_push(out, new_anon_pattern(node));
+				return;
+			case pk::alt: {
+				const int h = new_helper();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					rhs_buf t{};
+					lower_into(t, c, depth + 1);
+					add_prod(h, t, -1, 0);
+				}
+				buf_push(out, h);
+				return;
+			}
+			case pk::star: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::plus: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				add_prod(h, one, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::opt: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				add_prod(h, one, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				for (int k = 0; k < lo; ++k) {
+					for (int i = 0; i < one.len; ++i) { buf_push(out, one.ids[i]); }
+				}
+				if (hi < 0) {
+					// open repetition: a star helper
+					const int h = new_helper();
+					rhs_buf rec{};
+					buf_push(rec, h);
+					for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+					add_prod(h, rec, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					buf_push(out, h);
+				} else if (hi > lo) {
+					const int h = new_helper();
+					add_prod(h, one, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					for (int k = lo; k < hi; ++k) { buf_push(out, h); }
+				}
+				return;
+			}
+		}
+		fail("ctlark: unexpected node in a rule body");
+	}
+
+	// --- %ignore resolution
+
+	constexpr void resolve_ignores() noexcept {
+		for (int i = 0; i < ignore_count && ok; ++i) {
+			int root = ignore_roots[i];
+			// unwrap single-child seqs
+			while (nodes[root].kind == pk::seq && nodes[root].child >= 0 && nodes[nodes[root].child].sib < 0) {
+				root = nodes[root].child;
+			}
+			if (nodes[root].kind == pk::tref) {
+				syms[nodes[root].a].ignored = true;
+				continue;
+			}
+			if (has_rref(root)) {
+				fail("ctlark: %ignore must be a terminal pattern");
+				return;
+			}
+			if (nodes[root].kind == pk::str) {
+				syms[keyword_sym(root, false)].ignored = true;
+			} else if (nodes[root].kind == pk::ci && nodes[root].child >= 0 && nodes[nodes[root].child].kind == pk::str) {
+				syms[keyword_sym(nodes[root].child, true)].ignored = true;
+			} else {
+				syms[new_anon_pattern(root)].ignored = true;
+			}
+		}
+	}
+
+	// --- NFA construction
+
+	constexpr int new_state() noexcept {
+		if (state_count >= lim::states) {
+			fail("ctlark: terminal patterns too large (states)");
+			return 0;
+		}
+		state_first_edge[state_count] = -1;
+		return state_count++;
+	}
+	constexpr void add_edge(int from, int to, bool eps, mask256 mask = {}) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+
+	constexpr mask256 member_mask(int node, bool ci) const noexcept {
+		mask256 m{};
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::chr: m.set(n.a); break;
+			case pk::range: m.set_range(n.a, n.b); break;
+			case pk::cw: m = mask_word(); break;
+			case pk::cd: m = mask_digit(); break;
+			case pk::cs: m = mask_space(); break;
+			case pk::cnw: m = mask_not(mask_word()); break;
+			case pk::cnd: m = mask_not(mask_digit()); break;
+			case pk::cns: m = mask_not(mask_space()); break;
+			default: break;
+		}
+		if (ci) { m.ci_close(); }
+		return m;
+	}
+
+	constexpr nfa_frag char_frag(mask256 m) noexcept {
+		const int in = new_state();
+		const int out = new_state();
+		add_edge(in, out, false, m);
+		return nfa_frag{in, out};
+	}
+
+	constexpr nfa_frag emit_nfa(int node, bool ci, bool dot, int depth) noexcept {
+		if (!ok) { return nfa_frag{0, 0}; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: terminal pattern too deep (recursive terminals are not supported)");
+			return nfa_frag{0, 0};
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				return f;
+			}
+			case pk::alt: {
+				const int in = new_state();
+				const int out = new_state();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(in, g.in, true);
+					add_edge(g.out, out, true);
+				}
+				return nfa_frag{in, out};
+			}
+			case pk::star: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, g.in, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::plus: {
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(g.out, g.in, true);
+				return g;
+			}
+			case pk::opt: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int k = 0; k < lo; ++k) {
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				if (hi < 0) {
+					const int in2 = new_state();
+					const int out2 = new_state();
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, in2, true);
+					add_edge(in2, g.in, true);
+					add_edge(in2, out2, true);
+					add_edge(g.out, g.in, true);
+					add_edge(g.out, out2, true);
+					f.out = out2;
+				} else {
+					for (int k = lo; k < hi; ++k) {
+						const int in2 = new_state();
+						const int out2 = new_state();
+						const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+						add_edge(f.out, in2, true);
+						add_edge(in2, g.in, true);
+						add_edge(in2, out2, true);
+						add_edge(g.out, out2, true);
+						f.out = out2;
+					}
+				}
+				return f;
+			}
+			case pk::chr:
+			case pk::range:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				return char_frag(member_mask(node, ci));
+			case pk::any: {
+				mask256 m{};
+				m.invert();
+				if (!dot) {
+					mask256 nl{};
+					nl.set(0x0A);
+					nl.invert();
+					for (int i = 0; i < 4; ++i) { m.w[i] &= nl.w[i]; }
+				}
+				return char_frag(m);
+			}
+			case pk::str: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				const std::string_view s = pool_view(n.a, n.b);
+				for (const char c : s) {
+					mask256 m{};
+					m.set(static_cast<unsigned char>(c));
+					if (ci) { m.ci_close(); }
+					const int to = new_state();
+					add_edge(f.out, to, false, m);
+					f.out = to;
+				}
+				return f;
+			}
+			case pk::cls: {
+				mask256 m{};
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					m.merge(member_mask(c, false));
+				}
+				if (n.a) { m.invert(); }
+				if (ci) { m.ci_close(); }
+				return char_frag(m);
+			}
+			case pk::ci:
+				return emit_nfa(n.child, true, dot, depth + 1);
+			case pk::dotall:
+				return emit_nfa(n.child, ci, true, depth + 1);
+			case pk::rx:
+				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::tref: {
+				const int t = n.a;
+				if (syms[t].pattern < 0) {
+					fail("ctlark: reference to an undefined terminal");
+					return nfa_frag{0, 0};
+				}
+				return emit_nfa(syms[t].pattern, ci, dot, depth + 1);
+			}
+			case pk::rref:
+				fail("ctlark: rule reference inside a terminal");
+				return nfa_frag{0, 0};
+		}
+		fail("ctlark: unexpected node in a terminal pattern");
+		return nfa_frag{0, 0};
+	}
+
+	constexpr void build_term_nfa(int s) noexcept {
+		if (!ok || syms[s].pattern < 0) { return; }
+		const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
+		syms[s].nfa_start = f.in;
+		syms[s].nfa_accept = f.out;
+	}
+
+	// --- checks and closures
+
+	constexpr void validate() noexcept {
+		for (int i = 0; i < sym_count && ok; ++i) {
+			if (syms[i].terminal) {
+				if (syms[i].pattern < 0) { fail("ctlark: reference to an undefined terminal"); }
+			} else {
+				if (!syms[i].defined) { fail("ctlark: reference to an undefined rule"); }
+			}
+		}
+	}
+
+	constexpr void compute_nullable() noexcept {
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			for (int p = 0; p < prod_count; ++p) {
+				if (nullable[prods[p].lhs]) { continue; }
+				bool all = true;
+				for (int i = 0; i < prods[p].rhs_len; ++i) {
+					const int s = rhs_pool[prods[p].rhs_off + i];
+					if (syms[s].terminal || !nullable[s]) {
+						all = false;
+						break;
+					}
+				}
+				if (all) {
+					nullable[prods[p].lhs] = true;
+					changed = true;
+				}
+			}
+		}
+	}
+
+	constexpr int find_rule(std::string_view name) const noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal && name_of(i) == name) { return i; }
+		}
+		return -1;
+	}
+
+	// --- the driver
+
+	constexpr void finish() noexcept {
+		if (!ok) { return; }
+		resolve_ignores();
+		const int n_alts = alt_count; // helpers do not add alts
+		for (int i = 0; i < n_alts && ok; ++i) {
+			rhs_buf b{};
+			lower_into(b, alts[i].root, 0);
+			add_prod(alts[i].sym, b, alts[i].alias_off, alts[i].alias_len);
+		}
+		for (int s = 0; s < sym_count && ok; ++s) {
+			if (syms[s].terminal) { build_term_nfa(s); }
+		}
+		validate();
+		compute_nullable();
+	}
+
+	// should this terminal's tokens be dropped from trees by default?
+	constexpr bool filtered(int s) const noexcept {
+		return syms[s].keyword || syms[s].anon
+		    || (syms[s].name_len > 0 && pool[syms[s].name_off] == '_');
+	}
+};
+
+// build the tables from a type-level grammar AST
+template <typename Ast, size_t N> constexpr auto compile_tables() noexcept {
+	grammar_tables<N> g{};
+	Ast::collect(g);
+	g.finish();
+	return g;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK__EARLEY__HPP
+#define CTLARK__EARLEY__HPP
+
+#ifndef CTLARK__COMPILE__HPP
+#define CTLARK__COMPILE__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK__COMMON__HPP
+#define CTLARK__COMMON__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <string_view>
+#endif
+
+// The supported subset of lark's common.lark, embedded as grammar AST
+// snippets: %import common.X emits the matching pattern and defines it
+// as a terminal. Everything here is self-contained (no references), so
+// imports cannot recurse.
+
+namespace ctlark::detail {
+
+namespace builtin {
+
+using namespace ctlark::ast;
+
+using u_digit = crange<'0', '9'>;
+using u_lcase = crange<'a', 'z'>;
+using u_ucase = crange<'A', 'Z'>;
+using u_letter = cls<false, u_lcase, u_ucase>;
+using u_sign = opt<cls<false, chr<'+'>, chr<'-'>>>;
+
+using DIGIT = u_digit;
+using HEXDIGIT = cls<false, u_digit, crange<'a', 'f'>, crange<'A', 'F'>>;
+using INT = plus<u_digit>;
+using SIGNED_INT = seq<u_sign, INT>;
+// INT "." INT? | "." INT
+using DECIMAL = alt<seq<INT, chr<'.'>, opt<INT>>, seq<chr<'.'>, INT>>;
+using u_exp = seq<cls<false, chr<'e'>, chr<'E'>>, u_sign, INT>;
+using FLOAT = alt<seq<INT, u_exp>, seq<DECIMAL, opt<u_exp>>>;
+using SIGNED_FLOAT = seq<u_sign, FLOAT>;
+using NUMBER = alt<FLOAT, INT>;
+using SIGNED_NUMBER = seq<u_sign, NUMBER>;
+
+// "..." with backslash escapes, single line
+using ESCAPED_STRING = seq<
+	chr<'"'>,
+	star<alt<seq<chr<'\\'>, any_char>,
+	         cls<true, chr<'"'>, chr<'\\'>, chr<'\x0A'>>>>,
+	chr<'"'>>;
+
+using LCASE_LETTER = u_lcase;
+using UCASE_LETTER = u_ucase;
+using LETTER = u_letter;
+using WORD = plus<u_letter>;
+using CNAME = seq<cls<false, chr<'_'>, u_lcase, u_ucase>,
+                  star<cls<false, chr<'_'>, u_lcase, u_ucase, u_digit>>>;
+
+using WS_INLINE = plus<cls<false, chr<' '>, chr<'\x09'>>>;
+using WS = plus<space_class>;
+using CR = chr<'\x0D'>;
+using LF = chr<'\x0A'>;
+using NEWLINE = plus<seq<opt<CR>, LF>>;
+
+using SH_COMMENT = seq<chr<'#'>, star<cls<true, chr<'\x0A'>>>>;
+using CPP_COMMENT = seq<chr<'/'>, chr<'/'>, star<cls<true, chr<'\x0A'>>>>;
+// /* ([^*] | *+[^*/])* *+ /
+using C_COMMENT = seq<
+	chr<'/'>, chr<'*'>,
+	star<alt<cls<true, chr<'*'>>,
+	         seq<plus<chr<'*'>>, cls<true, chr<'*'>, chr<'/'>>>>>,
+	plus<chr<'*'>>, chr<'/'>>;
+using SQL_COMMENT = seq<chr<'-'>, chr<'-'>, star<cls<true, chr<'\x0A'>>>>;
+
+} // namespace builtin
+
+// emit the named builtin into the builder; returns the root node id or
+// -1 when the name is not a supported common.lark terminal
+template <typename B> constexpr int emit_common(std::string_view name, B & b) {
+	if (name == "DIGIT") { return builtin::DIGIT::emit(b); }
+	if (name == "HEXDIGIT") { return builtin::HEXDIGIT::emit(b); }
+	if (name == "INT") { return builtin::INT::emit(b); }
+	if (name == "SIGNED_INT") { return builtin::SIGNED_INT::emit(b); }
+	if (name == "DECIMAL") { return builtin::DECIMAL::emit(b); }
+	if (name == "FLOAT") { return builtin::FLOAT::emit(b); }
+	if (name == "SIGNED_FLOAT") { return builtin::SIGNED_FLOAT::emit(b); }
+	if (name == "NUMBER") { return builtin::NUMBER::emit(b); }
+	if (name == "SIGNED_NUMBER") { return builtin::SIGNED_NUMBER::emit(b); }
+	if (name == "ESCAPED_STRING") { return builtin::ESCAPED_STRING::emit(b); }
+	if (name == "LCASE_LETTER") { return builtin::LCASE_LETTER::emit(b); }
+	if (name == "UCASE_LETTER") { return builtin::UCASE_LETTER::emit(b); }
+	if (name == "LETTER") { return builtin::LETTER::emit(b); }
+	if (name == "WORD") { return builtin::WORD::emit(b); }
+	if (name == "CNAME") { return builtin::CNAME::emit(b); }
+	if (name == "WS_INLINE") { return builtin::WS_INLINE::emit(b); }
+	if (name == "WS") { return builtin::WS::emit(b); }
+	if (name == "CR") { return builtin::CR::emit(b); }
+	if (name == "LF") { return builtin::LF::emit(b); }
+	if (name == "NEWLINE") { return builtin::NEWLINE::emit(b); }
+	if (name == "SH_COMMENT") { return builtin::SH_COMMENT::emit(b); }
+	if (name == "CPP_COMMENT") { return builtin::CPP_COMMENT::emit(b); }
+	if (name == "C_COMMENT") { return builtin::C_COMMENT::emit(b); }
+	if (name == "SQL_COMMENT") { return builtin::SQL_COMMENT::emit(b); }
+	return -1;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// Lowering the type-level grammar AST into constexpr tables:
+//
+//   * symbols (rules and terminals) interned by name; string literals
+//     in rule bodies become keyword terminals (merged with an existing
+//     terminal defined as the same literal), regexes and ranges become
+//     anonymous pattern terminals
+//   * quantifiers, groups and alternations inside rule bodies are
+//     desugared into synthetic helper rules marked splice, so the
+//     productions Earley sees are a plain CFG
+//   * every terminal pattern is compiled to a Thompson NFA over bytes
+//     (edges carry 256-bit masks), with terminal-in-terminal
+//     references inlined and case-insensitivity/dotall propagated
+//   * nullability is computed for the Aycock-Horspool Earley fix
+//
+// Everything is plain constexpr evaluation - by the time Earley runs
+// (earley.hpp) the grammar is data, not types. Errors set ok=false
+// and a static message; the entry points static_assert on ok.
+
+namespace ctlark::detail {
+
+using ast::pk;
+
+// capacities, derived from the grammar text length
+template <size_t N> struct climits {
+	static constexpr int nodes = static_cast<int>(4 * N + 320);
+	static constexpr int pool = static_cast<int>(4 * N + 512);
+	static constexpr int syms = static_cast<int>(N + 64);
+	static constexpr int alts = static_cast<int>(N + 32);
+	static constexpr int prods = static_cast<int>(4 * N + 64);
+	static constexpr int rhs = static_cast<int>(8 * N + 128);
+	static constexpr int states = static_cast<int>(16 * N + 1024);
+	static constexpr int edges = static_cast<int>(16 * N + 1024);
+	static constexpr int ignores = 64;
+	static constexpr int max_rhs_len = 128;
+	static constexpr int max_depth = 64;
+};
+
+struct cnode {
+	pk kind;
+	int a;
+	int b;
+	int child;
+	int sib;
+};
+
+struct csym {
+	int name_off;
+	int name_len;
+	bool terminal;
+	bool defined;
+	bool ignored;
+	bool keyword;   // anonymous string literal from a rule body
+	bool anon;      // anonymous pattern terminal
+	bool ci;        // keyword literal with the i flag
+	int lit_off;    // keyword content, for merging (-1 otherwise)
+	int lit_len;
+	int prio;
+	int pattern;    // terminals: root node id (-1 = not defined)
+	bool bang;      // rules: ! keep all tokens
+	bool cond;      // rules: ? inline when a single child
+	bool inlined;   // rules: name starts with _
+	bool splice;    // rules: synthetic helper, always splice children
+	int nfa_start;
+	int nfa_accept;
+};
+
+struct calt {
+	int sym;
+	int root;
+	int alias_off;
+	int alias_len;
+};
+
+struct cprod {
+	int lhs;
+	int rhs_off;
+	int rhs_len;
+	int alias_off;
+	int alias_len;
+};
+
+// a 256-bit byte set
+struct mask256 {
+	std::uint64_t w[4]{};
+	constexpr void set(int c) noexcept {
+		w[(c & 0xFF) >> 6] |= (std::uint64_t{1} << (c & 63));
+	}
+	constexpr bool get(int c) const noexcept {
+		return (w[(c & 0xFF) >> 6] >> (c & 63)) & 1;
+	}
+	constexpr void set_range(int lo, int hi) noexcept {
+		for (int c = lo; c <= hi && c <= 0xFF; ++c) { set(c); }
+	}
+	constexpr void invert() noexcept {
+		for (auto & x : w) { x = ~x; }
+	}
+	constexpr void merge(const mask256 & o) noexcept {
+		for (int i = 0; i < 4; ++i) { w[i] |= o.w[i]; }
+	}
+	// close under ASCII case flipping
+	constexpr void ci_close() noexcept {
+		for (int c = 'a'; c <= 'z'; ++c) {
+			if (get(c)) { set(c - 32); }
+		}
+		for (int c = 'A'; c <= 'Z'; ++c) {
+			if (get(c)) { set(c + 32); }
+		}
+	}
+};
+
+constexpr mask256 mask_digit() noexcept {
+	mask256 m{};
+	m.set_range('0', '9');
+	return m;
+}
+constexpr mask256 mask_word() noexcept {
+	mask256 m = mask_digit();
+	m.set_range('a', 'z');
+	m.set_range('A', 'Z');
+	m.set('_');
+	return m;
+}
+constexpr mask256 mask_space() noexcept {
+	mask256 m{};
+	m.set(' ');
+	m.set_range(0x09, 0x0D); // \t \n \v \f \r
+	return m;
+}
+constexpr mask256 mask_not(mask256 m) noexcept {
+	m.invert();
+	return m;
+}
+
+struct cedge {
+	int to;
+	bool eps;
+	mask256 mask;
+	int next; // next edge of the same state
+};
+
+struct nfa_frag {
+	int in;
+	int out;
+};
+
+// punctuation names for anonymous keyword terminals (lark-style)
+constexpr std::string_view punct_name(char c) noexcept {
+	switch (c) {
+		case '+': return "PLUS";
+		case '-': return "MINUS";
+		case '*': return "STAR";
+		case '/': return "SLASH";
+		case '\\': return "BACKSLASH";
+		case '(': return "LPAR";
+		case ')': return "RPAR";
+		case '[': return "LSQB";
+		case ']': return "RSQB";
+		case '{': return "LBRACE";
+		case '}': return "RBRACE";
+		case ',': return "COMMA";
+		case ';': return "SEMICOLON";
+		case ':': return "COLON";
+		case '=': return "EQUAL";
+		case '.': return "DOT";
+		case '!': return "BANG";
+		case '?': return "QMARK";
+		case '<': return "LESSTHAN";
+		case '>': return "MORETHAN";
+		case '|': return "VBAR";
+		case '&': return "AMPERSAND";
+		case '^': return "CIRCUMFLEX";
+		case '%': return "PERCENT";
+		case '~': return "TILDE";
+		case '@': return "AT";
+		case '#': return "HASH";
+		case '$': return "DOLLAR";
+		case '"': return "DBLQUOTE";
+		case '\'': return "QUOTE";
+		case '`': return "BACKQUOTE";
+		default: return "";
+	}
+}
+
+template <size_t N> struct grammar_tables {
+	using lim = climits<N>;
+
+	bool ok = true;
+	char error[96]{};
+
+	cnode nodes[static_cast<size_t>(lim::nodes)]{};
+	int node_count = 0;
+
+	char pool[static_cast<size_t>(lim::pool)]{};
+	int pool_count = 0;
+
+	csym syms[static_cast<size_t>(lim::syms)]{};
+	int sym_count = 0;
+
+	calt alts[static_cast<size_t>(lim::alts)]{};
+	int alt_count = 0;
+
+	int ignore_roots[static_cast<size_t>(lim::ignores)]{};
+	int ignore_count = 0;
+
+	cprod prods[static_cast<size_t>(lim::prods)]{};
+	int prod_count = 0;
+	int rhs_pool[static_cast<size_t>(lim::rhs)]{};
+	int rhs_count = 0;
+
+	int state_first_edge[static_cast<size_t>(lim::states)]{};
+	int state_count = 0;
+	cedge edges[static_cast<size_t>(lim::edges)]{};
+	int edge_count = 0;
+
+	bool nullable[static_cast<size_t>(lim::syms)]{};
+	int anon_counter = 0;
+	int helper_counter = 0;
+
+	// --- error handling
+
+	constexpr void fail(std::string_view msg) noexcept {
+		if (!ok) { return; }
+		ok = false;
+		size_t i = 0;
+		for (; i < msg.size() && i + 1 < sizeof(error); ++i) { error[i] = msg[i]; }
+		error[i] = '\0';
+	}
+	constexpr std::string_view error_view() const noexcept {
+		size_t n = 0;
+		while (n < sizeof(error) && error[n] != '\0') { ++n; }
+		return std::string_view{error, n};
+	}
+
+	// --- pools
+
+	constexpr int pool_add(std::string_view s) noexcept {
+		if (pool_count + static_cast<int>(s.size()) > lim::pool) {
+			fail("ctlark: grammar too large (string pool)");
+			return 0;
+		}
+		const int off = pool_count;
+		for (const char c : s) { pool[static_cast<size_t>(pool_count++)] = c; }
+		return off;
+	}
+	constexpr std::string_view pool_view(int off, int len) const noexcept {
+		return std::string_view{pool + off, static_cast<size_t>(len)};
+	}
+	constexpr std::string_view name_of(int sym) const noexcept {
+		return pool_view(syms[sym].name_off, syms[sym].name_len);
+	}
+
+	// --- AST emission interface (called by ast::* nodes)
+
+	constexpr int add(pk kind, int a = 0, int b = 0) noexcept {
+		if (node_count >= lim::nodes) {
+			fail("ctlark: grammar too large (node pool)");
+			return 0;
+		}
+		nodes[node_count] = cnode{kind, a, b, -1, -1};
+		return node_count++;
+	}
+	constexpr int link(int parent, int last, int child) noexcept {
+		if (!ok) { return child; }
+		if (last < 0) {
+			nodes[parent].child = child;
+		} else {
+			nodes[last].sib = child;
+		}
+		return child;
+	}
+	constexpr int add_str(std::string_view s, bool ci) noexcept {
+		const int off = pool_add(s);
+		const int n = add(pk::str, off, static_cast<int>(s.size()));
+		if (ci) {
+			const int w = add(pk::ci);
+			if (ok) { nodes[w].child = n; }
+			return w;
+		}
+		return n;
+	}
+	constexpr int intern(std::string_view name, bool terminal) noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal == terminal && name_of(i) == name) { return i; }
+		}
+		if (sym_count >= lim::syms) {
+			fail("ctlark: grammar too large (symbols)");
+			return 0;
+		}
+		csym s{};
+		s.name_off = pool_add(name);
+		s.name_len = static_cast<int>(name.size());
+		s.terminal = terminal;
+		s.lit_off = -1;
+		s.lit_len = 0;
+		s.pattern = -1;
+		s.nfa_start = -1;
+		s.nfa_accept = -1;
+		s.inlined = !terminal && !name.empty() && name[0] == '_';
+		syms[sym_count] = s;
+		return sym_count++;
+	}
+	constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+		return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
+	}
+	constexpr int def_rule(std::string_view name, bool bang, bool cond, int prio) noexcept {
+		const int s = intern(name, false);
+		if (syms[s].defined) { fail("ctlark: duplicate rule definition"); }
+		syms[s].defined = true;
+		syms[s].bang = bang;
+		syms[s].cond = cond;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr int def_term(std::string_view name, int prio) noexcept {
+		const int s = intern(name, true);
+		if (syms[s].defined) { fail("ctlark: duplicate terminal definition"); }
+		syms[s].defined = true;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr void add_alternative(int sym, int root, std::string_view alias) noexcept {
+		if (alt_count >= lim::alts) {
+			fail("ctlark: grammar too large (alternatives)");
+			return;
+		}
+		const int aoff = alias.empty() ? -1 : pool_add(alias);
+		alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
+	}
+	constexpr void add_term_alternative(int sym, int root) noexcept {
+		if (!ok) { return; }
+		if (syms[sym].pattern < 0) {
+			syms[sym].pattern = root;
+			return;
+		}
+		// further alternatives merge under an alt node
+		const int existing = syms[sym].pattern;
+		if (nodes[existing].kind == pk::alt) {
+			int last = nodes[existing].child;
+			while (last >= 0 && nodes[last].sib >= 0) { last = nodes[last].sib; }
+			nodes[last].sib = root;
+		} else {
+			const int a = add(pk::alt);
+			if (!ok) { return; }
+			nodes[a].child = existing;
+			nodes[existing].sib = root;
+			syms[sym].pattern = a;
+		}
+	}
+	constexpr void add_ignore(int root) noexcept {
+		if (ignore_count >= lim::ignores) {
+			fail("ctlark: too many %ignore statements");
+			return;
+		}
+		ignore_roots[ignore_count++] = root;
+	}
+	constexpr void import_builtin(const std::string_view * segs, size_t n, std::string_view alias) noexcept {
+		if (n != 2 || segs[0] != "common") {
+			fail("ctlark: %import supports only common.<NAME>");
+			return;
+		}
+		const int root = emit_common(segs[1], *this);
+		if (root < 0) {
+			fail("ctlark: %import: not a supported common.* terminal");
+			return;
+		}
+		const int s = intern(alias, true);
+		if (syms[s].defined) {
+			fail("ctlark: duplicate terminal definition (%import)");
+			return;
+		}
+		syms[s].defined = true;
+		syms[s].pattern = root;
+	}
+
+	// --- lowering rule bodies to productions
+
+	struct rhs_buf {
+		int ids[static_cast<size_t>(lim::max_rhs_len)]{};
+		int len = 0;
+	};
+
+	constexpr void buf_push(rhs_buf & b, int sym) noexcept {
+		if (b.len >= lim::max_rhs_len) {
+			fail("ctlark: rule alternative too long");
+			return;
+		}
+		b.ids[b.len++] = sym;
+	}
+
+	constexpr void add_prod(int lhs, const rhs_buf & b, int alias_off, int alias_len) noexcept {
+		if (prod_count >= lim::prods || rhs_count + b.len > lim::rhs) {
+			fail("ctlark: grammar too large (productions)");
+			return;
+		}
+		const int off = rhs_count;
+		for (int i = 0; i < b.len; ++i) { rhs_pool[rhs_count++] = b.ids[i]; }
+		prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len};
+	}
+
+	constexpr int new_helper() noexcept {
+		char name[16]{'_', '_', 'h'};
+		int len = 3;
+		int v = helper_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, false);
+		syms[s].defined = true;
+		syms[s].splice = true;
+		return s;
+	}
+
+	constexpr int new_anon_pattern(int root) noexcept {
+		char name[20]{'_', '_', 'a', 'n', 'o', 'n', '_'};
+		int len = 7;
+		int v = anon_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, true);
+		syms[s].defined = true;
+		syms[s].anon = true;
+		syms[s].pattern = root;
+		return s;
+	}
+
+	// a keyword terminal for a string literal in a rule body; merged
+	// with an existing identical keyword, or with a defined terminal
+	// whose whole pattern is the same literal
+	constexpr int keyword_sym(int str_node, bool ci) noexcept {
+		const int off = nodes[str_node].a;
+		const int len = nodes[str_node].b;
+		const std::string_view content = pool_view(off, len);
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal) { continue; }
+			if (syms[i].keyword && syms[i].ci == ci && pool_view(syms[i].lit_off, syms[i].lit_len) == content) {
+				return i;
+			}
+			// a user terminal defined as exactly this literal
+			if (syms[i].defined && !syms[i].keyword && syms[i].pattern >= 0) {
+				int p = syms[i].pattern;
+				bool pci = false;
+				if (nodes[p].kind == pk::ci && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					pci = true;
+					p = nodes[p].child;
+				}
+				// terminal bodies are seq-rooted; unwrap single-child seqs
+				while (nodes[p].kind == pk::seq && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					p = nodes[p].child;
+					if (nodes[p].kind == pk::ci && nodes[p].child >= 0) {
+						pci = true;
+						p = nodes[p].child;
+					}
+				}
+				if (nodes[p].kind == pk::str && pci == ci && pool_view(nodes[p].a, nodes[p].b) == content) {
+					return i;
+				}
+			}
+		}
+		// name it like lark does: IF for word literals, PLUS for + ...
+		char name[64]{};
+		int nlen = 0;
+		bool wordy = !content.empty();
+		for (const char c : content) {
+			const bool w = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+			if (!w) { wordy = false; }
+		}
+		if (wordy && content.size() < 32 && !(content[0] >= '0' && content[0] <= '9')) {
+			for (const char c : content) {
+				name[nlen++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+			}
+		} else if (!content.empty() && content.size() * 12 < 60) {
+			bool all_punct = true;
+			for (const char c : content) {
+				if (punct_name(c).empty()) { all_punct = false; }
+			}
+			if (all_punct) {
+				for (const char c : content) {
+					if (nlen > 0) { name[nlen++] = '_'; }
+					for (const char pc : punct_name(c)) { name[nlen++] = pc; }
+				}
+			}
+		}
+		if (nlen == 0) {
+			return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+		}
+		// collision with an existing symbol name gets the anon treatment
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal && name_of(i) == std::string_view{name, static_cast<size_t>(nlen)}) {
+				return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+			}
+		}
+		const int s = intern(std::string_view{name, static_cast<size_t>(nlen)}, true);
+		syms[s].defined = true;
+		syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
+		return finish_keyword(s, str_node, ci);
+	}
+
+	constexpr int wrap_ci(int node) noexcept {
+		const int w = add(pk::ci);
+		if (ok) { nodes[w].child = node; }
+		return w;
+	}
+
+	constexpr int finish_keyword(int s, int str_node, bool ci) noexcept {
+		syms[s].keyword = true;
+		syms[s].ci = ci;
+		syms[s].lit_off = nodes[str_node].a;
+		syms[s].lit_len = nodes[str_node].b;
+		if (syms[s].anon) { syms[s].pattern = ci ? wrap_ci(str_node) : str_node; }
+		return s;
+	}
+
+	// does this subtree contain a rule reference?
+	constexpr bool has_rref(int node, int depth = 0) const noexcept {
+		if (node < 0 || depth > lim::max_depth) { return false; }
+		if (nodes[node].kind == pk::rref) { return true; }
+		for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
+			if (has_rref(c, depth + 1)) { return true; }
+		}
+		return false;
+	}
+
+	// lower one expression node into a symbol sequence
+	constexpr void lower_into(rhs_buf & out, int node, int depth) noexcept {
+		if (!ok) { return; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: rule body too deeply nested");
+			return;
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq:
+				for (int c = n.child; c >= 0; c = nodes[c].sib) { lower_into(out, c, depth + 1); }
+				return;
+			case pk::rref:
+			case pk::tref:
+				buf_push(out, n.a);
+				return;
+			case pk::str:
+				buf_push(out, keyword_sym(node, false));
+				return;
+			case pk::ci:
+				if (n.child >= 0 && nodes[n.child].kind == pk::str) {
+					buf_push(out, keyword_sym(n.child, true));
+				} else {
+					buf_push(out, new_anon_pattern(node));
+				}
+				return;
+			case pk::rx:
+			case pk::dotall:
+			case pk::range:
+			case pk::any:
+			case pk::chr:
+			case pk::cls:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				buf_push(out, new_anon_pattern(node));
+				return;
+			case pk::alt: {
+				const int h = new_helper();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					rhs_buf t{};
+					lower_into(t, c, depth + 1);
+					add_prod(h, t, -1, 0);
+				}
+				buf_push(out, h);
+				return;
+			}
+			case pk::star: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::plus: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				add_prod(h, one, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::opt: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				add_prod(h, one, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				for (int k = 0; k < lo; ++k) {
+					for (int i = 0; i < one.len; ++i) { buf_push(out, one.ids[i]); }
+				}
+				if (hi < 0) {
+					// open repetition: a star helper
+					const int h = new_helper();
+					rhs_buf rec{};
+					buf_push(rec, h);
+					for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+					add_prod(h, rec, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					buf_push(out, h);
+				} else if (hi > lo) {
+					const int h = new_helper();
+					add_prod(h, one, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					for (int k = lo; k < hi; ++k) { buf_push(out, h); }
+				}
+				return;
+			}
+		}
+		fail("ctlark: unexpected node in a rule body");
+	}
+
+	// --- %ignore resolution
+
+	constexpr void resolve_ignores() noexcept {
+		for (int i = 0; i < ignore_count && ok; ++i) {
+			int root = ignore_roots[i];
+			// unwrap single-child seqs
+			while (nodes[root].kind == pk::seq && nodes[root].child >= 0 && nodes[nodes[root].child].sib < 0) {
+				root = nodes[root].child;
+			}
+			if (nodes[root].kind == pk::tref) {
+				syms[nodes[root].a].ignored = true;
+				continue;
+			}
+			if (has_rref(root)) {
+				fail("ctlark: %ignore must be a terminal pattern");
+				return;
+			}
+			if (nodes[root].kind == pk::str) {
+				syms[keyword_sym(root, false)].ignored = true;
+			} else if (nodes[root].kind == pk::ci && nodes[root].child >= 0 && nodes[nodes[root].child].kind == pk::str) {
+				syms[keyword_sym(nodes[root].child, true)].ignored = true;
+			} else {
+				syms[new_anon_pattern(root)].ignored = true;
+			}
+		}
+	}
+
+	// --- NFA construction
+
+	constexpr int new_state() noexcept {
+		if (state_count >= lim::states) {
+			fail("ctlark: terminal patterns too large (states)");
+			return 0;
+		}
+		state_first_edge[state_count] = -1;
+		return state_count++;
+	}
+	constexpr void add_edge(int from, int to, bool eps, mask256 mask = {}) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+
+	constexpr mask256 member_mask(int node, bool ci) const noexcept {
+		mask256 m{};
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::chr: m.set(n.a); break;
+			case pk::range: m.set_range(n.a, n.b); break;
+			case pk::cw: m = mask_word(); break;
+			case pk::cd: m = mask_digit(); break;
+			case pk::cs: m = mask_space(); break;
+			case pk::cnw: m = mask_not(mask_word()); break;
+			case pk::cnd: m = mask_not(mask_digit()); break;
+			case pk::cns: m = mask_not(mask_space()); break;
+			default: break;
+		}
+		if (ci) { m.ci_close(); }
+		return m;
+	}
+
+	constexpr nfa_frag char_frag(mask256 m) noexcept {
+		const int in = new_state();
+		const int out = new_state();
+		add_edge(in, out, false, m);
+		return nfa_frag{in, out};
+	}
+
+	constexpr nfa_frag emit_nfa(int node, bool ci, bool dot, int depth) noexcept {
+		if (!ok) { return nfa_frag{0, 0}; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: terminal pattern too deep (recursive terminals are not supported)");
+			return nfa_frag{0, 0};
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				return f;
+			}
+			case pk::alt: {
+				const int in = new_state();
+				const int out = new_state();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(in, g.in, true);
+					add_edge(g.out, out, true);
+				}
+				return nfa_frag{in, out};
+			}
+			case pk::star: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, g.in, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::plus: {
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(g.out, g.in, true);
+				return g;
+			}
+			case pk::opt: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int k = 0; k < lo; ++k) {
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				if (hi < 0) {
+					const int in2 = new_state();
+					const int out2 = new_state();
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, in2, true);
+					add_edge(in2, g.in, true);
+					add_edge(in2, out2, true);
+					add_edge(g.out, g.in, true);
+					add_edge(g.out, out2, true);
+					f.out = out2;
+				} else {
+					for (int k = lo; k < hi; ++k) {
+						const int in2 = new_state();
+						const int out2 = new_state();
+						const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+						add_edge(f.out, in2, true);
+						add_edge(in2, g.in, true);
+						add_edge(in2, out2, true);
+						add_edge(g.out, out2, true);
+						f.out = out2;
+					}
+				}
+				return f;
+			}
+			case pk::chr:
+			case pk::range:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				return char_frag(member_mask(node, ci));
+			case pk::any: {
+				mask256 m{};
+				m.invert();
+				if (!dot) {
+					mask256 nl{};
+					nl.set(0x0A);
+					nl.invert();
+					for (int i = 0; i < 4; ++i) { m.w[i] &= nl.w[i]; }
+				}
+				return char_frag(m);
+			}
+			case pk::str: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				const std::string_view s = pool_view(n.a, n.b);
+				for (const char c : s) {
+					mask256 m{};
+					m.set(static_cast<unsigned char>(c));
+					if (ci) { m.ci_close(); }
+					const int to = new_state();
+					add_edge(f.out, to, false, m);
+					f.out = to;
+				}
+				return f;
+			}
+			case pk::cls: {
+				mask256 m{};
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					m.merge(member_mask(c, false));
+				}
+				if (n.a) { m.invert(); }
+				if (ci) { m.ci_close(); }
+				return char_frag(m);
+			}
+			case pk::ci:
+				return emit_nfa(n.child, true, dot, depth + 1);
+			case pk::dotall:
+				return emit_nfa(n.child, ci, true, depth + 1);
+			case pk::rx:
+				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::tref: {
+				const int t = n.a;
+				if (syms[t].pattern < 0) {
+					fail("ctlark: reference to an undefined terminal");
+					return nfa_frag{0, 0};
+				}
+				return emit_nfa(syms[t].pattern, ci, dot, depth + 1);
+			}
+			case pk::rref:
+				fail("ctlark: rule reference inside a terminal");
+				return nfa_frag{0, 0};
+		}
+		fail("ctlark: unexpected node in a terminal pattern");
+		return nfa_frag{0, 0};
+	}
+
+	constexpr void build_term_nfa(int s) noexcept {
+		if (!ok || syms[s].pattern < 0) { return; }
+		const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
+		syms[s].nfa_start = f.in;
+		syms[s].nfa_accept = f.out;
+	}
+
+	// --- checks and closures
+
+	constexpr void validate() noexcept {
+		for (int i = 0; i < sym_count && ok; ++i) {
+			if (syms[i].terminal) {
+				if (syms[i].pattern < 0) { fail("ctlark: reference to an undefined terminal"); }
+			} else {
+				if (!syms[i].defined) { fail("ctlark: reference to an undefined rule"); }
+			}
+		}
+	}
+
+	constexpr void compute_nullable() noexcept {
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			for (int p = 0; p < prod_count; ++p) {
+				if (nullable[prods[p].lhs]) { continue; }
+				bool all = true;
+				for (int i = 0; i < prods[p].rhs_len; ++i) {
+					const int s = rhs_pool[prods[p].rhs_off + i];
+					if (syms[s].terminal || !nullable[s]) {
+						all = false;
+						break;
+					}
+				}
+				if (all) {
+					nullable[prods[p].lhs] = true;
+					changed = true;
+				}
+			}
+		}
+	}
+
+	constexpr int find_rule(std::string_view name) const noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal && name_of(i) == name) { return i; }
+		}
+		return -1;
+	}
+
+	// --- the driver
+
+	constexpr void finish() noexcept {
+		if (!ok) { return; }
+		resolve_ignores();
+		const int n_alts = alt_count; // helpers do not add alts
+		for (int i = 0; i < n_alts && ok; ++i) {
+			rhs_buf b{};
+			lower_into(b, alts[i].root, 0);
+			add_prod(alts[i].sym, b, alts[i].alias_off, alts[i].alias_len);
+		}
+		for (int s = 0; s < sym_count && ok; ++s) {
+			if (syms[s].terminal) { build_term_nfa(s); }
+		}
+		validate();
+		compute_nullable();
+	}
+
+	// should this terminal's tokens be dropped from trees by default?
+	constexpr bool filtered(int s) const noexcept {
+		return syms[s].keyword || syms[s].anon
+		    || (syms[s].name_len > 0 && pool[syms[s].name_off] == '_');
+	}
+};
+
+// build the tables from a type-level grammar AST
+template <typename Ast, size_t N> constexpr auto compile_tables() noexcept {
+	grammar_tables<N> g{};
+	Ast::collect(g);
+	g.finish();
+	return g;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The compile-time parsing pipeline over the lowered grammar tables:
+//
+//   1. lexer: all terminal NFAs simulated together, longest match wins
+//      (ties: explicit priority, then literals over patterns, then
+//      definition order); %ignore'd terminals are dropped
+//   2. Earley over the token stream - handles every context-free
+//      grammar, including left recursion and ambiguity, with the
+//      Aycock-Horspool nullable fix
+//   3. derivation extraction with lark's tree shaping: helper rules
+//      from desugaring and _rules splice, ?rules inline when they have
+//      a single child, anonymous/keyword/_TERMINAL tokens are filtered
+//      (kept under !rules), -> aliases rename
+//
+// The result is a flat constexpr node array that lift.hpp raises into
+// Tree/Token types. Ambiguous derivations are resolved
+// deterministically: first-listed alternative, then longest-first
+// splits.
+
+namespace ctlark::detail {
+
+struct lex_token {
+	int sym;
+	int off;
+	int len;
+};
+
+enum class perr : unsigned char {
+	none,
+	lex,       // no terminal matches at err_pos
+	parse,     // the token stream does not derive from the start rule
+	overflow,  // an internal pool was exhausted
+	depth      // derivation recursion limit (cyclic nullable rules)
+};
+
+struct eitem {
+	int prod;
+	int dot;
+	int origin;
+};
+
+// one node of the extracted parse tree; names and values are spans
+// into the grammar's string pool and the input, respectively
+struct rnode {
+	bool is_token;
+	int name_off;
+	int name_len;
+	int val_off;    // tokens: value span in the input
+	int val_len;
+	int child_off;  // trees: children in parse_result::children
+	int child_count;
+};
+
+template <size_t M> struct parse_result {
+	static constexpr int node_cap = static_cast<int>(8 * (M + 2) + 128);
+	static constexpr int child_cap = static_cast<int>(8 * (M + 2) + 128);
+
+	bool ok = false;
+	perr err = perr::none;
+	int err_pos = 0;
+
+	rnode nodes[static_cast<size_t>(node_cap)]{};
+	int node_count = 0;
+	int children[static_cast<size_t>(child_cap)]{};
+	int child_count = 0;
+	int root = -1;
+};
+
+// --- the lexer
+
+template <typename GT, size_t M> struct lex_result {
+	lex_token toks[M + 1]{};
+	int count = 0;
+	bool ok = false;
+	int err_pos = 0;
+};
+
+template <typename GT, size_t M>
+constexpr lex_result<GT, M> tokenize(const GT & g, std::string_view in) noexcept {
+	lex_result<GT, M> r{};
+	bool cur[static_cast<size_t>(GT::lim::states)]{};
+	bool nxt[static_cast<size_t>(GT::lim::states)]{};
+	int accept_len[static_cast<size_t>(GT::lim::syms)]{};
+
+	size_t pos = 0;
+	while (pos < in.size()) {
+		// seed every terminal's NFA start
+		for (int s = 0; s < g.state_count; ++s) { cur[s] = false; }
+		for (int t = 0; t < g.sym_count; ++t) {
+			accept_len[t] = -1;
+			if (g.syms[t].terminal && g.syms[t].nfa_start >= 0) { cur[g.syms[t].nfa_start] = true; }
+		}
+		// run, recording the last length at which each terminal accepts
+		int len = 0;
+		bool alive = true;
+		while (alive) {
+			// epsilon closure
+			bool grew = true;
+			while (grew) {
+				grew = false;
+				for (int s = 0; s < g.state_count; ++s) {
+					if (!cur[s]) { continue; }
+					for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+						if (g.edges[e].eps && !cur[g.edges[e].to]) {
+							cur[g.edges[e].to] = true;
+							grew = true;
+						}
+					}
+				}
+			}
+			for (int t = 0; t < g.sym_count; ++t) {
+				if (g.syms[t].terminal && g.syms[t].nfa_accept >= 0 && cur[g.syms[t].nfa_accept] && len > 0) {
+					accept_len[t] = len;
+				}
+			}
+			if (pos + static_cast<size_t>(len) >= in.size()) { break; }
+			const int c = static_cast<unsigned char>(in[pos + static_cast<size_t>(len)]);
+			bool any = false;
+			for (int s = 0; s < g.state_count; ++s) { nxt[s] = false; }
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!cur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+						nxt[g.edges[e].to] = true;
+						any = true;
+					}
+				}
+			}
+			if (!any) {
+				alive = false;
+			} else {
+				for (int s = 0; s < g.state_count; ++s) { cur[s] = nxt[s]; }
+				++len;
+			}
+		}
+		// pick the winner: longest, then priority, then literal over
+		// pattern, then definition order
+		int best = -1;
+		for (int t = 0; t < g.sym_count; ++t) {
+			if (accept_len[t] <= 0) { continue; }
+			if (best < 0) {
+				best = t;
+				continue;
+			}
+			if (accept_len[t] != accept_len[best]) {
+				if (accept_len[t] > accept_len[best]) { best = t; }
+				continue;
+			}
+			if (g.syms[t].prio != g.syms[best].prio) {
+				if (g.syms[t].prio > g.syms[best].prio) { best = t; }
+				continue;
+			}
+			const bool t_lit = g.syms[t].keyword;
+			const bool b_lit = g.syms[best].keyword;
+			if (t_lit != b_lit) {
+				if (t_lit) { best = t; }
+				continue;
+			}
+		}
+		if (best < 0) {
+			r.err_pos = static_cast<int>(pos);
+			return r;
+		}
+		if (!g.syms[best].ignored) {
+			if (r.count > static_cast<int>(M)) {
+				r.err_pos = static_cast<int>(pos);
+				return r;
+			}
+			r.toks[r.count++] = lex_token{best, static_cast<int>(pos), accept_len[best]};
+		}
+		pos += static_cast<size_t>(accept_len[best]);
+	}
+	r.ok = true;
+	return r;
+}
+
+// --- Earley
+
+// the number of dotted positions, an upper bound on distinct
+// (prod, dot) pairs per set
+template <typename GT> constexpr int dotted_positions(const GT & g) noexcept {
+	int d = 0;
+	for (int p = 0; p < g.prod_count; ++p) { d += g.prods[p].rhs_len + 1; }
+	return d;
+}
+
+template <typename GT, int ItemCap, int SetCap> struct chart {
+	eitem items[static_cast<size_t>(ItemCap)]{};
+	int item_count = 0;
+	int set_off[static_cast<size_t>(SetCap)]{};
+	int set_count = 0;
+	bool overflow = false;
+
+	constexpr bool contains(int from, int prod, int dot, int origin) const noexcept {
+		for (int i = from; i < item_count; ++i) {
+			if (items[i].prod == prod && items[i].dot == dot && items[i].origin == origin) { return true; }
+		}
+		return false;
+	}
+	constexpr void push(int set_start, int prod, int dot, int origin) noexcept {
+		if (contains(set_start, prod, dot, origin)) { return; }
+		if (item_count >= ItemCap) {
+			overflow = true;
+			return;
+		}
+		items[item_count++] = eitem{prod, dot, origin};
+	}
+};
+
+// run Earley; chart sets are contiguous in the item pool
+template <typename GT, int ItemCap, int SetCap>
+constexpr bool run_earley(const GT & g, int start_sym, const lex_token * toks, int ntoks,
+                          chart<GT, ItemCap, SetCap> & ch) noexcept {
+	// scan buffer for the next set
+	eitem pending[512]{};
+	int pending_count = 0;
+
+	ch.set_off[0] = 0;
+	// initial predictions for the start rule
+	for (int p = 0; p < g.prod_count; ++p) {
+		if (g.prods[p].lhs == start_sym) { ch.push(0, p, 0, 0); }
+	}
+
+	for (int i = 0; i <= ntoks; ++i) {
+		const int set_start = ch.set_off[i];
+		// bring in the scans from the previous set
+		for (int k = 0; k < pending_count; ++k) {
+			ch.push(set_start, pending[k].prod, pending[k].dot, pending[k].origin);
+		}
+		pending_count = 0;
+
+		for (int ix = set_start; ix < ch.item_count; ++ix) {
+			const eitem it = ch.items[ix];
+			const cprod & pr = g.prods[it.prod];
+			if (it.dot < pr.rhs_len) {
+				const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
+				if (g.syms[nxt_sym].terminal) {
+					// scan
+					if (i < ntoks && toks[i].sym == nxt_sym) {
+						if (pending_count < 512) {
+							bool dup = false;
+							for (int k = 0; k < pending_count; ++k) {
+								if (pending[k].prod == it.prod && pending[k].dot == it.dot + 1 && pending[k].origin == it.origin) {
+									dup = true;
+									break;
+								}
+							}
+							if (!dup) { pending[pending_count++] = eitem{it.prod, it.dot + 1, it.origin}; }
+						} else {
+							ch.overflow = true;
+						}
+					}
+				} else {
+					// predict
+					for (int p = 0; p < g.prod_count; ++p) {
+						if (g.prods[p].lhs == nxt_sym) { ch.push(set_start, p, 0, i); }
+					}
+					// Aycock-Horspool: nullable nonterminals also advance
+					if (g.nullable[nxt_sym]) { ch.push(set_start, it.prod, it.dot + 1, it.origin); }
+				}
+			} else {
+				// complete
+				const int lhs = pr.lhs;
+				for (int j = ch.set_off[it.origin]; j < (it.origin == i ? ch.item_count : ch.set_off[it.origin + 1]); ++j) {
+					const eitem parent = ch.items[j];
+					const cprod & ppr = g.prods[parent.prod];
+					if (parent.dot < ppr.rhs_len && g.rhs_pool[ppr.rhs_off + parent.dot] == lhs) {
+						ch.push(set_start, parent.prod, parent.dot + 1, parent.origin);
+					}
+				}
+			}
+			if (ch.overflow) { return false; }
+		}
+		ch.set_off[i + 1] = ch.item_count;
+		ch.set_count = i + 2;
+	}
+	// accepted?
+	for (int i = ch.set_off[ntoks]; i < ch.set_off[ntoks + 1]; ++i) {
+		const eitem it = ch.items[i];
+		if (g.prods[it.prod].lhs == start_sym && it.origin == 0 && it.dot == g.prods[it.prod].rhs_len) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// --- derivation extraction
+
+template <typename GT, typename RT, int ItemCap, int SetCap> struct tree_builder {
+	const GT & g;
+	const chart<GT, ItemCap, SetCap> & ch;
+	const lex_token * toks;
+	int ntoks;
+	std::string_view input;
+	RT & out;
+	bool failed = false;
+	perr fail_kind = perr::none;
+
+	static constexpr int max_kids = 256;
+	static constexpr int max_depth = 256;
+
+	constexpr void fail(perr k) noexcept {
+		if (!failed) {
+			failed = true;
+			fail_kind = k;
+		}
+	}
+
+	constexpr bool completed(int prod, int origin, int end) const noexcept {
+		for (int i = ch.set_off[end]; i < ch.set_off[end + 1]; ++i) {
+			if (ch.items[i].prod == prod && ch.items[i].origin == origin
+			    && ch.items[i].dot == g.prods[prod].rhs_len) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	constexpr bool derivable(int sym, int s, int e) const noexcept {
+		for (int p = 0; p < g.prod_count; ++p) {
+			if (g.prods[p].lhs == sym && completed(p, s, e)) { return true; }
+		}
+		return false;
+	}
+
+	// find split points for prod p over token span [s, e): splits[i] is
+	// where rhs symbol i starts; splits[rhs_len] == e
+	constexpr bool find_splits(int p, int s, int e, int * splits, int i, int pos, int depth) noexcept {
+		if (depth > max_depth) {
+			fail(perr::depth);
+			return false;
+		}
+		const cprod & pr = g.prods[p];
+		splits[i] = pos;
+		if (i == pr.rhs_len) { return pos == e; }
+		const int sym = g.rhs_pool[pr.rhs_off + i];
+		if (g.syms[sym].terminal) {
+			if (pos < e && toks[pos].sym == sym) {
+				return find_splits(p, s, e, splits, i + 1, pos + 1, depth + 1);
+			}
+			return false;
+		}
+		// nonterminal: try candidate ends, longest first
+		for (int q = e; q >= pos; --q) {
+			if (!derivable(sym, pos, q)) { continue; }
+			if (find_splits(p, s, e, splits, i + 1, q, depth + 1)) { return true; }
+		}
+		return false;
+	}
+
+	constexpr int add_node(rnode n) noexcept {
+		if (out.node_count >= RT::node_cap) {
+			fail(perr::overflow);
+			return -1;
+		}
+		out.nodes[out.node_count] = n;
+		return out.node_count++;
+	}
+
+	constexpr int commit_children(const int * kids, int count) noexcept {
+		if (out.child_count + count > RT::child_cap) {
+			fail(perr::overflow);
+			return -1;
+		}
+		const int off = out.child_count;
+		for (int i = 0; i < count; ++i) { out.children[out.child_count++] = kids[i]; }
+		return off;
+	}
+
+	// derive nonterminal sym over [s, e), appending 0..n node ids into
+	// kids (splicing flattens here); keep_all propagates ! through
+	// helpers
+	constexpr void derive(int sym, int s, int e, bool keep_all, int * kids, int & nkids, int depth) noexcept {
+		if (failed) { return; }
+		if (depth > max_depth) {
+			fail(perr::depth);
+			return;
+		}
+		// first completed production, in definition order
+		int splits[static_cast<size_t>(GT::lim::max_rhs_len) + 1]{};
+		int chosen = -1;
+		for (int p = 0; p < g.prod_count && chosen < 0; ++p) {
+			if (g.prods[p].lhs != sym) { continue; }
+			if (!completed(p, s, e)) { continue; }
+			if (find_splits(p, s, e, splits, 0, s, depth)) { chosen = p; }
+			if (failed) { return; }
+		}
+		if (chosen < 0) {
+			fail(perr::parse);
+			return;
+		}
+		const cprod & pr = g.prods[chosen];
+		const csym & sm = g.syms[sym];
+		const bool splice = sm.splice || sm.inlined;
+		const bool own_keep = sm.splice ? keep_all : sm.bang;
+
+		int local[max_kids]{};
+		int nlocal = 0;
+		int * dst = splice ? kids : local;
+		int & ndst = splice ? nkids : nlocal;
+
+		for (int i = 0; i < pr.rhs_len && !failed; ++i) {
+			const int child_sym = g.rhs_pool[pr.rhs_off + i];
+			if (g.syms[child_sym].terminal) {
+				const lex_token & tk = toks[splits[i]];
+				if (!g.filtered(child_sym) || own_keep) {
+					if (ndst >= max_kids) {
+						fail(perr::overflow);
+						return;
+					}
+					const int id = add_node(rnode{true, g.syms[child_sym].name_off, g.syms[child_sym].name_len,
+					                              tk.off, tk.len, 0, 0});
+					if (id < 0) { return; }
+					dst[ndst++] = id;
+				}
+			} else {
+				derive(child_sym, splits[i], splits[i + 1], own_keep, dst, ndst, depth + 1);
+			}
+		}
+		if (failed || splice) { return; }
+
+		// ?rule with a single child collapses to that child, unless the
+		// chosen alternative is aliased (the alias forces a node)
+		if (sm.cond && nlocal == 1 && pr.alias_off < 0) {
+			if (nkids >= max_kids) {
+				fail(perr::overflow);
+				return;
+			}
+			kids[nkids++] = local[0];
+			return;
+		}
+		// tree node: aliased name if the production has one
+		int name_off = sm.name_off;
+		int name_len = sm.name_len;
+		if (pr.alias_off >= 0) {
+			name_off = pr.alias_off;
+			name_len = pr.alias_len;
+		}
+		const int coff = commit_children(local, nlocal);
+		if (coff < 0) { return; }
+		const int id = add_node(rnode{false, name_off, name_len, 0, 0, coff, nlocal});
+		if (id < 0) { return; }
+		if (nkids >= max_kids) {
+			fail(perr::overflow);
+			return;
+		}
+		kids[nkids++] = id;
+	}
+};
+
+// --- the whole pipeline
+
+template <const auto & G, const auto & In, int StartSym>
+constexpr auto run_parse() noexcept {
+	constexpr size_t M = In.size();
+	using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
+	parse_result<M> r{};
+
+	// the input is a ctll::fixed_string (char32_t units holding bytes)
+	char buf[M + 1]{};
+	for (size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(In[i]); }
+	const std::string_view in{buf, M};
+
+	if (!G.ok) {
+		r.err = perr::parse;
+		return r;
+	}
+
+	const auto lx = tokenize<GT, M>(G, in);
+	if (!lx.ok) {
+		r.err = perr::lex;
+		r.err_pos = lx.err_pos;
+		return r;
+	}
+
+	constexpr int item_cap = (dotted_positions(G) + 16) * (static_cast<int>(M) + 2) * 2;
+	constexpr int set_cap = static_cast<int>(M) + 3;
+	chart<GT, item_cap, set_cap> ch{};
+	const bool accepted = run_earley(G, StartSym, lx.toks, lx.count, ch);
+	if (ch.overflow) {
+		r.err = perr::overflow;
+		return r;
+	}
+	if (!accepted) {
+		r.err = perr::parse;
+		// best effort: the last set with items marks how far we got
+		int far = 0;
+		for (int i = 0; i + 1 < ch.set_count; ++i) {
+			if (ch.set_off[i + 1] > ch.set_off[i]) { far = i; }
+		}
+		r.err_pos = far > 0 && far <= lx.count && far - 1 < lx.count ? lx.toks[far - 1].off : 0;
+		return r;
+	}
+
+	using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap>;
+	TB tb{G, ch, lx.toks, lx.count, in, r};
+	int kids[TB::max_kids]{};
+	int nkids = 0;
+	tb.derive(StartSym, 0, lx.count, false, kids, nkids, 0);
+	if (tb.failed) {
+		r.err = tb.fail_kind;
+		return r;
+	}
+	if (nkids == 1) {
+		r.root = kids[0];
+	} else {
+		// a spliced or empty start: wrap what remains under the start name
+		const int coff = tb.commit_children(kids, nkids);
+		if (tb.failed) {
+			r.err = tb.fail_kind;
+			return r;
+		}
+		r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off, G.syms[StartSym].name_len, 0, 0, coff, nkids});
+		if (tb.failed) {
+			r.err = tb.fail_kind;
+			return r;
+		}
+	}
+	r.ok = true;
+	return r;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK__TREE__HPP
+#define CTLARK__TREE__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#include <type_traits>
+#endif
+
+// The parse tree a parse produces, shaped like lark's: Tree nodes with
+// a data name and children, Token leaves with a terminal type and a
+// value. The whole tree is a TYPE - every name, value and nesting
+// level is encoded in template parameters - so the objects are empty
+// and every accessor is constexpr and static.
+//
+// repr() renders lark's textual form:
+//
+//   Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+//
+// and pretty() the indented form. Both live in static storage.
+
+namespace ctlark {
+
+enum class kind {
+	tree,
+	token
+};
+
+template <typename Type, typename Value> struct token;
+template <typename Data, typename... Children> struct tree;
+
+namespace detail {
+
+template <size_t Index, typename Head, typename... Tail> constexpr auto nth() noexcept {
+	if constexpr (Index == 0) {
+		return Head{};
+	} else {
+		return nth<Index - 1, Tail...>();
+	}
+}
+
+// compare a compile-time key against a text type's content
+#if CTLL_CNTTP_COMPILER_CHECK
+template <ctll::fixed_string Key, typename Text> constexpr bool text_matches() noexcept {
+#else
+template <const auto & Key, typename Text> constexpr bool text_matches() noexcept {
+#endif
+	constexpr auto view = Text::view();
+	if (Key.size() != view.size()) {
+		return false;
+	}
+	for (size_t i = 0; i < view.size(); ++i) {
+		if (static_cast<char32_t>(static_cast<unsigned char>(view[i])) != Key[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// --- repr rendering (a size pass, then a fill pass in static storage)
+
+constexpr size_t repr_escaped_size(std::string_view v) noexcept {
+	size_t n = 0;
+	for (const char c : v) { n += (c == '\'' || c == '\\') ? 2 : 1; }
+	return n;
+}
+
+struct repr_sink {
+	char * out;
+	size_t at = 0;
+	constexpr void put(std::string_view s) noexcept {
+		for (const char c : s) { out[at++] = c; }
+	}
+	constexpr void put_escaped(std::string_view s) noexcept {
+		for (const char c : s) {
+			if (c == '\'' || c == '\\') { out[at++] = '\\'; }
+			out[at++] = c;
+		}
+	}
+};
+
+template <typename Node> struct repr_size;
+template <typename Type, typename Value> struct repr_size<token<Type, Value>> {
+	// Token(TYPE, 'value')
+	static constexpr size_t value = 6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
+};
+template <typename Data, typename... Children> struct repr_size<tree<Data, Children...>> {
+	// Tree(data, [c1, c2])
+	static constexpr size_t value = 5 + Data::size() + 3
+		+ (repr_size<Children>::value + ... + 0)
+		+ (sizeof...(Children) > 1 ? (sizeof...(Children) - 1) * 2 : 0)
+		+ 2;
+};
+
+template <typename Node> constexpr void repr_render(repr_sink & s) noexcept;
+
+template <typename Type, typename Value, typename Sink = repr_sink>
+constexpr void repr_render_token(repr_sink & s) noexcept {
+	s.put("Token(");
+	s.put(Type::view());
+	s.put(", '");
+	s.put_escaped(Value::view());
+	s.put("')");
+}
+
+template <typename Data, typename... Children>
+constexpr void repr_render_tree(repr_sink & s) noexcept {
+	s.put("Tree(");
+	s.put(Data::view());
+	s.put(", [");
+	bool first = true;
+	((first ? (void)(first = false) : s.put(", "), repr_render<Children>(s)), ...);
+	s.put("])");
+}
+
+template <typename Node> struct repr_dispatch;
+template <typename Type, typename Value> struct repr_dispatch<token<Type, Value>> {
+	static constexpr void render(repr_sink & s) noexcept {
+		repr_render_token<Type, Value>(s);
+	}
+};
+template <typename Data, typename... Children> struct repr_dispatch<tree<Data, Children...>> {
+	static constexpr void render(repr_sink & s) noexcept {
+		repr_render_tree<Data, Children...>(s);
+	}
+};
+template <typename Node> constexpr void repr_render(repr_sink & s) noexcept {
+	repr_dispatch<Node>::render(s);
+}
+
+template <typename Node> struct repr_storage {
+	static constexpr size_t length = repr_size<Node>::value;
+	struct out_t {
+		char content[length + 1]{};
+	};
+	static constexpr out_t compute() noexcept {
+		out_t o{};
+		repr_sink s{o.content};
+		repr_render<Node>(s);
+		return o;
+	}
+	static constexpr out_t content = compute();
+	static constexpr std::string_view view{content.content, length};
+};
+
+// --- pretty rendering: data per line, children indented two spaces
+
+template <typename Node> struct pretty_size;
+template <typename Type, typename Value> struct pretty_size<token<Type, Value>> {
+	static constexpr size_t at(size_t indent) noexcept {
+		return indent + Value::size() + 1;
+	}
+};
+template <typename Data, typename... Children> struct pretty_size<tree<Data, Children...>> {
+	static constexpr size_t at(size_t indent) noexcept {
+		return indent + Data::size() + 1 + (pretty_size<Children>::at(indent + 2) + ... + 0);
+	}
+};
+
+template <typename Node> struct pretty_dispatch;
+template <typename Node> constexpr void pretty_render(repr_sink & s, size_t indent) noexcept {
+	pretty_dispatch<Node>::render(s, indent);
+}
+template <typename Type, typename Value> struct pretty_dispatch<token<Type, Value>> {
+	static constexpr void render(repr_sink & s, size_t indent) noexcept {
+		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+		s.put(Value::view());
+		s.put("\n");
+	}
+};
+template <typename Data, typename... Children> struct pretty_dispatch<tree<Data, Children...>> {
+	static constexpr void render(repr_sink & s, size_t indent) noexcept {
+		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+		s.put(Data::view());
+		s.put("\n");
+		(pretty_render<Children>(s, indent + 2), ...);
+	}
+};
+
+template <typename Node> struct pretty_storage {
+	static constexpr size_t length = pretty_size<Node>::at(0);
+	struct out_t {
+		char content[length + 1]{};
+	};
+	static constexpr out_t compute() noexcept {
+		out_t o{};
+		repr_sink s{o.content};
+		pretty_render<Node>(s, 0);
+		return o;
+	}
+	static constexpr out_t content = compute();
+	static constexpr std::string_view view{content.content, length};
+};
+
+} // namespace detail
+
+// --- Token: a terminal match; type() is the terminal name
+
+template <typename Type, typename Value> struct token {
+	static constexpr ctlark::kind node_kind = kind::token;
+	using type_type = Type;
+	using value_type = Value;
+
+	static constexpr bool is_token() noexcept {
+		return true;
+	}
+	static constexpr bool is_tree() noexcept {
+		return false;
+	}
+	static constexpr std::string_view type() noexcept {
+		return Type::view();
+	}
+	static constexpr std::string_view value() noexcept {
+		return Value::view();
+	}
+	static constexpr size_t size() noexcept {
+		return Value::size();
+	}
+	// Token(WORD, 'Hello')
+	static constexpr std::string_view repr() noexcept {
+		return detail::repr_storage<token>::view;
+	}
+
+	constexpr operator std::string_view() const noexcept {
+		return value();
+	}
+	friend constexpr bool operator==(token, std::string_view rhs) noexcept {
+		return value() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, token) noexcept {
+		return lhs == value();
+	}
+#if __cplusplus < 202002L
+	friend constexpr bool operator!=(token, std::string_view rhs) noexcept {
+		return value() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, token) noexcept {
+		return lhs != value();
+	}
+#endif
+};
+
+// --- Tree: a rule match; data() names the rule (or its -> alias)
+
+template <typename Data, typename... Children> struct tree {
+	static constexpr ctlark::kind node_kind = kind::tree;
+	using data_type = Data;
+
+	static constexpr bool is_token() noexcept {
+		return false;
+	}
+	static constexpr bool is_tree() noexcept {
+		return true;
+	}
+	static constexpr std::string_view data() noexcept {
+		return Data::view();
+	}
+
+	static constexpr size_t child_count() noexcept {
+		return sizeof...(Children);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Children) == 0;
+	}
+	template <size_t Index> static constexpr auto child() noexcept {
+		static_assert(Index < sizeof...(Children), "ctlark: child index out of range");
+		return detail::nth<Index, Children...>();
+	}
+
+	// --- child trees by data name (get: first match, a compile error
+	// when absent)
+
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name> static constexpr bool contains() noexcept {
+		return (child_matches<Name, Children>() || ...);
+	}
+	template <ctll::fixed_string Name> static constexpr size_t count() noexcept {
+		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	}
+	template <ctll::fixed_string Name> static constexpr auto get() noexcept {
+		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
+		return find_child<Name, Children...>();
+	}
+#else
+	template <const auto & Name> static constexpr bool contains() noexcept {
+		return (child_matches<Name, Children>() || ...);
+	}
+	template <const auto & Name> static constexpr size_t count() noexcept {
+		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	}
+	template <const auto & Name> static constexpr auto get() noexcept {
+		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
+		return find_child<Name, Children...>();
+	}
+#endif
+
+	// Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+	static constexpr std::string_view repr() noexcept {
+		return detail::repr_storage<tree>::view;
+	}
+	// the indented multi-line form, like lark's Tree.pretty()
+	static constexpr std::string_view pretty() noexcept {
+		return detail::pretty_storage<tree>::view;
+	}
+
+private:
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name, typename Child> static constexpr bool child_matches() noexcept {
+#else
+	template <const auto & Name, typename Child> static constexpr bool child_matches() noexcept {
+#endif
+		if constexpr (Child::node_kind == kind::tree) {
+			return detail::text_matches<Name, typename Child::data_type>();
+		} else {
+			return false;
+		}
+	}
+
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
+#else
+	template <const auto & Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
+#endif
+		if constexpr (child_matches<Name, Head>()) {
+			return Head{};
+		} else {
+			return find_child<Name, Tail...>();
+		}
+	}
+};
+
+// compile-time iteration over a tree's children, each with its own type
+CTLL_EXPORT template <typename F, typename Data, typename... Children>
+constexpr void for_each_child(tree<Data, Children...>, F && f) {
+	(f(Children{}), ...);
+}
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK__LIFT__HPP
+#define CTLARK__LIFT__HPP
+
+#ifndef CTLARK__EARLEY__HPP
+#define CTLARK__EARLEY__HPP
+
+#ifndef CTLARK__COMPILE__HPP
+#define CTLARK__COMPILE__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK__COMMON__HPP
+#define CTLARK__COMMON__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The type-level AST of a Lark grammar, built by the semantic actions
+// (actions.hpp) while CTLL parses the grammar text. Each node knows how
+// to lower itself into the flat constexpr expression program that
+// compile.hpp works with: emit(builder) appends nodes and returns the
+// index of the root it created. The builder is duck-typed (see
+// compile.hpp for the real one) so this header stays independent.
+
+namespace ctlark::ast {
+
+// flat program node kinds
+enum class pk : unsigned char {
+	seq,       // children in order
+	alt,       // children are alternatives
+	star,      // one child, zero or more
+	plus,      // one child, one or more
+	opt,       // one child, zero or one
+	rep,       // one child, a=min, b=max (-1 = unbounded)
+	chr,       // a = the character
+	range,     // a = low, b = high
+	any,       // any character (except newline, unless dotall)
+	str,       // literal string: a = pool offset, b = length
+	cls,       // character class, a = 1 if negated, children are members
+	cw,        // \w   word character
+	cd,        // \d   digit
+	cs,        // \s   whitespace
+	cnw,       // \W
+	cnd,       // \D
+	cns,       // \S
+	rref,      // rule reference, a = symbol id
+	tref,      // terminal reference, a = symbol id
+	ci,        // one child, match case-insensitively
+	dotall,    // one child, any also matches newline
+	rx         // one child, provenance: came from a /regex/ literal
+};
+
+// --- expression nodes
+
+template <typename... Es> struct seq {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::seq);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename... Es> struct alt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::alt);
+		int last = -1;
+		((last = b.link(self, last, Es::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename E> struct star {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::star);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct plus {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plus);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct opt {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::opt);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E, int Min, int Max> struct rep {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rep, Min, Max);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <auto C> struct chr {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::chr, static_cast<int>(C));
+	}
+};
+
+template <auto Lo, auto Hi> struct crange {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::range, static_cast<int>(Lo), static_cast<int>(Hi));
+	}
+};
+
+struct any_char {
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add(pk::any);
+	}
+};
+
+template <typename Text, bool Ci> struct lit {
+	using text_type = Text;
+	static constexpr bool case_insensitive = Ci;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_str(Text::view(), Ci);
+	}
+};
+
+struct word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cw); }
+};
+struct digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cd); }
+};
+struct space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cs); }
+};
+struct not_word_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnw); }
+};
+struct not_digit_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cnd); }
+};
+struct not_space_class {
+	template <typename B> static constexpr int emit(B & b) { return b.add(pk::cns); }
+};
+
+template <bool Neg, typename... Members> struct cls {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::cls, Neg ? 1 : 0);
+		int last = -1;
+		((last = b.link(self, last, Members::emit(b))), ...);
+		return self;
+	}
+};
+
+template <typename Name> struct rule_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), false);
+	}
+};
+
+template <typename Name> struct term_ref {
+	using name_type = Name;
+	template <typename B> static constexpr int emit(B & b) {
+		return b.add_ref(Name::view(), true);
+	}
+};
+
+template <typename E> struct ci {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::ci);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+template <typename E> struct dotall {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::dotall);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// provenance wrapper: this expression came from a /regex/ literal, so
+// in a rule body it is ONE anonymous terminal, not structure
+template <typename E> struct rx {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// --- one alternative of a definition; Alias is void or a text
+
+template <typename Seq, typename Alias> struct branch { };
+
+namespace detail {
+
+template <typename Br> struct branch_parts;
+template <typename Seq, typename Alias> struct branch_parts<branch<Seq, Alias>> {
+	using seq = Seq;
+	using alias = Alias;
+	static constexpr bool aliased = !std::is_void_v<Alias>;
+	static constexpr std::string_view alias_view() noexcept {
+		if constexpr (aliased) {
+			return Alias::view();
+		} else {
+			return std::string_view{};
+		}
+	}
+};
+
+} // namespace detail
+
+// --- top-level items
+
+template <typename Name, bool Bang, bool Cond, int Priority, typename... Branches> struct rule_def {
+	using name_type = Name;
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_rule(Name::view(), Bang, Cond, Priority);
+		(b.add_alternative(sym, detail::branch_parts<Branches>::seq::emit(b),
+		                   detail::branch_parts<Branches>::alias_view()), ...);
+	}
+};
+
+template <typename Name, int Priority, typename... Branches> struct term_def {
+	using name_type = Name;
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in terminal definitions");
+	template <typename B> static constexpr void collect(B & b) {
+		const int sym = b.def_term(Name::view(), Priority);
+		(b.add_term_alternative(sym, detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+template <typename... Branches> struct ignore_def {
+	static_assert((!detail::branch_parts<Branches>::aliased && ...),
+	              "ctlark: aliases (->) are not allowed in %ignore");
+	template <typename B> static constexpr void collect(B & b) {
+		(b.add_ignore(detail::branch_parts<Branches>::seq::emit(b)), ...);
+	}
+};
+
+// %import path -> alias (or the same name); Segs are the path segments
+template <typename Alias, typename... Segs> struct import_def {
+	template <typename B> static constexpr void collect(B & b) {
+		constexpr size_t n = sizeof...(Segs);
+		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
+		const std::string_view segs[]{Segs::view()...};
+		b.import_builtin(segs, n, Alias::view());
+	}
+};
+
+// the whole grammar, in source order
+template <typename... Items> struct grammar {
+	static constexpr size_t item_count = sizeof...(Items);
+	template <typename B> static constexpr void collect(B & b) {
+		(Items::collect(b), ...);
+	}
+};
+
+} // namespace ctlark::ast
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <string_view>
+#endif
+
+// The supported subset of lark's common.lark, embedded as grammar AST
+// snippets: %import common.X emits the matching pattern and defines it
+// as a terminal. Everything here is self-contained (no references), so
+// imports cannot recurse.
+
+namespace ctlark::detail {
+
+namespace builtin {
+
+using namespace ctlark::ast;
+
+using u_digit = crange<'0', '9'>;
+using u_lcase = crange<'a', 'z'>;
+using u_ucase = crange<'A', 'Z'>;
+using u_letter = cls<false, u_lcase, u_ucase>;
+using u_sign = opt<cls<false, chr<'+'>, chr<'-'>>>;
+
+using DIGIT = u_digit;
+using HEXDIGIT = cls<false, u_digit, crange<'a', 'f'>, crange<'A', 'F'>>;
+using INT = plus<u_digit>;
+using SIGNED_INT = seq<u_sign, INT>;
+// INT "." INT? | "." INT
+using DECIMAL = alt<seq<INT, chr<'.'>, opt<INT>>, seq<chr<'.'>, INT>>;
+using u_exp = seq<cls<false, chr<'e'>, chr<'E'>>, u_sign, INT>;
+using FLOAT = alt<seq<INT, u_exp>, seq<DECIMAL, opt<u_exp>>>;
+using SIGNED_FLOAT = seq<u_sign, FLOAT>;
+using NUMBER = alt<FLOAT, INT>;
+using SIGNED_NUMBER = seq<u_sign, NUMBER>;
+
+// "..." with backslash escapes, single line
+using ESCAPED_STRING = seq<
+	chr<'"'>,
+	star<alt<seq<chr<'\\'>, any_char>,
+	         cls<true, chr<'"'>, chr<'\\'>, chr<'\x0A'>>>>,
+	chr<'"'>>;
+
+using LCASE_LETTER = u_lcase;
+using UCASE_LETTER = u_ucase;
+using LETTER = u_letter;
+using WORD = plus<u_letter>;
+using CNAME = seq<cls<false, chr<'_'>, u_lcase, u_ucase>,
+                  star<cls<false, chr<'_'>, u_lcase, u_ucase, u_digit>>>;
+
+using WS_INLINE = plus<cls<false, chr<' '>, chr<'\x09'>>>;
+using WS = plus<space_class>;
+using CR = chr<'\x0D'>;
+using LF = chr<'\x0A'>;
+using NEWLINE = plus<seq<opt<CR>, LF>>;
+
+using SH_COMMENT = seq<chr<'#'>, star<cls<true, chr<'\x0A'>>>>;
+using CPP_COMMENT = seq<chr<'/'>, chr<'/'>, star<cls<true, chr<'\x0A'>>>>;
+// /* ([^*] | *+[^*/])* *+ /
+using C_COMMENT = seq<
+	chr<'/'>, chr<'*'>,
+	star<alt<cls<true, chr<'*'>>,
+	         seq<plus<chr<'*'>>, cls<true, chr<'*'>, chr<'/'>>>>>,
+	plus<chr<'*'>>, chr<'/'>>;
+using SQL_COMMENT = seq<chr<'-'>, chr<'-'>, star<cls<true, chr<'\x0A'>>>>;
+
+} // namespace builtin
+
+// emit the named builtin into the builder; returns the root node id or
+// -1 when the name is not a supported common.lark terminal
+template <typename B> constexpr int emit_common(std::string_view name, B & b) {
+	if (name == "DIGIT") { return builtin::DIGIT::emit(b); }
+	if (name == "HEXDIGIT") { return builtin::HEXDIGIT::emit(b); }
+	if (name == "INT") { return builtin::INT::emit(b); }
+	if (name == "SIGNED_INT") { return builtin::SIGNED_INT::emit(b); }
+	if (name == "DECIMAL") { return builtin::DECIMAL::emit(b); }
+	if (name == "FLOAT") { return builtin::FLOAT::emit(b); }
+	if (name == "SIGNED_FLOAT") { return builtin::SIGNED_FLOAT::emit(b); }
+	if (name == "NUMBER") { return builtin::NUMBER::emit(b); }
+	if (name == "SIGNED_NUMBER") { return builtin::SIGNED_NUMBER::emit(b); }
+	if (name == "ESCAPED_STRING") { return builtin::ESCAPED_STRING::emit(b); }
+	if (name == "LCASE_LETTER") { return builtin::LCASE_LETTER::emit(b); }
+	if (name == "UCASE_LETTER") { return builtin::UCASE_LETTER::emit(b); }
+	if (name == "LETTER") { return builtin::LETTER::emit(b); }
+	if (name == "WORD") { return builtin::WORD::emit(b); }
+	if (name == "CNAME") { return builtin::CNAME::emit(b); }
+	if (name == "WS_INLINE") { return builtin::WS_INLINE::emit(b); }
+	if (name == "WS") { return builtin::WS::emit(b); }
+	if (name == "CR") { return builtin::CR::emit(b); }
+	if (name == "LF") { return builtin::LF::emit(b); }
+	if (name == "NEWLINE") { return builtin::NEWLINE::emit(b); }
+	if (name == "SH_COMMENT") { return builtin::SH_COMMENT::emit(b); }
+	if (name == "CPP_COMMENT") { return builtin::CPP_COMMENT::emit(b); }
+	if (name == "C_COMMENT") { return builtin::C_COMMENT::emit(b); }
+	if (name == "SQL_COMMENT") { return builtin::SQL_COMMENT::emit(b); }
+	return -1;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// Lowering the type-level grammar AST into constexpr tables:
+//
+//   * symbols (rules and terminals) interned by name; string literals
+//     in rule bodies become keyword terminals (merged with an existing
+//     terminal defined as the same literal), regexes and ranges become
+//     anonymous pattern terminals
+//   * quantifiers, groups and alternations inside rule bodies are
+//     desugared into synthetic helper rules marked splice, so the
+//     productions Earley sees are a plain CFG
+//   * every terminal pattern is compiled to a Thompson NFA over bytes
+//     (edges carry 256-bit masks), with terminal-in-terminal
+//     references inlined and case-insensitivity/dotall propagated
+//   * nullability is computed for the Aycock-Horspool Earley fix
+//
+// Everything is plain constexpr evaluation - by the time Earley runs
+// (earley.hpp) the grammar is data, not types. Errors set ok=false
+// and a static message; the entry points static_assert on ok.
+
+namespace ctlark::detail {
+
+using ast::pk;
+
+// capacities, derived from the grammar text length
+template <size_t N> struct climits {
+	static constexpr int nodes = static_cast<int>(4 * N + 320);
+	static constexpr int pool = static_cast<int>(4 * N + 512);
+	static constexpr int syms = static_cast<int>(N + 64);
+	static constexpr int alts = static_cast<int>(N + 32);
+	static constexpr int prods = static_cast<int>(4 * N + 64);
+	static constexpr int rhs = static_cast<int>(8 * N + 128);
+	static constexpr int states = static_cast<int>(16 * N + 1024);
+	static constexpr int edges = static_cast<int>(16 * N + 1024);
+	static constexpr int ignores = 64;
+	static constexpr int max_rhs_len = 128;
+	static constexpr int max_depth = 64;
+};
+
+struct cnode {
+	pk kind;
+	int a;
+	int b;
+	int child;
+	int sib;
+};
+
+struct csym {
+	int name_off;
+	int name_len;
+	bool terminal;
+	bool defined;
+	bool ignored;
+	bool keyword;   // anonymous string literal from a rule body
+	bool anon;      // anonymous pattern terminal
+	bool ci;        // keyword literal with the i flag
+	int lit_off;    // keyword content, for merging (-1 otherwise)
+	int lit_len;
+	int prio;
+	int pattern;    // terminals: root node id (-1 = not defined)
+	bool bang;      // rules: ! keep all tokens
+	bool cond;      // rules: ? inline when a single child
+	bool inlined;   // rules: name starts with _
+	bool splice;    // rules: synthetic helper, always splice children
+	int nfa_start;
+	int nfa_accept;
+};
+
+struct calt {
+	int sym;
+	int root;
+	int alias_off;
+	int alias_len;
+};
+
+struct cprod {
+	int lhs;
+	int rhs_off;
+	int rhs_len;
+	int alias_off;
+	int alias_len;
+};
+
+// a 256-bit byte set
+struct mask256 {
+	std::uint64_t w[4]{};
+	constexpr void set(int c) noexcept {
+		w[(c & 0xFF) >> 6] |= (std::uint64_t{1} << (c & 63));
+	}
+	constexpr bool get(int c) const noexcept {
+		return (w[(c & 0xFF) >> 6] >> (c & 63)) & 1;
+	}
+	constexpr void set_range(int lo, int hi) noexcept {
+		for (int c = lo; c <= hi && c <= 0xFF; ++c) { set(c); }
+	}
+	constexpr void invert() noexcept {
+		for (auto & x : w) { x = ~x; }
+	}
+	constexpr void merge(const mask256 & o) noexcept {
+		for (int i = 0; i < 4; ++i) { w[i] |= o.w[i]; }
+	}
+	// close under ASCII case flipping
+	constexpr void ci_close() noexcept {
+		for (int c = 'a'; c <= 'z'; ++c) {
+			if (get(c)) { set(c - 32); }
+		}
+		for (int c = 'A'; c <= 'Z'; ++c) {
+			if (get(c)) { set(c + 32); }
+		}
+	}
+};
+
+constexpr mask256 mask_digit() noexcept {
+	mask256 m{};
+	m.set_range('0', '9');
+	return m;
+}
+constexpr mask256 mask_word() noexcept {
+	mask256 m = mask_digit();
+	m.set_range('a', 'z');
+	m.set_range('A', 'Z');
+	m.set('_');
+	return m;
+}
+constexpr mask256 mask_space() noexcept {
+	mask256 m{};
+	m.set(' ');
+	m.set_range(0x09, 0x0D); // \t \n \v \f \r
+	return m;
+}
+constexpr mask256 mask_not(mask256 m) noexcept {
+	m.invert();
+	return m;
+}
+
+struct cedge {
+	int to;
+	bool eps;
+	mask256 mask;
+	int next; // next edge of the same state
+};
+
+struct nfa_frag {
+	int in;
+	int out;
+};
+
+// punctuation names for anonymous keyword terminals (lark-style)
+constexpr std::string_view punct_name(char c) noexcept {
+	switch (c) {
+		case '+': return "PLUS";
+		case '-': return "MINUS";
+		case '*': return "STAR";
+		case '/': return "SLASH";
+		case '\\': return "BACKSLASH";
+		case '(': return "LPAR";
+		case ')': return "RPAR";
+		case '[': return "LSQB";
+		case ']': return "RSQB";
+		case '{': return "LBRACE";
+		case '}': return "RBRACE";
+		case ',': return "COMMA";
+		case ';': return "SEMICOLON";
+		case ':': return "COLON";
+		case '=': return "EQUAL";
+		case '.': return "DOT";
+		case '!': return "BANG";
+		case '?': return "QMARK";
+		case '<': return "LESSTHAN";
+		case '>': return "MORETHAN";
+		case '|': return "VBAR";
+		case '&': return "AMPERSAND";
+		case '^': return "CIRCUMFLEX";
+		case '%': return "PERCENT";
+		case '~': return "TILDE";
+		case '@': return "AT";
+		case '#': return "HASH";
+		case '$': return "DOLLAR";
+		case '"': return "DBLQUOTE";
+		case '\'': return "QUOTE";
+		case '`': return "BACKQUOTE";
+		default: return "";
+	}
+}
+
+template <size_t N> struct grammar_tables {
+	using lim = climits<N>;
+
+	bool ok = true;
+	char error[96]{};
+
+	cnode nodes[static_cast<size_t>(lim::nodes)]{};
+	int node_count = 0;
+
+	char pool[static_cast<size_t>(lim::pool)]{};
+	int pool_count = 0;
+
+	csym syms[static_cast<size_t>(lim::syms)]{};
+	int sym_count = 0;
+
+	calt alts[static_cast<size_t>(lim::alts)]{};
+	int alt_count = 0;
+
+	int ignore_roots[static_cast<size_t>(lim::ignores)]{};
+	int ignore_count = 0;
+
+	cprod prods[static_cast<size_t>(lim::prods)]{};
+	int prod_count = 0;
+	int rhs_pool[static_cast<size_t>(lim::rhs)]{};
+	int rhs_count = 0;
+
+	int state_first_edge[static_cast<size_t>(lim::states)]{};
+	int state_count = 0;
+	cedge edges[static_cast<size_t>(lim::edges)]{};
+	int edge_count = 0;
+
+	bool nullable[static_cast<size_t>(lim::syms)]{};
+	int anon_counter = 0;
+	int helper_counter = 0;
+
+	// --- error handling
+
+	constexpr void fail(std::string_view msg) noexcept {
+		if (!ok) { return; }
+		ok = false;
+		size_t i = 0;
+		for (; i < msg.size() && i + 1 < sizeof(error); ++i) { error[i] = msg[i]; }
+		error[i] = '\0';
+	}
+	constexpr std::string_view error_view() const noexcept {
+		size_t n = 0;
+		while (n < sizeof(error) && error[n] != '\0') { ++n; }
+		return std::string_view{error, n};
+	}
+
+	// --- pools
+
+	constexpr int pool_add(std::string_view s) noexcept {
+		if (pool_count + static_cast<int>(s.size()) > lim::pool) {
+			fail("ctlark: grammar too large (string pool)");
+			return 0;
+		}
+		const int off = pool_count;
+		for (const char c : s) { pool[static_cast<size_t>(pool_count++)] = c; }
+		return off;
+	}
+	constexpr std::string_view pool_view(int off, int len) const noexcept {
+		return std::string_view{pool + off, static_cast<size_t>(len)};
+	}
+	constexpr std::string_view name_of(int sym) const noexcept {
+		return pool_view(syms[sym].name_off, syms[sym].name_len);
+	}
+
+	// --- AST emission interface (called by ast::* nodes)
+
+	constexpr int add(pk kind, int a = 0, int b = 0) noexcept {
+		if (node_count >= lim::nodes) {
+			fail("ctlark: grammar too large (node pool)");
+			return 0;
+		}
+		nodes[node_count] = cnode{kind, a, b, -1, -1};
+		return node_count++;
+	}
+	constexpr int link(int parent, int last, int child) noexcept {
+		if (!ok) { return child; }
+		if (last < 0) {
+			nodes[parent].child = child;
+		} else {
+			nodes[last].sib = child;
+		}
+		return child;
+	}
+	constexpr int add_str(std::string_view s, bool ci) noexcept {
+		const int off = pool_add(s);
+		const int n = add(pk::str, off, static_cast<int>(s.size()));
+		if (ci) {
+			const int w = add(pk::ci);
+			if (ok) { nodes[w].child = n; }
+			return w;
+		}
+		return n;
+	}
+	constexpr int intern(std::string_view name, bool terminal) noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal == terminal && name_of(i) == name) { return i; }
+		}
+		if (sym_count >= lim::syms) {
+			fail("ctlark: grammar too large (symbols)");
+			return 0;
+		}
+		csym s{};
+		s.name_off = pool_add(name);
+		s.name_len = static_cast<int>(name.size());
+		s.terminal = terminal;
+		s.lit_off = -1;
+		s.lit_len = 0;
+		s.pattern = -1;
+		s.nfa_start = -1;
+		s.nfa_accept = -1;
+		s.inlined = !terminal && !name.empty() && name[0] == '_';
+		syms[sym_count] = s;
+		return sym_count++;
+	}
+	constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+		return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
+	}
+	constexpr int def_rule(std::string_view name, bool bang, bool cond, int prio) noexcept {
+		const int s = intern(name, false);
+		if (syms[s].defined) { fail("ctlark: duplicate rule definition"); }
+		syms[s].defined = true;
+		syms[s].bang = bang;
+		syms[s].cond = cond;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr int def_term(std::string_view name, int prio) noexcept {
+		const int s = intern(name, true);
+		if (syms[s].defined) { fail("ctlark: duplicate terminal definition"); }
+		syms[s].defined = true;
+		syms[s].prio = prio;
+		return s;
+	}
+	constexpr void add_alternative(int sym, int root, std::string_view alias) noexcept {
+		if (alt_count >= lim::alts) {
+			fail("ctlark: grammar too large (alternatives)");
+			return;
+		}
+		const int aoff = alias.empty() ? -1 : pool_add(alias);
+		alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
+	}
+	constexpr void add_term_alternative(int sym, int root) noexcept {
+		if (!ok) { return; }
+		if (syms[sym].pattern < 0) {
+			syms[sym].pattern = root;
+			return;
+		}
+		// further alternatives merge under an alt node
+		const int existing = syms[sym].pattern;
+		if (nodes[existing].kind == pk::alt) {
+			int last = nodes[existing].child;
+			while (last >= 0 && nodes[last].sib >= 0) { last = nodes[last].sib; }
+			nodes[last].sib = root;
+		} else {
+			const int a = add(pk::alt);
+			if (!ok) { return; }
+			nodes[a].child = existing;
+			nodes[existing].sib = root;
+			syms[sym].pattern = a;
+		}
+	}
+	constexpr void add_ignore(int root) noexcept {
+		if (ignore_count >= lim::ignores) {
+			fail("ctlark: too many %ignore statements");
+			return;
+		}
+		ignore_roots[ignore_count++] = root;
+	}
+	constexpr void import_builtin(const std::string_view * segs, size_t n, std::string_view alias) noexcept {
+		if (n != 2 || segs[0] != "common") {
+			fail("ctlark: %import supports only common.<NAME>");
+			return;
+		}
+		const int root = emit_common(segs[1], *this);
+		if (root < 0) {
+			fail("ctlark: %import: not a supported common.* terminal");
+			return;
+		}
+		const int s = intern(alias, true);
+		if (syms[s].defined) {
+			fail("ctlark: duplicate terminal definition (%import)");
+			return;
+		}
+		syms[s].defined = true;
+		syms[s].pattern = root;
+	}
+
+	// --- lowering rule bodies to productions
+
+	struct rhs_buf {
+		int ids[static_cast<size_t>(lim::max_rhs_len)]{};
+		int len = 0;
+	};
+
+	constexpr void buf_push(rhs_buf & b, int sym) noexcept {
+		if (b.len >= lim::max_rhs_len) {
+			fail("ctlark: rule alternative too long");
+			return;
+		}
+		b.ids[b.len++] = sym;
+	}
+
+	constexpr void add_prod(int lhs, const rhs_buf & b, int alias_off, int alias_len) noexcept {
+		if (prod_count >= lim::prods || rhs_count + b.len > lim::rhs) {
+			fail("ctlark: grammar too large (productions)");
+			return;
+		}
+		const int off = rhs_count;
+		for (int i = 0; i < b.len; ++i) { rhs_pool[rhs_count++] = b.ids[i]; }
+		prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len};
+	}
+
+	constexpr int new_helper() noexcept {
+		char name[16]{'_', '_', 'h'};
+		int len = 3;
+		int v = helper_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, false);
+		syms[s].defined = true;
+		syms[s].splice = true;
+		return s;
+	}
+
+	constexpr int new_anon_pattern(int root) noexcept {
+		char name[20]{'_', '_', 'a', 'n', 'o', 'n', '_'};
+		int len = 7;
+		int v = anon_counter++;
+		char digits[8]{};
+		int nd = 0;
+		do {
+			digits[nd++] = static_cast<char>('0' + v % 10);
+			v /= 10;
+		} while (v > 0);
+		while (nd > 0) { name[len++] = digits[--nd]; }
+		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, true);
+		syms[s].defined = true;
+		syms[s].anon = true;
+		syms[s].pattern = root;
+		return s;
+	}
+
+	// a keyword terminal for a string literal in a rule body; merged
+	// with an existing identical keyword, or with a defined terminal
+	// whose whole pattern is the same literal
+	constexpr int keyword_sym(int str_node, bool ci) noexcept {
+		const int off = nodes[str_node].a;
+		const int len = nodes[str_node].b;
+		const std::string_view content = pool_view(off, len);
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal) { continue; }
+			if (syms[i].keyword && syms[i].ci == ci && pool_view(syms[i].lit_off, syms[i].lit_len) == content) {
+				return i;
+			}
+			// a user terminal defined as exactly this literal
+			if (syms[i].defined && !syms[i].keyword && syms[i].pattern >= 0) {
+				int p = syms[i].pattern;
+				bool pci = false;
+				if (nodes[p].kind == pk::ci && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					pci = true;
+					p = nodes[p].child;
+				}
+				// terminal bodies are seq-rooted; unwrap single-child seqs
+				while (nodes[p].kind == pk::seq && nodes[p].child >= 0 && nodes[nodes[p].child].sib < 0) {
+					p = nodes[p].child;
+					if (nodes[p].kind == pk::ci && nodes[p].child >= 0) {
+						pci = true;
+						p = nodes[p].child;
+					}
+				}
+				if (nodes[p].kind == pk::str && pci == ci && pool_view(nodes[p].a, nodes[p].b) == content) {
+					return i;
+				}
+			}
+		}
+		// name it like lark does: IF for word literals, PLUS for + ...
+		char name[64]{};
+		int nlen = 0;
+		bool wordy = !content.empty();
+		for (const char c : content) {
+			const bool w = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+			if (!w) { wordy = false; }
+		}
+		if (wordy && content.size() < 32 && !(content[0] >= '0' && content[0] <= '9')) {
+			for (const char c : content) {
+				name[nlen++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+			}
+		} else if (!content.empty() && content.size() * 12 < 60) {
+			bool all_punct = true;
+			for (const char c : content) {
+				if (punct_name(c).empty()) { all_punct = false; }
+			}
+			if (all_punct) {
+				for (const char c : content) {
+					if (nlen > 0) { name[nlen++] = '_'; }
+					for (const char pc : punct_name(c)) { name[nlen++] = pc; }
+				}
+			}
+		}
+		if (nlen == 0) {
+			return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+		}
+		// collision with an existing symbol name gets the anon treatment
+		for (int i = 0; i < sym_count; ++i) {
+			if (syms[i].terminal && name_of(i) == std::string_view{name, static_cast<size_t>(nlen)}) {
+				return finish_keyword(new_anon_pattern(str_node), str_node, ci);
+			}
+		}
+		const int s = intern(std::string_view{name, static_cast<size_t>(nlen)}, true);
+		syms[s].defined = true;
+		syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
+		return finish_keyword(s, str_node, ci);
+	}
+
+	constexpr int wrap_ci(int node) noexcept {
+		const int w = add(pk::ci);
+		if (ok) { nodes[w].child = node; }
+		return w;
+	}
+
+	constexpr int finish_keyword(int s, int str_node, bool ci) noexcept {
+		syms[s].keyword = true;
+		syms[s].ci = ci;
+		syms[s].lit_off = nodes[str_node].a;
+		syms[s].lit_len = nodes[str_node].b;
+		if (syms[s].anon) { syms[s].pattern = ci ? wrap_ci(str_node) : str_node; }
+		return s;
+	}
+
+	// does this subtree contain a rule reference?
+	constexpr bool has_rref(int node, int depth = 0) const noexcept {
+		if (node < 0 || depth > lim::max_depth) { return false; }
+		if (nodes[node].kind == pk::rref) { return true; }
+		for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
+			if (has_rref(c, depth + 1)) { return true; }
+		}
+		return false;
+	}
+
+	// lower one expression node into a symbol sequence
+	constexpr void lower_into(rhs_buf & out, int node, int depth) noexcept {
+		if (!ok) { return; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: rule body too deeply nested");
+			return;
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq:
+				for (int c = n.child; c >= 0; c = nodes[c].sib) { lower_into(out, c, depth + 1); }
+				return;
+			case pk::rref:
+			case pk::tref:
+				buf_push(out, n.a);
+				return;
+			case pk::str:
+				buf_push(out, keyword_sym(node, false));
+				return;
+			case pk::ci:
+				if (n.child >= 0 && nodes[n.child].kind == pk::str) {
+					buf_push(out, keyword_sym(n.child, true));
+				} else {
+					buf_push(out, new_anon_pattern(node));
+				}
+				return;
+			case pk::rx:
+			case pk::dotall:
+			case pk::range:
+			case pk::any:
+			case pk::chr:
+			case pk::cls:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				buf_push(out, new_anon_pattern(node));
+				return;
+			case pk::alt: {
+				const int h = new_helper();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					rhs_buf t{};
+					lower_into(t, c, depth + 1);
+					add_prod(h, t, -1, 0);
+				}
+				buf_push(out, h);
+				return;
+			}
+			case pk::star: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::plus: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				rhs_buf rec{};
+				buf_push(rec, h);
+				for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+				add_prod(h, rec, -1, 0);
+				add_prod(h, one, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::opt: {
+				const int h = new_helper();
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				add_prod(h, one, -1, 0);
+				const rhs_buf empty{};
+				add_prod(h, empty, -1, 0);
+				buf_push(out, h);
+				return;
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				rhs_buf one{};
+				lower_into(one, n.child, depth + 1);
+				for (int k = 0; k < lo; ++k) {
+					for (int i = 0; i < one.len; ++i) { buf_push(out, one.ids[i]); }
+				}
+				if (hi < 0) {
+					// open repetition: a star helper
+					const int h = new_helper();
+					rhs_buf rec{};
+					buf_push(rec, h);
+					for (int i = 0; i < one.len; ++i) { buf_push(rec, one.ids[i]); }
+					add_prod(h, rec, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					buf_push(out, h);
+				} else if (hi > lo) {
+					const int h = new_helper();
+					add_prod(h, one, -1, 0);
+					const rhs_buf empty{};
+					add_prod(h, empty, -1, 0);
+					for (int k = lo; k < hi; ++k) { buf_push(out, h); }
+				}
+				return;
+			}
+		}
+		fail("ctlark: unexpected node in a rule body");
+	}
+
+	// --- %ignore resolution
+
+	constexpr void resolve_ignores() noexcept {
+		for (int i = 0; i < ignore_count && ok; ++i) {
+			int root = ignore_roots[i];
+			// unwrap single-child seqs
+			while (nodes[root].kind == pk::seq && nodes[root].child >= 0 && nodes[nodes[root].child].sib < 0) {
+				root = nodes[root].child;
+			}
+			if (nodes[root].kind == pk::tref) {
+				syms[nodes[root].a].ignored = true;
+				continue;
+			}
+			if (has_rref(root)) {
+				fail("ctlark: %ignore must be a terminal pattern");
+				return;
+			}
+			if (nodes[root].kind == pk::str) {
+				syms[keyword_sym(root, false)].ignored = true;
+			} else if (nodes[root].kind == pk::ci && nodes[root].child >= 0 && nodes[nodes[root].child].kind == pk::str) {
+				syms[keyword_sym(nodes[root].child, true)].ignored = true;
+			} else {
+				syms[new_anon_pattern(root)].ignored = true;
+			}
+		}
+	}
+
+	// --- NFA construction
+
+	constexpr int new_state() noexcept {
+		if (state_count >= lim::states) {
+			fail("ctlark: terminal patterns too large (states)");
+			return 0;
+		}
+		state_first_edge[state_count] = -1;
+		return state_count++;
+	}
+	constexpr void add_edge(int from, int to, bool eps, mask256 mask = {}) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+
+	constexpr mask256 member_mask(int node, bool ci) const noexcept {
+		mask256 m{};
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::chr: m.set(n.a); break;
+			case pk::range: m.set_range(n.a, n.b); break;
+			case pk::cw: m = mask_word(); break;
+			case pk::cd: m = mask_digit(); break;
+			case pk::cs: m = mask_space(); break;
+			case pk::cnw: m = mask_not(mask_word()); break;
+			case pk::cnd: m = mask_not(mask_digit()); break;
+			case pk::cns: m = mask_not(mask_space()); break;
+			default: break;
+		}
+		if (ci) { m.ci_close(); }
+		return m;
+	}
+
+	constexpr nfa_frag char_frag(mask256 m) noexcept {
+		const int in = new_state();
+		const int out = new_state();
+		add_edge(in, out, false, m);
+		return nfa_frag{in, out};
+	}
+
+	constexpr nfa_frag emit_nfa(int node, bool ci, bool dot, int depth) noexcept {
+		if (!ok) { return nfa_frag{0, 0}; }
+		if (depth > lim::max_depth) {
+			fail("ctlark: terminal pattern too deep (recursive terminals are not supported)");
+			return nfa_frag{0, 0};
+		}
+		const cnode & n = nodes[node];
+		switch (n.kind) {
+			case pk::seq: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				return f;
+			}
+			case pk::alt: {
+				const int in = new_state();
+				const int out = new_state();
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
+					add_edge(in, g.in, true);
+					add_edge(g.out, out, true);
+				}
+				return nfa_frag{in, out};
+			}
+			case pk::star: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, g.in, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::plus: {
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(g.out, g.in, true);
+				return g;
+			}
+			case pk::opt: {
+				const int in = new_state();
+				const int out = new_state();
+				const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+				add_edge(in, g.in, true);
+				add_edge(in, out, true);
+				add_edge(g.out, out, true);
+				return nfa_frag{in, out};
+			}
+			case pk::rep: {
+				const int lo = n.a;
+				const int hi = n.b;
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				for (int k = 0; k < lo; ++k) {
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, g.in, true);
+					f.out = g.out;
+				}
+				if (hi < 0) {
+					const int in2 = new_state();
+					const int out2 = new_state();
+					const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+					add_edge(f.out, in2, true);
+					add_edge(in2, g.in, true);
+					add_edge(in2, out2, true);
+					add_edge(g.out, g.in, true);
+					add_edge(g.out, out2, true);
+					f.out = out2;
+				} else {
+					for (int k = lo; k < hi; ++k) {
+						const int in2 = new_state();
+						const int out2 = new_state();
+						const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
+						add_edge(f.out, in2, true);
+						add_edge(in2, g.in, true);
+						add_edge(in2, out2, true);
+						add_edge(g.out, out2, true);
+						f.out = out2;
+					}
+				}
+				return f;
+			}
+			case pk::chr:
+			case pk::range:
+			case pk::cw:
+			case pk::cd:
+			case pk::cs:
+			case pk::cnw:
+			case pk::cnd:
+			case pk::cns:
+				return char_frag(member_mask(node, ci));
+			case pk::any: {
+				mask256 m{};
+				m.invert();
+				if (!dot) {
+					mask256 nl{};
+					nl.set(0x0A);
+					nl.invert();
+					for (int i = 0; i < 4; ++i) { m.w[i] &= nl.w[i]; }
+				}
+				return char_frag(m);
+			}
+			case pk::str: {
+				nfa_frag f{new_state(), -1};
+				f.out = f.in;
+				const std::string_view s = pool_view(n.a, n.b);
+				for (const char c : s) {
+					mask256 m{};
+					m.set(static_cast<unsigned char>(c));
+					if (ci) { m.ci_close(); }
+					const int to = new_state();
+					add_edge(f.out, to, false, m);
+					f.out = to;
+				}
+				return f;
+			}
+			case pk::cls: {
+				mask256 m{};
+				for (int c = n.child; c >= 0; c = nodes[c].sib) {
+					m.merge(member_mask(c, false));
+				}
+				if (n.a) { m.invert(); }
+				if (ci) { m.ci_close(); }
+				return char_frag(m);
+			}
+			case pk::ci:
+				return emit_nfa(n.child, true, dot, depth + 1);
+			case pk::dotall:
+				return emit_nfa(n.child, ci, true, depth + 1);
+			case pk::rx:
+				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::tref: {
+				const int t = n.a;
+				if (syms[t].pattern < 0) {
+					fail("ctlark: reference to an undefined terminal");
+					return nfa_frag{0, 0};
+				}
+				return emit_nfa(syms[t].pattern, ci, dot, depth + 1);
+			}
+			case pk::rref:
+				fail("ctlark: rule reference inside a terminal");
+				return nfa_frag{0, 0};
+		}
+		fail("ctlark: unexpected node in a terminal pattern");
+		return nfa_frag{0, 0};
+	}
+
+	constexpr void build_term_nfa(int s) noexcept {
+		if (!ok || syms[s].pattern < 0) { return; }
+		const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
+		syms[s].nfa_start = f.in;
+		syms[s].nfa_accept = f.out;
+	}
+
+	// --- checks and closures
+
+	constexpr void validate() noexcept {
+		for (int i = 0; i < sym_count && ok; ++i) {
+			if (syms[i].terminal) {
+				if (syms[i].pattern < 0) { fail("ctlark: reference to an undefined terminal"); }
+			} else {
+				if (!syms[i].defined) { fail("ctlark: reference to an undefined rule"); }
+			}
+		}
+	}
+
+	constexpr void compute_nullable() noexcept {
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			for (int p = 0; p < prod_count; ++p) {
+				if (nullable[prods[p].lhs]) { continue; }
+				bool all = true;
+				for (int i = 0; i < prods[p].rhs_len; ++i) {
+					const int s = rhs_pool[prods[p].rhs_off + i];
+					if (syms[s].terminal || !nullable[s]) {
+						all = false;
+						break;
+					}
+				}
+				if (all) {
+					nullable[prods[p].lhs] = true;
+					changed = true;
+				}
+			}
+		}
+	}
+
+	constexpr int find_rule(std::string_view name) const noexcept {
+		for (int i = 0; i < sym_count; ++i) {
+			if (!syms[i].terminal && name_of(i) == name) { return i; }
+		}
+		return -1;
+	}
+
+	// --- the driver
+
+	constexpr void finish() noexcept {
+		if (!ok) { return; }
+		resolve_ignores();
+		const int n_alts = alt_count; // helpers do not add alts
+		for (int i = 0; i < n_alts && ok; ++i) {
+			rhs_buf b{};
+			lower_into(b, alts[i].root, 0);
+			add_prod(alts[i].sym, b, alts[i].alias_off, alts[i].alias_len);
+		}
+		for (int s = 0; s < sym_count && ok; ++s) {
+			if (syms[s].terminal) { build_term_nfa(s); }
+		}
+		validate();
+		compute_nullable();
+	}
+
+	// should this terminal's tokens be dropped from trees by default?
+	constexpr bool filtered(int s) const noexcept {
+		return syms[s].keyword || syms[s].anon
+		    || (syms[s].name_len > 0 && pool[syms[s].name_off] == '_');
+	}
+};
+
+// build the tables from a type-level grammar AST
+template <typename Ast, size_t N> constexpr auto compile_tables() noexcept {
+	grammar_tables<N> g{};
+	Ast::collect(g);
+	g.finish();
+	return g;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The compile-time parsing pipeline over the lowered grammar tables:
+//
+//   1. lexer: all terminal NFAs simulated together, longest match wins
+//      (ties: explicit priority, then literals over patterns, then
+//      definition order); %ignore'd terminals are dropped
+//   2. Earley over the token stream - handles every context-free
+//      grammar, including left recursion and ambiguity, with the
+//      Aycock-Horspool nullable fix
+//   3. derivation extraction with lark's tree shaping: helper rules
+//      from desugaring and _rules splice, ?rules inline when they have
+//      a single child, anonymous/keyword/_TERMINAL tokens are filtered
+//      (kept under !rules), -> aliases rename
+//
+// The result is a flat constexpr node array that lift.hpp raises into
+// Tree/Token types. Ambiguous derivations are resolved
+// deterministically: first-listed alternative, then longest-first
+// splits.
+
+namespace ctlark::detail {
+
+struct lex_token {
+	int sym;
+	int off;
+	int len;
+};
+
+enum class perr : unsigned char {
+	none,
+	lex,       // no terminal matches at err_pos
+	parse,     // the token stream does not derive from the start rule
+	overflow,  // an internal pool was exhausted
+	depth      // derivation recursion limit (cyclic nullable rules)
+};
+
+struct eitem {
+	int prod;
+	int dot;
+	int origin;
+};
+
+// one node of the extracted parse tree; names and values are spans
+// into the grammar's string pool and the input, respectively
+struct rnode {
+	bool is_token;
+	int name_off;
+	int name_len;
+	int val_off;    // tokens: value span in the input
+	int val_len;
+	int child_off;  // trees: children in parse_result::children
+	int child_count;
+};
+
+template <size_t M> struct parse_result {
+	static constexpr int node_cap = static_cast<int>(8 * (M + 2) + 128);
+	static constexpr int child_cap = static_cast<int>(8 * (M + 2) + 128);
+
+	bool ok = false;
+	perr err = perr::none;
+	int err_pos = 0;
+
+	rnode nodes[static_cast<size_t>(node_cap)]{};
+	int node_count = 0;
+	int children[static_cast<size_t>(child_cap)]{};
+	int child_count = 0;
+	int root = -1;
+};
+
+// --- the lexer
+
+template <typename GT, size_t M> struct lex_result {
+	lex_token toks[M + 1]{};
+	int count = 0;
+	bool ok = false;
+	int err_pos = 0;
+};
+
+template <typename GT, size_t M>
+constexpr lex_result<GT, M> tokenize(const GT & g, std::string_view in) noexcept {
+	lex_result<GT, M> r{};
+	bool cur[static_cast<size_t>(GT::lim::states)]{};
+	bool nxt[static_cast<size_t>(GT::lim::states)]{};
+	int accept_len[static_cast<size_t>(GT::lim::syms)]{};
+
+	size_t pos = 0;
+	while (pos < in.size()) {
+		// seed every terminal's NFA start
+		for (int s = 0; s < g.state_count; ++s) { cur[s] = false; }
+		for (int t = 0; t < g.sym_count; ++t) {
+			accept_len[t] = -1;
+			if (g.syms[t].terminal && g.syms[t].nfa_start >= 0) { cur[g.syms[t].nfa_start] = true; }
+		}
+		// run, recording the last length at which each terminal accepts
+		int len = 0;
+		bool alive = true;
+		while (alive) {
+			// epsilon closure
+			bool grew = true;
+			while (grew) {
+				grew = false;
+				for (int s = 0; s < g.state_count; ++s) {
+					if (!cur[s]) { continue; }
+					for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+						if (g.edges[e].eps && !cur[g.edges[e].to]) {
+							cur[g.edges[e].to] = true;
+							grew = true;
+						}
+					}
+				}
+			}
+			for (int t = 0; t < g.sym_count; ++t) {
+				if (g.syms[t].terminal && g.syms[t].nfa_accept >= 0 && cur[g.syms[t].nfa_accept] && len > 0) {
+					accept_len[t] = len;
+				}
+			}
+			if (pos + static_cast<size_t>(len) >= in.size()) { break; }
+			const int c = static_cast<unsigned char>(in[pos + static_cast<size_t>(len)]);
+			bool any = false;
+			for (int s = 0; s < g.state_count; ++s) { nxt[s] = false; }
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!cur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+						nxt[g.edges[e].to] = true;
+						any = true;
+					}
+				}
+			}
+			if (!any) {
+				alive = false;
+			} else {
+				for (int s = 0; s < g.state_count; ++s) { cur[s] = nxt[s]; }
+				++len;
+			}
+		}
+		// pick the winner: longest, then priority, then literal over
+		// pattern, then definition order
+		int best = -1;
+		for (int t = 0; t < g.sym_count; ++t) {
+			if (accept_len[t] <= 0) { continue; }
+			if (best < 0) {
+				best = t;
+				continue;
+			}
+			if (accept_len[t] != accept_len[best]) {
+				if (accept_len[t] > accept_len[best]) { best = t; }
+				continue;
+			}
+			if (g.syms[t].prio != g.syms[best].prio) {
+				if (g.syms[t].prio > g.syms[best].prio) { best = t; }
+				continue;
+			}
+			const bool t_lit = g.syms[t].keyword;
+			const bool b_lit = g.syms[best].keyword;
+			if (t_lit != b_lit) {
+				if (t_lit) { best = t; }
+				continue;
+			}
+		}
+		if (best < 0) {
+			r.err_pos = static_cast<int>(pos);
+			return r;
+		}
+		if (!g.syms[best].ignored) {
+			if (r.count > static_cast<int>(M)) {
+				r.err_pos = static_cast<int>(pos);
+				return r;
+			}
+			r.toks[r.count++] = lex_token{best, static_cast<int>(pos), accept_len[best]};
+		}
+		pos += static_cast<size_t>(accept_len[best]);
+	}
+	r.ok = true;
+	return r;
+}
+
+// --- Earley
+
+// the number of dotted positions, an upper bound on distinct
+// (prod, dot) pairs per set
+template <typename GT> constexpr int dotted_positions(const GT & g) noexcept {
+	int d = 0;
+	for (int p = 0; p < g.prod_count; ++p) { d += g.prods[p].rhs_len + 1; }
+	return d;
+}
+
+template <typename GT, int ItemCap, int SetCap> struct chart {
+	eitem items[static_cast<size_t>(ItemCap)]{};
+	int item_count = 0;
+	int set_off[static_cast<size_t>(SetCap)]{};
+	int set_count = 0;
+	bool overflow = false;
+
+	constexpr bool contains(int from, int prod, int dot, int origin) const noexcept {
+		for (int i = from; i < item_count; ++i) {
+			if (items[i].prod == prod && items[i].dot == dot && items[i].origin == origin) { return true; }
+		}
+		return false;
+	}
+	constexpr void push(int set_start, int prod, int dot, int origin) noexcept {
+		if (contains(set_start, prod, dot, origin)) { return; }
+		if (item_count >= ItemCap) {
+			overflow = true;
+			return;
+		}
+		items[item_count++] = eitem{prod, dot, origin};
+	}
+};
+
+// run Earley; chart sets are contiguous in the item pool
+template <typename GT, int ItemCap, int SetCap>
+constexpr bool run_earley(const GT & g, int start_sym, const lex_token * toks, int ntoks,
+                          chart<GT, ItemCap, SetCap> & ch) noexcept {
+	// scan buffer for the next set
+	eitem pending[512]{};
+	int pending_count = 0;
+
+	ch.set_off[0] = 0;
+	// initial predictions for the start rule
+	for (int p = 0; p < g.prod_count; ++p) {
+		if (g.prods[p].lhs == start_sym) { ch.push(0, p, 0, 0); }
+	}
+
+	for (int i = 0; i <= ntoks; ++i) {
+		const int set_start = ch.set_off[i];
+		// bring in the scans from the previous set
+		for (int k = 0; k < pending_count; ++k) {
+			ch.push(set_start, pending[k].prod, pending[k].dot, pending[k].origin);
+		}
+		pending_count = 0;
+
+		for (int ix = set_start; ix < ch.item_count; ++ix) {
+			const eitem it = ch.items[ix];
+			const cprod & pr = g.prods[it.prod];
+			if (it.dot < pr.rhs_len) {
+				const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
+				if (g.syms[nxt_sym].terminal) {
+					// scan
+					if (i < ntoks && toks[i].sym == nxt_sym) {
+						if (pending_count < 512) {
+							bool dup = false;
+							for (int k = 0; k < pending_count; ++k) {
+								if (pending[k].prod == it.prod && pending[k].dot == it.dot + 1 && pending[k].origin == it.origin) {
+									dup = true;
+									break;
+								}
+							}
+							if (!dup) { pending[pending_count++] = eitem{it.prod, it.dot + 1, it.origin}; }
+						} else {
+							ch.overflow = true;
+						}
+					}
+				} else {
+					// predict
+					for (int p = 0; p < g.prod_count; ++p) {
+						if (g.prods[p].lhs == nxt_sym) { ch.push(set_start, p, 0, i); }
+					}
+					// Aycock-Horspool: nullable nonterminals also advance
+					if (g.nullable[nxt_sym]) { ch.push(set_start, it.prod, it.dot + 1, it.origin); }
+				}
+			} else {
+				// complete
+				const int lhs = pr.lhs;
+				for (int j = ch.set_off[it.origin]; j < (it.origin == i ? ch.item_count : ch.set_off[it.origin + 1]); ++j) {
+					const eitem parent = ch.items[j];
+					const cprod & ppr = g.prods[parent.prod];
+					if (parent.dot < ppr.rhs_len && g.rhs_pool[ppr.rhs_off + parent.dot] == lhs) {
+						ch.push(set_start, parent.prod, parent.dot + 1, parent.origin);
+					}
+				}
+			}
+			if (ch.overflow) { return false; }
+		}
+		ch.set_off[i + 1] = ch.item_count;
+		ch.set_count = i + 2;
+	}
+	// accepted?
+	for (int i = ch.set_off[ntoks]; i < ch.set_off[ntoks + 1]; ++i) {
+		const eitem it = ch.items[i];
+		if (g.prods[it.prod].lhs == start_sym && it.origin == 0 && it.dot == g.prods[it.prod].rhs_len) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// --- derivation extraction
+
+template <typename GT, typename RT, int ItemCap, int SetCap> struct tree_builder {
+	const GT & g;
+	const chart<GT, ItemCap, SetCap> & ch;
+	const lex_token * toks;
+	int ntoks;
+	std::string_view input;
+	RT & out;
+	bool failed = false;
+	perr fail_kind = perr::none;
+
+	static constexpr int max_kids = 256;
+	static constexpr int max_depth = 256;
+
+	constexpr void fail(perr k) noexcept {
+		if (!failed) {
+			failed = true;
+			fail_kind = k;
+		}
+	}
+
+	constexpr bool completed(int prod, int origin, int end) const noexcept {
+		for (int i = ch.set_off[end]; i < ch.set_off[end + 1]; ++i) {
+			if (ch.items[i].prod == prod && ch.items[i].origin == origin
+			    && ch.items[i].dot == g.prods[prod].rhs_len) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	constexpr bool derivable(int sym, int s, int e) const noexcept {
+		for (int p = 0; p < g.prod_count; ++p) {
+			if (g.prods[p].lhs == sym && completed(p, s, e)) { return true; }
+		}
+		return false;
+	}
+
+	// find split points for prod p over token span [s, e): splits[i] is
+	// where rhs symbol i starts; splits[rhs_len] == e
+	constexpr bool find_splits(int p, int s, int e, int * splits, int i, int pos, int depth) noexcept {
+		if (depth > max_depth) {
+			fail(perr::depth);
+			return false;
+		}
+		const cprod & pr = g.prods[p];
+		splits[i] = pos;
+		if (i == pr.rhs_len) { return pos == e; }
+		const int sym = g.rhs_pool[pr.rhs_off + i];
+		if (g.syms[sym].terminal) {
+			if (pos < e && toks[pos].sym == sym) {
+				return find_splits(p, s, e, splits, i + 1, pos + 1, depth + 1);
+			}
+			return false;
+		}
+		// nonterminal: try candidate ends, longest first
+		for (int q = e; q >= pos; --q) {
+			if (!derivable(sym, pos, q)) { continue; }
+			if (find_splits(p, s, e, splits, i + 1, q, depth + 1)) { return true; }
+		}
+		return false;
+	}
+
+	constexpr int add_node(rnode n) noexcept {
+		if (out.node_count >= RT::node_cap) {
+			fail(perr::overflow);
+			return -1;
+		}
+		out.nodes[out.node_count] = n;
+		return out.node_count++;
+	}
+
+	constexpr int commit_children(const int * kids, int count) noexcept {
+		if (out.child_count + count > RT::child_cap) {
+			fail(perr::overflow);
+			return -1;
+		}
+		const int off = out.child_count;
+		for (int i = 0; i < count; ++i) { out.children[out.child_count++] = kids[i]; }
+		return off;
+	}
+
+	// derive nonterminal sym over [s, e), appending 0..n node ids into
+	// kids (splicing flattens here); keep_all propagates ! through
+	// helpers
+	constexpr void derive(int sym, int s, int e, bool keep_all, int * kids, int & nkids, int depth) noexcept {
+		if (failed) { return; }
+		if (depth > max_depth) {
+			fail(perr::depth);
+			return;
+		}
+		// first completed production, in definition order
+		int splits[static_cast<size_t>(GT::lim::max_rhs_len) + 1]{};
+		int chosen = -1;
+		for (int p = 0; p < g.prod_count && chosen < 0; ++p) {
+			if (g.prods[p].lhs != sym) { continue; }
+			if (!completed(p, s, e)) { continue; }
+			if (find_splits(p, s, e, splits, 0, s, depth)) { chosen = p; }
+			if (failed) { return; }
+		}
+		if (chosen < 0) {
+			fail(perr::parse);
+			return;
+		}
+		const cprod & pr = g.prods[chosen];
+		const csym & sm = g.syms[sym];
+		const bool splice = sm.splice || sm.inlined;
+		const bool own_keep = sm.splice ? keep_all : sm.bang;
+
+		int local[max_kids]{};
+		int nlocal = 0;
+		int * dst = splice ? kids : local;
+		int & ndst = splice ? nkids : nlocal;
+
+		for (int i = 0; i < pr.rhs_len && !failed; ++i) {
+			const int child_sym = g.rhs_pool[pr.rhs_off + i];
+			if (g.syms[child_sym].terminal) {
+				const lex_token & tk = toks[splits[i]];
+				if (!g.filtered(child_sym) || own_keep) {
+					if (ndst >= max_kids) {
+						fail(perr::overflow);
+						return;
+					}
+					const int id = add_node(rnode{true, g.syms[child_sym].name_off, g.syms[child_sym].name_len,
+					                              tk.off, tk.len, 0, 0});
+					if (id < 0) { return; }
+					dst[ndst++] = id;
+				}
+			} else {
+				derive(child_sym, splits[i], splits[i + 1], own_keep, dst, ndst, depth + 1);
+			}
+		}
+		if (failed || splice) { return; }
+
+		// ?rule with a single child collapses to that child, unless the
+		// chosen alternative is aliased (the alias forces a node)
+		if (sm.cond && nlocal == 1 && pr.alias_off < 0) {
+			if (nkids >= max_kids) {
+				fail(perr::overflow);
+				return;
+			}
+			kids[nkids++] = local[0];
+			return;
+		}
+		// tree node: aliased name if the production has one
+		int name_off = sm.name_off;
+		int name_len = sm.name_len;
+		if (pr.alias_off >= 0) {
+			name_off = pr.alias_off;
+			name_len = pr.alias_len;
+		}
+		const int coff = commit_children(local, nlocal);
+		if (coff < 0) { return; }
+		const int id = add_node(rnode{false, name_off, name_len, 0, 0, coff, nlocal});
+		if (id < 0) { return; }
+		if (nkids >= max_kids) {
+			fail(perr::overflow);
+			return;
+		}
+		kids[nkids++] = id;
+	}
+};
+
+// --- the whole pipeline
+
+template <const auto & G, const auto & In, int StartSym>
+constexpr auto run_parse() noexcept {
+	constexpr size_t M = In.size();
+	using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
+	parse_result<M> r{};
+
+	// the input is a ctll::fixed_string (char32_t units holding bytes)
+	char buf[M + 1]{};
+	for (size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(In[i]); }
+	const std::string_view in{buf, M};
+
+	if (!G.ok) {
+		r.err = perr::parse;
+		return r;
+	}
+
+	const auto lx = tokenize<GT, M>(G, in);
+	if (!lx.ok) {
+		r.err = perr::lex;
+		r.err_pos = lx.err_pos;
+		return r;
+	}
+
+	constexpr int item_cap = (dotted_positions(G) + 16) * (static_cast<int>(M) + 2) * 2;
+	constexpr int set_cap = static_cast<int>(M) + 3;
+	chart<GT, item_cap, set_cap> ch{};
+	const bool accepted = run_earley(G, StartSym, lx.toks, lx.count, ch);
+	if (ch.overflow) {
+		r.err = perr::overflow;
+		return r;
+	}
+	if (!accepted) {
+		r.err = perr::parse;
+		// best effort: the last set with items marks how far we got
+		int far = 0;
+		for (int i = 0; i + 1 < ch.set_count; ++i) {
+			if (ch.set_off[i + 1] > ch.set_off[i]) { far = i; }
+		}
+		r.err_pos = far > 0 && far <= lx.count && far - 1 < lx.count ? lx.toks[far - 1].off : 0;
+		return r;
+	}
+
+	using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap>;
+	TB tb{G, ch, lx.toks, lx.count, in, r};
+	int kids[TB::max_kids]{};
+	int nkids = 0;
+	tb.derive(StartSym, 0, lx.count, false, kids, nkids, 0);
+	if (tb.failed) {
+		r.err = tb.fail_kind;
+		return r;
+	}
+	if (nkids == 1) {
+		r.root = kids[0];
+	} else {
+		// a spliced or empty start: wrap what remains under the start name
+		const int coff = tb.commit_children(kids, nkids);
+		if (tb.failed) {
+			r.err = tb.fail_kind;
+			return r;
+		}
+		r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off, G.syms[StartSym].name_len, 0, 0, coff, nkids});
+		if (tb.failed) {
+			r.err = tb.fail_kind;
+			return r;
+		}
+	}
+	r.ok = true;
+	return r;
+}
+
+} // namespace ctlark::detail
+
+#endif
+
+#ifndef CTLARK__TREE__HPP
+#define CTLARK__TREE__HPP
+
+#ifndef CTLARK__TEXT__HPP
+#define CTLARK__TEXT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// A compile-time string as a type: one non-type template parameter per
+// character. Used for names and token values throughout - two texts
+// with the same characters are the same TYPE, which is what makes
+// name comparisons and tree lookups plain type equality.
+
+namespace ctlark {
+
+template <auto... Chars> struct text {
+	// null-terminated so c_str()/data() work as C strings; size() excludes it
+	static constexpr char storage[sizeof...(Chars) + 1]{static_cast<char>(Chars)..., '\0'};
+
+	static constexpr const char * c_str() noexcept {
+		return storage;
+	}
+	static constexpr size_t size() noexcept {
+		return sizeof...(Chars);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Chars) == 0;
+	}
+	static constexpr std::string_view view() noexcept {
+		return std::string_view{storage, sizeof...(Chars)};
+	}
+	constexpr operator std::string_view() const noexcept {
+		return view();
+	}
+	template <auto... Rhs> constexpr bool operator==(text<Rhs...>) const noexcept {
+		return view() == text<Rhs...>::view();
+	}
+	friend constexpr bool operator==(text, std::string_view rhs) noexcept {
+		return view() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, text) noexcept {
+		return lhs == view();
+	}
+#if __cplusplus < 202002L
+	template <auto... Rhs> constexpr bool operator!=(text<Rhs...>) const noexcept {
+		return view() != text<Rhs...>::view();
+	}
+	friend constexpr bool operator!=(text, std::string_view rhs) noexcept {
+		return view() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, text) noexcept {
+		return lhs != view();
+	}
+#endif
+};
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#include <type_traits>
+#endif
+
+// The parse tree a parse produces, shaped like lark's: Tree nodes with
+// a data name and children, Token leaves with a terminal type and a
+// value. The whole tree is a TYPE - every name, value and nesting
+// level is encoded in template parameters - so the objects are empty
+// and every accessor is constexpr and static.
+//
+// repr() renders lark's textual form:
+//
+//   Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+//
+// and pretty() the indented form. Both live in static storage.
+
+namespace ctlark {
+
+enum class kind {
+	tree,
+	token
+};
+
+template <typename Type, typename Value> struct token;
+template <typename Data, typename... Children> struct tree;
+
+namespace detail {
+
+template <size_t Index, typename Head, typename... Tail> constexpr auto nth() noexcept {
+	if constexpr (Index == 0) {
+		return Head{};
+	} else {
+		return nth<Index - 1, Tail...>();
+	}
+}
+
+// compare a compile-time key against a text type's content
+#if CTLL_CNTTP_COMPILER_CHECK
+template <ctll::fixed_string Key, typename Text> constexpr bool text_matches() noexcept {
+#else
+template <const auto & Key, typename Text> constexpr bool text_matches() noexcept {
+#endif
+	constexpr auto view = Text::view();
+	if (Key.size() != view.size()) {
+		return false;
+	}
+	for (size_t i = 0; i < view.size(); ++i) {
+		if (static_cast<char32_t>(static_cast<unsigned char>(view[i])) != Key[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// --- repr rendering (a size pass, then a fill pass in static storage)
+
+constexpr size_t repr_escaped_size(std::string_view v) noexcept {
+	size_t n = 0;
+	for (const char c : v) { n += (c == '\'' || c == '\\') ? 2 : 1; }
+	return n;
+}
+
+struct repr_sink {
+	char * out;
+	size_t at = 0;
+	constexpr void put(std::string_view s) noexcept {
+		for (const char c : s) { out[at++] = c; }
+	}
+	constexpr void put_escaped(std::string_view s) noexcept {
+		for (const char c : s) {
+			if (c == '\'' || c == '\\') { out[at++] = '\\'; }
+			out[at++] = c;
+		}
+	}
+};
+
+template <typename Node> struct repr_size;
+template <typename Type, typename Value> struct repr_size<token<Type, Value>> {
+	// Token(TYPE, 'value')
+	static constexpr size_t value = 6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
+};
+template <typename Data, typename... Children> struct repr_size<tree<Data, Children...>> {
+	// Tree(data, [c1, c2])
+	static constexpr size_t value = 5 + Data::size() + 3
+		+ (repr_size<Children>::value + ... + 0)
+		+ (sizeof...(Children) > 1 ? (sizeof...(Children) - 1) * 2 : 0)
+		+ 2;
+};
+
+template <typename Node> constexpr void repr_render(repr_sink & s) noexcept;
+
+template <typename Type, typename Value, typename Sink = repr_sink>
+constexpr void repr_render_token(repr_sink & s) noexcept {
+	s.put("Token(");
+	s.put(Type::view());
+	s.put(", '");
+	s.put_escaped(Value::view());
+	s.put("')");
+}
+
+template <typename Data, typename... Children>
+constexpr void repr_render_tree(repr_sink & s) noexcept {
+	s.put("Tree(");
+	s.put(Data::view());
+	s.put(", [");
+	bool first = true;
+	((first ? (void)(first = false) : s.put(", "), repr_render<Children>(s)), ...);
+	s.put("])");
+}
+
+template <typename Node> struct repr_dispatch;
+template <typename Type, typename Value> struct repr_dispatch<token<Type, Value>> {
+	static constexpr void render(repr_sink & s) noexcept {
+		repr_render_token<Type, Value>(s);
+	}
+};
+template <typename Data, typename... Children> struct repr_dispatch<tree<Data, Children...>> {
+	static constexpr void render(repr_sink & s) noexcept {
+		repr_render_tree<Data, Children...>(s);
+	}
+};
+template <typename Node> constexpr void repr_render(repr_sink & s) noexcept {
+	repr_dispatch<Node>::render(s);
+}
+
+template <typename Node> struct repr_storage {
+	static constexpr size_t length = repr_size<Node>::value;
+	struct out_t {
+		char content[length + 1]{};
+	};
+	static constexpr out_t compute() noexcept {
+		out_t o{};
+		repr_sink s{o.content};
+		repr_render<Node>(s);
+		return o;
+	}
+	static constexpr out_t content = compute();
+	static constexpr std::string_view view{content.content, length};
+};
+
+// --- pretty rendering: data per line, children indented two spaces
+
+template <typename Node> struct pretty_size;
+template <typename Type, typename Value> struct pretty_size<token<Type, Value>> {
+	static constexpr size_t at(size_t indent) noexcept {
+		return indent + Value::size() + 1;
+	}
+};
+template <typename Data, typename... Children> struct pretty_size<tree<Data, Children...>> {
+	static constexpr size_t at(size_t indent) noexcept {
+		return indent + Data::size() + 1 + (pretty_size<Children>::at(indent + 2) + ... + 0);
+	}
+};
+
+template <typename Node> struct pretty_dispatch;
+template <typename Node> constexpr void pretty_render(repr_sink & s, size_t indent) noexcept {
+	pretty_dispatch<Node>::render(s, indent);
+}
+template <typename Type, typename Value> struct pretty_dispatch<token<Type, Value>> {
+	static constexpr void render(repr_sink & s, size_t indent) noexcept {
+		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+		s.put(Value::view());
+		s.put("\n");
+	}
+};
+template <typename Data, typename... Children> struct pretty_dispatch<tree<Data, Children...>> {
+	static constexpr void render(repr_sink & s, size_t indent) noexcept {
+		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+		s.put(Data::view());
+		s.put("\n");
+		(pretty_render<Children>(s, indent + 2), ...);
+	}
+};
+
+template <typename Node> struct pretty_storage {
+	static constexpr size_t length = pretty_size<Node>::at(0);
+	struct out_t {
+		char content[length + 1]{};
+	};
+	static constexpr out_t compute() noexcept {
+		out_t o{};
+		repr_sink s{o.content};
+		pretty_render<Node>(s, 0);
+		return o;
+	}
+	static constexpr out_t content = compute();
+	static constexpr std::string_view view{content.content, length};
+};
+
+} // namespace detail
+
+// --- Token: a terminal match; type() is the terminal name
+
+template <typename Type, typename Value> struct token {
+	static constexpr ctlark::kind node_kind = kind::token;
+	using type_type = Type;
+	using value_type = Value;
+
+	static constexpr bool is_token() noexcept {
+		return true;
+	}
+	static constexpr bool is_tree() noexcept {
+		return false;
+	}
+	static constexpr std::string_view type() noexcept {
+		return Type::view();
+	}
+	static constexpr std::string_view value() noexcept {
+		return Value::view();
+	}
+	static constexpr size_t size() noexcept {
+		return Value::size();
+	}
+	// Token(WORD, 'Hello')
+	static constexpr std::string_view repr() noexcept {
+		return detail::repr_storage<token>::view;
+	}
+
+	constexpr operator std::string_view() const noexcept {
+		return value();
+	}
+	friend constexpr bool operator==(token, std::string_view rhs) noexcept {
+		return value() == rhs;
+	}
+	friend constexpr bool operator==(std::string_view lhs, token) noexcept {
+		return lhs == value();
+	}
+#if __cplusplus < 202002L
+	friend constexpr bool operator!=(token, std::string_view rhs) noexcept {
+		return value() != rhs;
+	}
+	friend constexpr bool operator!=(std::string_view lhs, token) noexcept {
+		return lhs != value();
+	}
+#endif
+};
+
+// --- Tree: a rule match; data() names the rule (or its -> alias)
+
+template <typename Data, typename... Children> struct tree {
+	static constexpr ctlark::kind node_kind = kind::tree;
+	using data_type = Data;
+
+	static constexpr bool is_token() noexcept {
+		return false;
+	}
+	static constexpr bool is_tree() noexcept {
+		return true;
+	}
+	static constexpr std::string_view data() noexcept {
+		return Data::view();
+	}
+
+	static constexpr size_t child_count() noexcept {
+		return sizeof...(Children);
+	}
+	static constexpr bool empty() noexcept {
+		return sizeof...(Children) == 0;
+	}
+	template <size_t Index> static constexpr auto child() noexcept {
+		static_assert(Index < sizeof...(Children), "ctlark: child index out of range");
+		return detail::nth<Index, Children...>();
+	}
+
+	// --- child trees by data name (get: first match, a compile error
+	// when absent)
+
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name> static constexpr bool contains() noexcept {
+		return (child_matches<Name, Children>() || ...);
+	}
+	template <ctll::fixed_string Name> static constexpr size_t count() noexcept {
+		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	}
+	template <ctll::fixed_string Name> static constexpr auto get() noexcept {
+		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
+		return find_child<Name, Children...>();
+	}
+#else
+	template <const auto & Name> static constexpr bool contains() noexcept {
+		return (child_matches<Name, Children>() || ...);
+	}
+	template <const auto & Name> static constexpr size_t count() noexcept {
+		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	}
+	template <const auto & Name> static constexpr auto get() noexcept {
+		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
+		return find_child<Name, Children...>();
+	}
+#endif
+
+	// Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+	static constexpr std::string_view repr() noexcept {
+		return detail::repr_storage<tree>::view;
+	}
+	// the indented multi-line form, like lark's Tree.pretty()
+	static constexpr std::string_view pretty() noexcept {
+		return detail::pretty_storage<tree>::view;
+	}
+
+private:
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name, typename Child> static constexpr bool child_matches() noexcept {
+#else
+	template <const auto & Name, typename Child> static constexpr bool child_matches() noexcept {
+#endif
+		if constexpr (Child::node_kind == kind::tree) {
+			return detail::text_matches<Name, typename Child::data_type>();
+		} else {
+			return false;
+		}
+	}
+
+#if CTLL_CNTTP_COMPILER_CHECK
+	template <ctll::fixed_string Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
+#else
+	template <const auto & Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
+#endif
+		if constexpr (child_matches<Name, Head>()) {
+			return Head{};
+		} else {
+			return find_child<Name, Tail...>();
+		}
+	}
+};
+
+// compile-time iteration over a tree's children, each with its own type
+CTLL_EXPORT template <typename F, typename Data, typename... Children>
+constexpr void for_each_child(tree<Data, Children...>, F && f) {
+	(f(Children{}), ...);
+}
+
+} // namespace ctlark
+
+#endif
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <utility>
+#endif
+
+// Raising the flat constexpr parse result (earley.hpp) into the
+// tree<>/token<> TYPES (tree.hpp): names come from the grammar's
+// string pool, token values from the input, children by recursion
+// over the node ids.
+
+namespace ctlark::detail {
+
+template <const auto & G, int Off> struct pool_text_of {
+	template <size_t... I> static constexpr auto make(std::index_sequence<I...>) noexcept {
+		return ctlark::text<G.pool[static_cast<size_t>(Off) + I]...>{};
+	}
+};
+
+template <const auto & In, int Off> struct input_text_of {
+	template <size_t... I> static constexpr auto make(std::index_sequence<I...>) noexcept {
+		return ctlark::text<static_cast<char>(In[static_cast<size_t>(Off) + I])...>{};
+	}
+};
+
+template <const auto & G, const auto & In, const auto & R, int Id> struct lift_node {
+	static constexpr auto name() noexcept {
+		return pool_text_of<G, R.nodes[Id].name_off>::make(
+			std::make_index_sequence<static_cast<size_t>(R.nodes[Id].name_len)>{});
+	}
+	template <size_t... I> static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
+		return ctlark::tree<decltype(name()),
+			typename lift_node<G, In, R, R.children[static_cast<size_t>(R.nodes[Id].child_off) + I]>::type...>{};
+	}
+	static constexpr auto make() noexcept {
+		if constexpr (R.nodes[Id].is_token) {
+			return ctlark::token<decltype(name()),
+				decltype(input_text_of<In, R.nodes[Id].val_off>::make(
+					std::make_index_sequence<static_cast<size_t>(R.nodes[Id].val_len)>{}))>{};
+		} else {
+			return make_tree(std::make_index_sequence<static_cast<size_t>(R.nodes[Id].child_count)>{});
+		}
+	}
+	using type = decltype(make());
+};
+
+} // namespace ctlark::detail
+
+#endif
+
+// ctlark: compile-time Lark. Grammars are data, not code:
+//
+//   constexpr ctll::fixed_string grammar = R"(
+//       start: WORD "," WORD "!"
+//       WORD: /\w+/
+//       %ignore " "
+//   )";
+//
+//   constexpr auto t = ctlark::parse<grammar, "Hello, World!">();
+//   static_assert(t.repr() ==
+//       "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+//
+// The grammar TEXT is parsed while your code compiles (by CTLL, the
+// compile-time LL(1) parser from CTRE, driven by a table generated
+// from lark.gram), lowered to constexpr tables, and the input is
+// parsed by a constexpr Earley parser - so the full class of
+// context-free grammars works, left recursion and all. The resulting
+// tree is a TYPE shaped exactly like lark's: Tree nodes with data and
+// children, Token leaves, after ?/_ inlining, anonymous-token
+// filtering and -> aliases.
+
+namespace ctlark {
+
+#if CTLL_CNTTP_COMPILER_CHECK
+#define CTLARK_STRING_INPUT ctll::fixed_string
+#else
+// C++17: pass constexpr ctll::fixed_string variables with linkage
+#define CTLARK_STRING_INPUT const auto &
+#endif
+
+// the default start rule, like lark's
+inline constexpr ctll::fixed_string default_start_rule = "start";
+
+namespace detail {
+
+template <typename... Acc> constexpr auto reverse_items(ctll::list<>, ast::grammar<Acc...> g) noexcept {
+	return g;
+}
+template <typename H, typename... Ts, typename... Acc>
+constexpr auto reverse_items(ctll::list<H, Ts...>, ast::grammar<Acc...>) noexcept {
+	return reverse_items(ctll::list<Ts...>{}, ast::grammar<H, Acc...>{});
+}
+
+// one instantiation per grammar text: parse the text with CTLL, lower
+// the AST to constexpr tables
+template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
+#if CTLL_CNTTP_COMPILER_CHECK
+	static constexpr auto text = grammar_text;
+#else
+	static constexpr auto & text = grammar_text;
+#endif
+	using parser_type = ctll::parser<lark_grammar, text, lark_actions>;
+	static constexpr bool text_ok = parser_type::template correct_with<context<>>;
+
+	static constexpr auto make() noexcept {
+		if constexpr (text_ok) {
+			using stack = typename parser_type::template output<context<>>::output_type::stack_type;
+			using ast_type = decltype(reverse_items(stack{}, ast::grammar<>{}));
+			return compile_tables<ast_type, text.size()>();
+		} else {
+			grammar_tables<1> g{};
+			g.fail("ctlark: the grammar text is not valid Lark");
+			return g;
+		}
+	}
+	static constexpr auto tables = make();
+};
+
+// one instantiation per (grammar, input, start): the flat parse
+template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start> struct parse_def {
+	using def = grammar_def<grammar_text>;
+#if CTLL_CNTTP_COMPILER_CHECK
+	static constexpr auto in = input;
+	static constexpr auto start_name = start;
+#else
+	static constexpr auto & in = input;
+	static constexpr auto & start_name = start;
+#endif
+
+	static constexpr int find_start() noexcept {
+		char buf[start_name.size() + 1]{};
+		for (size_t i = 0; i < start_name.size(); ++i) { buf[i] = static_cast<char>(start_name[i]); }
+		return def::tables.find_rule(std::string_view{buf, start_name.size()});
+	}
+	static constexpr int start_sym = find_start();
+
+	static constexpr auto make() noexcept {
+		if constexpr (!def::tables.ok || start_sym < 0) {
+			return parse_result<in.size()>{}; // ok = false
+		} else {
+			return run_parse<def::tables, in, start_sym>();
+		}
+	}
+	static constexpr auto result = make();
+};
+
+} // namespace detail
+
+// does the grammar text parse and lower to a usable grammar?
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar> constexpr bool grammar_valid =
+	detail::grammar_def<grammar>::tables.ok;
+
+// a static description of what is wrong with the grammar ("" when ok)
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar> constexpr std::string_view grammar_error() noexcept {
+	if constexpr (detail::grammar_def<grammar>::tables.ok) {
+		return std::string_view{};
+	} else {
+		return detail::grammar_def<grammar>::tables.error_view();
+	}
+}
+
+// does the input parse? (false also when the grammar itself is bad -
+// check grammar_valid to tell the two apart)
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+                      CTLARK_STRING_INPUT start = default_start_rule>
+constexpr bool is_valid = detail::parse_def<grammar, input, start>::result.ok;
+
+// parse the input into a Tree/Token type; any failure is a compile
+// error with a static_assert naming the stage that failed
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+                      CTLARK_STRING_INPUT start = default_start_rule>
+constexpr auto parse() noexcept {
+	using pd = detail::parse_def<grammar, input, start>;
+	static_assert(pd::def::text_ok,
+	              "ctlark: the grammar text is not valid Lark (see the README for the supported subset)");
+	static_assert(!pd::def::text_ok || pd::def::tables.ok,
+	              "ctlark: the grammar is not usable - print ctlark::grammar_error<...>() for the reason");
+	static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
+	              "ctlark: the start rule is not defined in the grammar");
+	static_assert(pd::start_sym < 0 || pd::result.ok,
+	              "ctlark: the input does not match the grammar");
+	if constexpr (pd::result.ok) {
+		return typename detail::lift_node<pd::def::tables, pd::in, pd::result, pd::result.root>::type{};
+	} else {
+		return tree<text<>>{}; // unreachable: the static_asserts fired
+	}
+}
+
+// the Python-flavoured spelling: ctlark::lark<grammar>::parse<input>()
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
+	static constexpr bool valid = grammar_valid<grammar_text>;
+
+	static constexpr std::string_view error() noexcept {
+		return grammar_error<grammar_text>();
+	}
+
+	template <CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start = default_start_rule>
+	static constexpr auto parse() noexcept {
+		return ctlark::parse<grammar_text, input, start>();
+	}
+
+	template <CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start = default_start_rule>
+	static constexpr bool matches = ctlark::is_valid<grammar_text, input, start>;
+};
+
+} // namespace ctlark
+
+#endif

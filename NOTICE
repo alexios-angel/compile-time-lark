@@ -1,0 +1,40 @@
+compile-time-lark (ctlark)
+Copyright 2025-2026 Alexios Angel
+
+This library is a derivative work built on several projects:
+
+1. The CTLL compile-time LL(1) parser (include/ctll/) originates from
+   the CTRE project, compile-time-regular-expressions, by Hana
+   Dusikova (https://github.com/hanickadot/compile-time-regular-expressions),
+   used here via the notre fork
+   (https://github.com/alexios-angel/notre). CTRE and CTLL are
+   licensed under the Apache License 2.0 with LLVM Exceptions; Hana
+   Dusikova retains authorship of that code.
+
+2. The grammar language ctlark accepts is the Lark grammar language,
+   designed by Erez Shinan and the lark-parser project
+   (https://github.com/lark-parser/lark, MIT license).
+   include/ctlark/lark.gram is an original description of (a subset
+   of) that language, informed by lark's own lark/grammars/lark.lark,
+   and include/ctlark/common.hpp reimplements a subset of lark's
+   common.lark terminal definitions. The Tree/Token model, the tree
+   shaping rules (?/_/! modifiers, anonymous token filtering, ->
+   aliases) and the repr()/pretty() output formats follow lark's
+   documented behaviour. No lark source code is included.
+
+3. The LL(1) parse table include/ctlark/lark.hpp is generated from
+   include/ctlark/lark.gram by Tablewright
+   (https://github.com/alexios-angel/Tablewright), an open-source
+   replacement for the closed-source desatomat tool used by upstream
+   CTRE.
+
+4. The architecture - a Tablewright-generated CTLL table driving
+   type-stack semantic actions - is shared with the sibling projects
+   compile-time-json (https://github.com/alexios-angel/compile-time-json),
+   compile-time-json5 (https://github.com/alexios-angel/compile-time-json5)
+   and compile-time-xml (https://github.com/alexios-angel/compile-time-xml).
+   The constexpr Earley layer (compile.hpp, earley.hpp) is original to
+   this project.
+
+compile-time-lark is distributed under the Apache License 2.0 with
+LLVM Exceptions, the same license as CTRE; see LICENSE.
