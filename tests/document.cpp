@@ -284,6 +284,19 @@ static_assert(rx::matches<"1.a">);
 static_assert(!rx::matches<"dxy">);
 static_assert(!rx::matches<"1_a">);
 
+// case-insensitive negated classes: the closure applies to the
+// members before the complement, so [^a]i excludes both cases
+static constexpr ctll::fixed_string cin_grammar = R"(
+start: T
+T: /[^a]/i
+)";
+using cin = ctlark::lark<cin_grammar>;
+static_assert(cin::valid);
+static_assert(cin::matches<"b">);
+static_assert(cin::matches<"Z">);
+static_assert(!cin::matches<"a">);
+static_assert(!cin::matches<"A">);
+
 // multi-line content and comments in the grammar text itself
 static constexpr ctll::fixed_string commented_grammar = R"(
 // a grammar with comments
