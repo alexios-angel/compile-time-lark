@@ -411,11 +411,14 @@ rx_class_open->[open_class],<cls_first_pos>
 cls_first->rbracket,[cls_push_rbracket],<cls_items>
 cls_first->cls_char,[cls_push_char],<cls_after_char>
 cls_first->caret,[cls_push_char],<cls_after_char>
+cls_first->minus,[cls_push_char],<cls_after_char>
 cls_first->backslash,<cls_escape>
 
 # first item of a positive class: a leading ^ would have meant negation
+# and a leading - is a literal dash
 cls_first_pos->rbracket,[cls_push_rbracket],<cls_items>
 cls_first_pos->cls_char,[cls_push_char],<cls_after_char>
+cls_first_pos->minus,[cls_push_char],<cls_after_char>
 cls_first_pos->backslash,<cls_escape>
 
 cls_items->cls_char,[cls_push_char],<cls_after_char>

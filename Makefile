@@ -1,4 +1,4 @@
-.PHONY: default all clean grammar regrammar single-header single-header/ctlark.hpp
+.PHONY: default all clean grammar regrammar pch single-header single-header/ctlark.hpp
 
 default: all
 
@@ -20,19 +20,34 @@ endif
 
 override CXXFLAGS := $(CXXFLAGS) -std=c++$(CXX_STANDARD) -Iinclude $(CONSTEXPR_FLAGS) -O2 -pedantic -Wall -Wextra -Werror -Wconversion
 
+# precompiled header: ctll, the lark_grammar table and the library
+# templates are parsed once here instead of once per translation unit
+ifeq ($(CXX_IS_CLANG),yes)
+PCH := ctlark.pch
+PCH_USE = -include-pch $(PCH)
+else
+PCH := include/ctlark.hpp.gch
+PCH_USE =
+endif
+
 TESTS := $(wildcard tests/*.cpp)
 OBJECTS := $(TESTS:%.cpp=%.o)
 DEPENDENCY_FILES := $(OBJECTS:%.o=%.d)
 
 all: $(OBJECTS)
 
-$(OBJECTS): %.o: %.cpp
-	$(CXX) $(CXXFLAGS) -MMD -c $< -o $@
+$(OBJECTS): %.o: %.cpp $(PCH)
+	$(CXX) $(CXXFLAGS) $(PCH_USE) -MMD -c $< -o $@
+
+pch: $(PCH)
+
+$(PCH): include/ctlark.hpp
+	$(CXX) $(CXXFLAGS) -x c++-header $< -o $@
 
 -include $(DEPENDENCY_FILES)
 
 clean:
-	rm -f $(OBJECTS) $(DEPENDENCY_FILES)
+	rm -f $(OBJECTS) $(DEPENDENCY_FILES) ctlark.pch include/ctlark.hpp.gch
 
 grammar: include/ctlark/lark.hpp
 

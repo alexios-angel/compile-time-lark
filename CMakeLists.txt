@@ -46,6 +46,7 @@ option(CTLARK_MODULE "build C++ module (experimental)" OFF)
 # give by default; the interface carries the raised limits so consumers
 # do not have to know the flags
 option(CTLARK_CONSTEXPR_LIMITS "Raise constexpr evaluation limits on the interface" ON)
+option(CTLARK_PCH "Precompile ctlark.hpp for tests and examples" ON)
 
 set(CTLARK_CONSTEXPR_OPTIONS
   $<$<CXX_COMPILER_ID:Clang,AppleClang>:-fconstexpr-steps=500000000;-fconstexpr-depth=1024>

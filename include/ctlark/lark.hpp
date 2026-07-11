@@ -225,8 +225,9 @@ struct lark_grammar {
 	using l__m__u = ctll::set<'l','m','u'>;
 	using set_20 = ctll::set<'a','b','c','d','e','f','g','h','j','k','n','o','p','q','r','t','v','w','x','y','z'>;
 	using caret = ctll::term<'^'>;
-	using backslash__sclose = ctll::set<'\\',']'>;
+	using minus__backslash__sclose = ctll::set<'-','\\',']'>;
 	using cls_char = ctll::neg_set<'\x0A','-','\\',']','^'>;
+	using minus__caret = ctll::set<'-','^'>;
 	using backslash__sclose__caret = ctll::set<'\\',']','^'>;
 	using set_21 = ctll::set<'$','*','+','-','.','/','?','[','\\',']','^'>;
 	using minus__sopen__backslash__sclose__caret = ctll::set<'-','[','\\',']','^'>;
@@ -528,15 +529,16 @@ struct lark_grammar {
 	static constexpr auto rule(rx_flags, ctll::epsilon) -> ctll::epsilon;
 
 	static constexpr auto rule(rx_class_open, caret) -> ctll::push<ctll::anything, open_class, mark_class_neg, cls_first>;
-	static constexpr auto rule(rx_class_open, backslash__sclose) -> ctll::push<open_class, cls_first_pos>;
+	static constexpr auto rule(rx_class_open, minus__backslash__sclose) -> ctll::push<open_class, cls_first_pos>;
 	static constexpr auto rule(rx_class_open, cls_char) -> ctll::push<open_class, cls_first_pos>;
 
 	static constexpr auto rule(cls_first, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
-	static constexpr auto rule(cls_first, caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
+	static constexpr auto rule(cls_first, minus__caret) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
 	static constexpr auto rule(cls_first, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
 	static constexpr auto rule(cls_first, backslash) -> ctll::push<ctll::anything, cls_escape>;
 
 	static constexpr auto rule(cls_first_pos, rbracket) -> ctll::push<ctll::anything, cls_push_rbracket, cls_items>;
+	static constexpr auto rule(cls_first_pos, minus) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
 	static constexpr auto rule(cls_first_pos, cls_char) -> ctll::push<ctll::anything, cls_push_char, cls_after_char>;
 	static constexpr auto rule(cls_first_pos, backslash) -> ctll::push<ctll::anything, cls_escape>;
 

@@ -1,6 +1,12 @@
 // The ctlark test battery. Compilation IS the test: every claim is a
 // static_assert, so a successful build means a passing suite.
+//
+// The string-literal NTTP spelling used throughout is C++20; under
+// C++17 this file compiles to nothing and cxx17.cpp covers the
+// variable-form API instead.
 #include <ctlark.hpp>
+
+#if CTLL_CNTTP_COMPILER_CHECK
 
 using namespace std::string_view_literals;
 
@@ -328,6 +334,61 @@ static_assert(!json::matches<"[1,]", "value">);
 static_assert(!json::matches<"{1: 2}", "value">);
 
 // ---------------------------------------------------------------------------
+// contextual lexing: the lexer only considers terminals the parse
+// expects, so one spelling can lex differently by position
+// ---------------------------------------------------------------------------
+
+// "true" is a keyword at value positions and a plain NAME at key
+// positions - a basic lexer cannot do this
+static constexpr ctll::fixed_string ctx_grammar = R"(
+start: pair+
+pair: NAME ":" value
+?value: "true"  -> yes
+      | "false" -> no
+      | NAME    -> ref
+NAME: /[a-z]+/
+%ignore " "
+)";
+using ctxp = ctlark::lark<ctx_grammar>;
+static_assert(ctxp::valid);
+constexpr auto ctx = ctxp::parse<"true: false flag: true other: name">();
+static_assert(ctx.child_count() == 3);
+static_assert(ctx.child<0>().child<0>().type() == "NAME");
+static_assert(ctx.child<0>().child<0>().value() == "true");   // key: a NAME
+static_assert(ctx.child<0>().child<1>().data() == "no");      // value: keyword
+static_assert(ctx.child<1>().child<1>().data() == "yes");
+static_assert(ctx.child<2>().child<1>().data() == "ref");
+
+// XML-style tag-vs-text: TEXT would swallow attribute syntax under a
+// context-free lexer; contextually it only applies inside content,
+// and content whitespace survives while inter-attribute whitespace is
+// ignored
+static constexpr ctll::fixed_string xmlish_grammar = R"x(
+?start: element
+element: TAG_OPEN attr* ">" (TEXT | element)* CLOSE_TAG
+attr: NAME "=" STRING
+TAG_OPEN: /<[a-z]+/
+CLOSE_TAG: /<\/[a-z]+>/
+NAME: /[a-z]+/
+STRING: /"[^"]*"/
+TEXT: /[^<]+/
+%ignore /[ 	]+/
+)x";
+using xmlish = ctlark::lark<xmlish_grammar>;
+static_assert(xmlish::valid);
+constexpr auto xdoc = xmlish::parse<R"(<a x="1" y="2">hello <b>world</b></a>)">();
+static_assert(xdoc.data() == "element");
+static_assert(xdoc.count<"attr">() == 2);
+static_assert(xdoc.get<"attr">().child<0>().value() == "x");
+static_assert(xdoc.child<0>().type() == "TAG_OPEN");
+static_assert(xdoc.child<3>().type() == "TEXT");
+static_assert(xdoc.child<3>().value() == "hello ");           // space kept
+static_assert(xdoc.child<4>().data() == "element");           // nested <b>
+static_assert(xdoc.child<4>().child<0>().value() == "<b");
+static_assert(!xmlish::matches<R"(<a x=1></a>)">);            // unquoted attr
+static_assert(!xmlish::matches<R"(<a>text)">);                // unclosed
+
+// ---------------------------------------------------------------------------
 // repr escaping
 // ---------------------------------------------------------------------------
 
@@ -341,3 +402,11 @@ static_assert(quoted.repr() == R"x(Tree(start, [Token(S, '\'x\'')]))x");
 int main() {
 	return hello.repr().size() > 0 ? 0 : 1;
 }
+
+#else
+
+int main() {
+	return 0;
+}
+
+#endif

@@ -127,9 +127,7 @@ grammar errors): `%declare`, `%override`, `%extend`, rule templates
 references inside terminals, and in regexes: anchors, lookarounds,
 lazy quantifiers and backreferences.
 
-**Documented divergences from lark:** the lexer is a basic
-longest-match lexer (ties: explicit priority, then literals over
-patterns, then definition order) rather than contextual; ambiguous
+**Documented divergences from lark:** ambiguous
 grammars yield one deterministic derivation (first-listed alternative,
 longest-first splits) instead of a forest; `[x]` is plain `x?` (no
 `maybe_placeholders`); rule priorities are parsed but not used.

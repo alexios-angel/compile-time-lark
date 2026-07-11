@@ -27,12 +27,6 @@
 
 namespace ctlark::detail {
 
-struct lex_token {
-	int sym;
-	int off;
-	int len;
-};
-
 enum class perr : unsigned char {
 	none,
 	lex,       // no terminal matches at err_pos
@@ -74,115 +68,20 @@ template <size_t M> struct parse_result {
 	int root = -1;
 };
 
-// --- the lexer
+// --- the contextual lexer + Earley pipeline
+//
+// Lexing is interleaved with parsing, like lark's contextual lexers:
+// after an Earley set is closed, only the terminals some item expects
+// (plus the %ignore set) are candidates at the current position. That
+// is what lets keyword-vs-identifier and XML-style tag-vs-text
+// languages tokenize: "true" lexes as an unquoted key where a key is
+// expected and as the keyword where a value is.
 
-template <typename GT, size_t M> struct lex_result {
-	lex_token toks[M + 1]{};
-	int count = 0;
-	bool ok = false;
-	int err_pos = 0;
+struct lex_token {
+	int sym;
+	int off;
+	int len;
 };
-
-template <typename GT, size_t M>
-constexpr lex_result<GT, M> tokenize(const GT & g, std::string_view in) noexcept {
-	lex_result<GT, M> r{};
-	bool cur[static_cast<size_t>(GT::lim::states)]{};
-	bool nxt[static_cast<size_t>(GT::lim::states)]{};
-	int accept_len[static_cast<size_t>(GT::lim::syms)]{};
-
-	size_t pos = 0;
-	while (pos < in.size()) {
-		// seed every terminal's NFA start
-		for (int s = 0; s < g.state_count; ++s) { cur[s] = false; }
-		for (int t = 0; t < g.sym_count; ++t) {
-			accept_len[t] = -1;
-			if (g.syms[t].terminal && g.syms[t].nfa_start >= 0) { cur[g.syms[t].nfa_start] = true; }
-		}
-		// run, recording the last length at which each terminal accepts
-		int len = 0;
-		bool alive = true;
-		while (alive) {
-			// epsilon closure
-			bool grew = true;
-			while (grew) {
-				grew = false;
-				for (int s = 0; s < g.state_count; ++s) {
-					if (!cur[s]) { continue; }
-					for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-						if (g.edges[e].eps && !cur[g.edges[e].to]) {
-							cur[g.edges[e].to] = true;
-							grew = true;
-						}
-					}
-				}
-			}
-			for (int t = 0; t < g.sym_count; ++t) {
-				if (g.syms[t].terminal && g.syms[t].nfa_accept >= 0 && cur[g.syms[t].nfa_accept] && len > 0) {
-					accept_len[t] = len;
-				}
-			}
-			if (pos + static_cast<size_t>(len) >= in.size()) { break; }
-			const int c = static_cast<unsigned char>(in[pos + static_cast<size_t>(len)]);
-			bool any = false;
-			for (int s = 0; s < g.state_count; ++s) { nxt[s] = false; }
-			for (int s = 0; s < g.state_count; ++s) {
-				if (!cur[s]) { continue; }
-				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-					if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
-						nxt[g.edges[e].to] = true;
-						any = true;
-					}
-				}
-			}
-			if (!any) {
-				alive = false;
-			} else {
-				for (int s = 0; s < g.state_count; ++s) { cur[s] = nxt[s]; }
-				++len;
-			}
-		}
-		// pick the winner: longest, then priority, then literal over
-		// pattern, then definition order
-		int best = -1;
-		for (int t = 0; t < g.sym_count; ++t) {
-			if (accept_len[t] <= 0) { continue; }
-			if (best < 0) {
-				best = t;
-				continue;
-			}
-			if (accept_len[t] != accept_len[best]) {
-				if (accept_len[t] > accept_len[best]) { best = t; }
-				continue;
-			}
-			if (g.syms[t].prio != g.syms[best].prio) {
-				if (g.syms[t].prio > g.syms[best].prio) { best = t; }
-				continue;
-			}
-			const bool t_lit = g.syms[t].keyword;
-			const bool b_lit = g.syms[best].keyword;
-			if (t_lit != b_lit) {
-				if (t_lit) { best = t; }
-				continue;
-			}
-		}
-		if (best < 0) {
-			r.err_pos = static_cast<int>(pos);
-			return r;
-		}
-		if (!g.syms[best].ignored) {
-			if (r.count > static_cast<int>(M)) {
-				r.err_pos = static_cast<int>(pos);
-				return r;
-			}
-			r.toks[r.count++] = lex_token{best, static_cast<int>(pos), accept_len[best]};
-		}
-		pos += static_cast<size_t>(accept_len[best]);
-	}
-	r.ok = true;
-	return r;
-}
-
-// --- Earley
 
 // the number of dotted positions, an upper bound on distinct
 // (prod, dot) pairs per set
@@ -215,81 +114,232 @@ template <typename GT, int ItemCap, int SetCap> struct chart {
 	}
 };
 
-// run Earley; chart sets are contiguous in the item pool
+template <typename GT, size_t M> struct pipeline_result {
+	lex_token toks[M + 1]{};
+	int count = 0;
+	bool ok = false;
+	perr err = perr::none;
+	int err_pos = 0;
+};
+
+// close set i: run predictions and completions to a fixpoint
 template <typename GT, int ItemCap, int SetCap>
-constexpr bool run_earley(const GT & g, int start_sym, const lex_token * toks, int ntoks,
-                          chart<GT, ItemCap, SetCap> & ch) noexcept {
-	// scan buffer for the next set
-	eitem pending[512]{};
-	int pending_count = 0;
-
-	ch.set_off[0] = 0;
-	// initial predictions for the start rule
-	for (int p = 0; p < g.prod_count; ++p) {
-		if (g.prods[p].lhs == start_sym) { ch.push(0, p, 0, 0); }
-	}
-
-	for (int i = 0; i <= ntoks; ++i) {
-		const int set_start = ch.set_off[i];
-		// bring in the scans from the previous set
-		for (int k = 0; k < pending_count; ++k) {
-			ch.push(set_start, pending[k].prod, pending[k].dot, pending[k].origin);
-		}
-		pending_count = 0;
-
-		for (int ix = set_start; ix < ch.item_count; ++ix) {
-			const eitem it = ch.items[ix];
-			const cprod & pr = g.prods[it.prod];
-			if (it.dot < pr.rhs_len) {
-				const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
-				if (g.syms[nxt_sym].terminal) {
-					// scan
-					if (i < ntoks && toks[i].sym == nxt_sym) {
-						if (pending_count < 512) {
-							bool dup = false;
-							for (int k = 0; k < pending_count; ++k) {
-								if (pending[k].prod == it.prod && pending[k].dot == it.dot + 1 && pending[k].origin == it.origin) {
-									dup = true;
-									break;
-								}
-							}
-							if (!dup) { pending[pending_count++] = eitem{it.prod, it.dot + 1, it.origin}; }
-						} else {
-							ch.overflow = true;
-						}
-					}
-				} else {
-					// predict
-					for (int p = 0; p < g.prod_count; ++p) {
-						if (g.prods[p].lhs == nxt_sym) { ch.push(set_start, p, 0, i); }
-					}
-					// Aycock-Horspool: nullable nonterminals also advance
-					if (g.nullable[nxt_sym]) { ch.push(set_start, it.prod, it.dot + 1, it.origin); }
+constexpr void close_set(const GT & g, chart<GT, ItemCap, SetCap> & ch, int i) noexcept {
+	const int set_start = ch.set_off[i];
+	for (int ix = set_start; ix < ch.item_count && !ch.overflow; ++ix) {
+		const eitem it = ch.items[ix];
+		const cprod & pr = g.prods[it.prod];
+		if (it.dot < pr.rhs_len) {
+			const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
+			if (!g.syms[nxt_sym].terminal) {
+				// predict
+				for (int p = 0; p < g.prod_count; ++p) {
+					if (g.prods[p].lhs == nxt_sym) { ch.push(set_start, p, 0, i); }
 				}
-			} else {
-				// complete
-				const int lhs = pr.lhs;
-				for (int j = ch.set_off[it.origin]; j < (it.origin == i ? ch.item_count : ch.set_off[it.origin + 1]); ++j) {
-					const eitem parent = ch.items[j];
-					const cprod & ppr = g.prods[parent.prod];
-					if (parent.dot < ppr.rhs_len && g.rhs_pool[ppr.rhs_off + parent.dot] == lhs) {
-						ch.push(set_start, parent.prod, parent.dot + 1, parent.origin);
-					}
+				// Aycock-Horspool: nullable nonterminals also advance
+				if (g.nullable[nxt_sym]) { ch.push(set_start, it.prod, it.dot + 1, it.origin); }
+			}
+		} else {
+			// complete
+			const int lhs = pr.lhs;
+			const int parent_end = it.origin == i ? ch.item_count : ch.set_off[it.origin + 1];
+			for (int j = ch.set_off[it.origin]; j < parent_end; ++j) {
+				const eitem parent = ch.items[j];
+				const cprod & ppr = g.prods[parent.prod];
+				if (parent.dot < ppr.rhs_len && g.rhs_pool[ppr.rhs_off + parent.dot] == lhs) {
+					ch.push(set_start, parent.prod, parent.dot + 1, parent.origin);
 				}
 			}
-			if (ch.overflow) { return false; }
 		}
-		ch.set_off[i + 1] = ch.item_count;
-		ch.set_count = i + 2;
 	}
-	// accepted?
-	for (int i = ch.set_off[ntoks]; i < ch.set_off[ntoks + 1]; ++i) {
-		const eitem it = ch.items[i];
+}
+
+// is the start rule completed over the whole token span?
+template <typename GT, int ItemCap, int SetCap>
+constexpr bool accepted(const GT & g, int start_sym, const chart<GT, ItemCap, SetCap> & ch, int i) noexcept {
+	for (int ix = ch.set_off[i]; ix < ch.item_count; ++ix) {
+		const eitem it = ch.items[ix];
 		if (g.prods[it.prod].lhs == start_sym && it.origin == 0 && it.dot == g.prods[it.prod].rhs_len) {
 			return true;
 		}
 	}
 	return false;
+}
+
+// the interleaved pipeline: close a set, lex among expected terminals,
+// scan, repeat
+template <typename GT, size_t M, int ItemCap, int SetCap>
+constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
+                                              chart<GT, ItemCap, SetCap> & ch) noexcept {
+	pipeline_result<GT, M> r{};
+	bool expected[static_cast<size_t>(GT::lim::syms)]{};
+	bool cur[static_cast<size_t>(GT::lim::states)]{};
+	bool nxt[static_cast<size_t>(GT::lim::states)]{};
+	int accept_len[static_cast<size_t>(GT::lim::syms)]{};
+
+	ch.set_off[0] = 0;
+	for (int p = 0; p < g.prod_count; ++p) {
+		if (g.prods[p].lhs == start_sym) { ch.push(0, p, 0, 0); }
+	}
+
+	size_t pos = 0;
+	int i = 0;
+	while (true) {
+		close_set(g, ch, i);
+		ch.set_off[i + 1] = ch.item_count;
+		ch.set_count = i + 2;
+		if (ch.overflow) {
+			r.err = perr::overflow;
+			return r;
+		}
+
+		// which terminals does some item expect here?
+		for (int t = 0; t < g.sym_count; ++t) { expected[t] = false; }
+		for (int ix = ch.set_off[i]; ix < ch.set_off[i + 1]; ++ix) {
+			const eitem it = ch.items[ix];
+			const cprod & pr = g.prods[it.prod];
+			if (it.dot < pr.rhs_len) {
+				const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
+				if (g.syms[nxt_sym].terminal) { expected[nxt_sym] = true; }
+			}
+		}
+
+		// lex: expected terminals plus the ignored ones; skips loop here
+		int winner = -1;
+		while (pos < in.size()) {
+			for (int s = 0; s < g.state_count; ++s) { cur[s] = false; }
+			for (int t = 0; t < g.sym_count; ++t) {
+				accept_len[t] = -1;
+				if (g.syms[t].terminal && g.syms[t].nfa_start >= 0 && (expected[t] || g.syms[t].ignored)) {
+					cur[g.syms[t].nfa_start] = true;
+				}
+			}
+			int len = 0;
+			bool alive = true;
+			while (alive) {
+				bool grew = true;
+				while (grew) {
+					grew = false;
+					for (int s = 0; s < g.state_count; ++s) {
+						if (!cur[s]) { continue; }
+						for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+							if (g.edges[e].eps && !cur[g.edges[e].to]) {
+								cur[g.edges[e].to] = true;
+								grew = true;
+							}
+						}
+					}
+				}
+				if (len > 0) {
+					for (int t = 0; t < g.sym_count; ++t) {
+						if (g.syms[t].terminal && g.syms[t].nfa_accept >= 0 && (expected[t] || g.syms[t].ignored)
+						    && cur[g.syms[t].nfa_accept]) {
+							accept_len[t] = len;
+						}
+					}
+				}
+				if (pos + static_cast<size_t>(len) >= in.size()) { break; }
+				const int c = static_cast<unsigned char>(in[pos + static_cast<size_t>(len)]);
+				bool any = false;
+				for (int s = 0; s < g.state_count; ++s) { nxt[s] = false; }
+				for (int s = 0; s < g.state_count; ++s) {
+					if (!cur[s]) { continue; }
+					for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+						if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+							nxt[g.edges[e].to] = true;
+							any = true;
+						}
+					}
+				}
+				if (!any) {
+					alive = false;
+				} else {
+					for (int s = 0; s < g.state_count; ++s) { cur[s] = nxt[s]; }
+					++len;
+				}
+			}
+			// longest, then priority, then literal over pattern, then
+			// definition order; expected beats ignored-only on a tie
+			int best = -1;
+			for (int t = 0; t < g.sym_count; ++t) {
+				if (accept_len[t] <= 0) { continue; }
+				if (best < 0) {
+					best = t;
+					continue;
+				}
+				if (accept_len[t] != accept_len[best]) {
+					if (accept_len[t] > accept_len[best]) { best = t; }
+					continue;
+				}
+				if (expected[t] != expected[best]) {
+					if (expected[t]) { best = t; }
+					continue;
+				}
+				if (g.syms[t].prio != g.syms[best].prio) {
+					if (g.syms[t].prio > g.syms[best].prio) { best = t; }
+					continue;
+				}
+				const bool t_lit = g.syms[t].keyword;
+				const bool b_lit = g.syms[best].keyword;
+				if (t_lit != b_lit) {
+					if (t_lit) { best = t; }
+					continue;
+				}
+			}
+			if (best < 0) {
+				r.err = perr::lex;
+				r.err_pos = static_cast<int>(pos);
+				return r;
+			}
+			if (expected[best]) {
+				winner = best;
+				break;
+			}
+			// ignored: skip and lex again in the same set
+			pos += static_cast<size_t>(accept_len[best]);
+		}
+
+		if (winner < 0) {
+			// input exhausted (possibly after trailing ignored tokens)
+			if (pos >= in.size() && accepted(g, start_sym, ch, i)) {
+				r.ok = true;
+				r.count = i;
+				return r;
+			}
+			r.err = perr::parse;
+			r.err_pos = static_cast<int>(pos);
+			return r;
+		}
+
+		// scan: advance every item expecting the winner into set i+1
+		if (r.count > static_cast<int>(M)) {
+			r.err = perr::overflow;
+			r.err_pos = static_cast<int>(pos);
+			return r;
+		}
+		r.toks[r.count++] = lex_token{winner, static_cast<int>(pos), accept_len[winner]};
+		const int set_start = ch.set_off[i];
+		const int set_end = ch.set_off[i + 1];
+		for (int ix = set_start; ix < set_end; ++ix) {
+			const eitem it = ch.items[ix];
+			const cprod & pr = g.prods[it.prod];
+			if (it.dot < pr.rhs_len && g.rhs_pool[pr.rhs_off + it.dot] == winner) {
+				ch.push(set_end, it.prod, it.dot + 1, it.origin);
+			}
+		}
+		if (ch.item_count == set_end) {
+			// nothing advanced: cannot happen (the winner was expected)
+			r.err = perr::parse;
+			r.err_pos = static_cast<int>(pos);
+			return r;
+		}
+		pos += static_cast<size_t>(accept_len[winner]);
+		++i;
+		if (i + 2 >= SetCap) {
+			r.err = perr::overflow;
+			return r;
+		}
+	}
 }
 
 // --- derivation extraction
@@ -474,37 +524,21 @@ constexpr auto run_parse() noexcept {
 		return r;
 	}
 
-	const auto lx = tokenize<GT, M>(G, in);
-	if (!lx.ok) {
-		r.err = perr::lex;
-		r.err_pos = lx.err_pos;
-		return r;
-	}
-
 	constexpr int item_cap = (dotted_positions(G) + 16) * (static_cast<int>(M) + 2) * 2;
 	constexpr int set_cap = static_cast<int>(M) + 3;
 	chart<GT, item_cap, set_cap> ch{};
-	const bool accepted = run_earley(G, StartSym, lx.toks, lx.count, ch);
-	if (ch.overflow) {
-		r.err = perr::overflow;
-		return r;
-	}
-	if (!accepted) {
-		r.err = perr::parse;
-		// best effort: the last set with items marks how far we got
-		int far = 0;
-		for (int i = 0; i + 1 < ch.set_count; ++i) {
-			if (ch.set_off[i + 1] > ch.set_off[i]) { far = i; }
-		}
-		r.err_pos = far > 0 && far <= lx.count && far - 1 < lx.count ? lx.toks[far - 1].off : 0;
+	const auto pipe = run_pipeline<GT, M>(G, StartSym, in, ch);
+	if (!pipe.ok) {
+		r.err = pipe.err;
+		r.err_pos = pipe.err_pos;
 		return r;
 	}
 
 	using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap>;
-	TB tb{G, ch, lx.toks, lx.count, in, r};
+	TB tb{G, ch, pipe.toks, pipe.count, in, r};
 	int kids[TB::max_kids]{};
 	int nkids = 0;
-	tb.derive(StartSym, 0, lx.count, false, kids, nkids, 0);
+	tb.derive(StartSym, 0, pipe.count, false, kids, nkids, 0);
 	if (tb.failed) {
 		r.err = tb.fail_kind;
 		return r;
