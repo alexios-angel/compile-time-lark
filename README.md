@@ -135,13 +135,19 @@ longest-first splits) instead of a forest; `[x]` is plain `x?` (no
 ## API
 
 ```c++
-// parse to a tree type; any failure is a static_assert
+// parse to a tree type; any failure is a static_assert naming the
+// failing stage and the diagnostic query to run
 template <grammar, input, start = "start"> constexpr auto ctlark::parse();
 
 // validity as bools (never a compile error for bad input)
 template <grammar, input, start = "start"> constexpr bool ctlark::is_valid;
 template <grammar> constexpr bool ctlark::grammar_valid;
 template <grammar> constexpr std::string_view ctlark::grammar_error(); // static diagnostic
+
+// what failed and where (see "Debugging" below)
+template <grammar, input, start = "start"> constexpr error_info_t ctlark::error_info();
+template <grammar, input, start = "start"> constexpr std::string_view ctlark::error_message();
+template <grammar> constexpr error_info_t ctlark::grammar_error_info();
 
 // the Python-flavoured spelling
 template <grammar> struct ctlark::lark {
@@ -168,6 +174,98 @@ with their own type. `repr()` and `pretty()` return
 ```
 Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
 ```
+
+## Debugging
+
+A failed `parse<>()` is a `static_assert` naming the failing stage
+(lexical error, syntax error, bad grammar, pool overflow, depth
+limit). The details are one query away, all computed at compile time:
+
+```c++
+constexpr auto info = ctlark::error_info<grammar, "[1, 2,]", "value">();
+// info.kind      error_kind::lex / parse / bad_grammar / ... (none = success)
+// info.position  byte offset of the failure
+// info.line, info.column   1-based
+// info.expected[0..expected_count)   the terminals some Earley item wanted
+
+static_assert(ctlark::is_valid<grammar, input>, "see below");
+constexpr auto why = ctlark::error_message<grammar, "[1, 2,]", "value">();
+//   ctlark: lexical error at line 1, column 7: no expected terminal matches
+//     [1, 2,]
+//           ^
+//   expected: ESCAPED_STRING, SIGNED_NUMBER, 'true', 'false', 'null', '[', '{'
+```
+
+`error_message()` renders into static storage, so it can be
+`static_assert`ed against, printed at runtime, or surfaced in your own
+diagnostics. For grammar-text syntax errors,
+`grammar_error_info<grammar>()` gives the line and column *in the
+grammar text* where the Lark parse stopped, and `grammar_error()`
+messages name the offending symbol
+(`ctlark: reference to an undefined rule 'missing'`).
+
+**Verbose compiler errors.** Define `CTLARK_VERBOSE_ERRORS` and a
+failed `parse<>()` also instantiates a marker template whose arguments
+appear in the compiler's backtrace — the message, kind, line and
+column are readable directly in the error output, no query needed:
+
+```
+In instantiation of 'struct ctlark::detail::parse_failed<
+    diag_text{"ctlark: lexical error at line 1, column 7: no expected terminal matches"},
+    ctlark::error_kind::lex, 1, 7>'
+```
+
+### Debugging constexpr evaluation
+
+You cannot step a debugger through constant evaluation — but every
+constexpr function here also runs at runtime, and the toolbox in
+`ctlark::debug` is built around that:
+
+```c++
+// the parse, narrated: a recording trace of lexer and Earley events
+constexpr auto t = ctlark::debug::traced_parse<grammar, "Hello, W0rld?">();
+static_assert(t.log.view().find("lex: no terminal matches") != std::string_view::npos);
+// t.ok, t.error (an error_info_t), t.log.view() / t.log.events
+
+// the SAME call in main() executes the parser at runtime: set a
+// breakpoint in ctlark::detail::run_pipeline and step through the
+// exact input that fails at compile time
+auto rt = ctlark::debug::traced_parse<grammar, "Hello, W0rld?">();
+
+// runtime input against the compile-time tables: iterate on inputs
+// without recompiling (recognition + token stream, heap-allocated)
+auto r = ctlark::debug::parse_runtime<grammar>("Hello, World!");
+// r.ok, r.error, r.tokens ({name, value, offset})
+
+// what did the contextual lexer produce, and where did it stop?
+constexpr auto toks = ctlark::debug::dump_tokens<grammar, "Hello, W0rld?">();
+//   WORD 'Hello' @0..5
+//   COMMA ',' @5..6
+//   WORD 'W0rld' @7..12
+//   ! lexical error at offset 12
+
+// what does the Earley parser actually run? (lowered terminals,
+// %ignore flags, desugared productions)
+constexpr auto tables = ctlark::debug::dump_grammar<grammar>();
+```
+
+Compile with `-DCTLARK_DEBUG_STDERR` to also stream trace events to
+stderr as they happen when a traced parse runs at runtime.
+
+**Internal invariants.** Define `CTLARK_DEBUG` to arm
+`CTLARK_CONSTEXPR_ASSERT` checks inside the parser. A violated check
+stops constant evaluation with an error pointing at the assert line
+and its message (the classic call-to-non-constexpr-function trick);
+at runtime it aborts. Undefined, the checks compile away entirely —
+as does the tracer when no trace log is passed, so none of this costs
+constexpr budget in normal builds.
+
+**Overflow vs the compiler's budget.** Two different things can stop
+a big parse: the library's own pools
+(`error_kind::overflow`/`depth` — queryable, raise the input size or
+simplify the grammar) and the compiler's constexpr-step ceiling (a
+hard compiler error naming `-fconstexpr-steps` or
+`-fconstexpr-ops-limit` — not catchable; raise the flags below).
 
 ## Constexpr limits
 

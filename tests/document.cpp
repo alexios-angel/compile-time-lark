@@ -75,7 +75,7 @@ static_assert(!ctlark::grammar_valid<bad_range>);
 // grammar-structure errors, with a static diagnostic
 static constexpr ctll::fixed_string bad_undefined = "start: missing\n";
 static_assert(!ctlark::grammar_valid<bad_undefined>);
-static_assert(ctlark::grammar_error<bad_undefined>() == "ctlark: reference to an undefined rule");
+static_assert(ctlark::grammar_error<bad_undefined>() == "ctlark: reference to an undefined rule 'missing'");
 
 static constexpr ctll::fixed_string bad_term = "start: A\nA: B\nB: A\n"; // recursive terminal
 static_assert(!ctlark::grammar_valid<bad_term>);
@@ -402,6 +402,119 @@ static_assert(!xmlish::matches<R"(<a x=1></a>)">);            // unquoted attr
 static_assert(!xmlish::matches<R"(<a>text)">);                // unclosed
 
 // ---------------------------------------------------------------------------
+// diagnostics: error_info, error_message, grammar_error_info
+// ---------------------------------------------------------------------------
+
+// a successful parse reports nothing
+static_assert(ctlark::error_info<hello_grammar, "Hello, World!">().ok());
+static_assert(ctlark::error_info<hello_grammar, "Hello, World!">().kind == ctlark::error_kind::none);
+static_assert(ctlark::error_message<hello_grammar, "Hello, World!">() == "");
+
+// a lexical error knows its kind, offset, line, column and what was
+// expected instead ('?' matches nothing where "!" should be)
+constexpr auto lex_err = ctlark::error_info<hello_grammar, "Hello, W0rld?">();
+static_assert(!lex_err.ok());
+static_assert(lex_err.kind == ctlark::error_kind::lex);
+static_assert(lex_err.position == 12);
+static_assert(lex_err.line == 1 && lex_err.column == 13);
+static_assert(lex_err.expected_count == 1 && lex_err.expected[0] == "!");
+static_assert(ctlark::to_string(lex_err.kind) == "lexical error");
+
+// exhausted input is a syntax error pointing one past the input
+constexpr auto eof_err = ctlark::error_info<hello_grammar, "Hello">();
+static_assert(eof_err.kind == ctlark::error_kind::parse);
+static_assert(eof_err.position == 5 && eof_err.line == 1 && eof_err.column == 6);
+static_assert(eof_err.expected_count == 1 && eof_err.expected[0] == ",");
+
+// the rendered message: location, source snippet with a caret, and the
+// expected terminals (anonymous literals quoted, named terminals named)
+static_assert(ctlark::error_message<hello_grammar, "Hello">() ==
+              "ctlark: syntax error at line 1, column 6: unexpected end of input\n"
+              "  Hello\n"
+              "       ^\n"
+              "expected: ','");
+static_assert(ctlark::error_message<hello_grammar, "Hello, W0rld?">() ==
+              "ctlark: lexical error at line 1, column 13: no expected terminal matches\n"
+              "  Hello, W0rld?\n"
+              "              ^\n"
+              "expected: '!'");
+static_assert(ctlark::error_message<hello_grammar, "">() ==
+              "ctlark: syntax error at line 1, column 1: unexpected end of input\n"
+              "  \n"
+              "  ^\n"
+              "expected: WORD");
+
+// positions are line/column aware across multi-line input
+constexpr auto ml_err = ctlark::error_info<json_grammar, "[1,\n 2,]", "value">();
+static_assert(ml_err.kind == ctlark::error_kind::lex);
+static_assert(ml_err.position == 7 && ml_err.line == 2 && ml_err.column == 4);
+static_assert(ml_err.expected_count == 7 && ml_err.expected_total == 7);
+static_assert(ml_err.expected[0] == "ESCAPED_STRING" && ml_err.expected[6] == "{");
+static_assert(ctlark::error_message<json_grammar, "[1,\n 2,]", "value">() ==
+              "ctlark: lexical error at line 2, column 4: no expected terminal matches\n"
+              "   2,]\n"
+              "     ^\n"
+              "expected: ESCAPED_STRING, SIGNED_NUMBER, 'true', 'false', 'null', '[', '{'");
+
+// grammar failures flow through the same queries
+static_assert(ctlark::error_info<bad_undefined, "x">().kind == ctlark::error_kind::bad_grammar);
+static_assert(ctlark::error_message<bad_undefined, "x">() ==
+              "ctlark: reference to an undefined rule 'missing'");
+static_assert(ctlark::error_info<other_start_g, "x">().kind == ctlark::error_kind::no_start_rule);
+static_assert(ctlark::error_message<other_start_g, "x">() ==
+              "ctlark: the start rule 'start' is not defined in the grammar");
+
+// grammar_error_info gives the line and column IN THE GRAMMAR TEXT for
+// Lark syntax errors (bad_string is `start: "a` with no closing quote)
+constexpr auto gtxt_err = ctlark::grammar_error_info<bad_string>();
+static_assert(gtxt_err.kind == ctlark::error_kind::bad_grammar_text);
+static_assert(gtxt_err.position == 9 && gtxt_err.line == 1 && gtxt_err.column == 10);
+static_assert(ctlark::grammar_error_info<bad_undefined>().kind == ctlark::error_kind::bad_grammar);
+static_assert(ctlark::grammar_error_info<hello_grammar>().ok());
+
+// interpolated grammar diagnostics name the offending symbol
+static_assert(ctlark::grammar_error<bad_dup>() == "ctlark: duplicate rule definition 'a'");
+
+// ---------------------------------------------------------------------------
+// debugging: traced_parse, dump_tokens, dump_grammar
+// ---------------------------------------------------------------------------
+
+// traced_parse reruns the parse with a recording log; the same call
+// also runs at runtime for stepping through under a debugger
+constexpr auto traced_ok = ctlark::debug::traced_parse<hello_grammar, "Hello, World!">();
+static_assert(traced_ok.ok);
+static_assert(traced_ok.error.ok());
+static_assert(traced_ok.log.events > 0 && !traced_ok.log.truncated);
+
+constexpr auto traced_bad = ctlark::debug::traced_parse<hello_grammar, "Hello, W0rld?">();
+static_assert(!traced_bad.ok);
+static_assert(traced_bad.error.kind == ctlark::error_kind::lex);
+static_assert(traced_bad.error.line == 1 && traced_bad.error.column == 13);
+static_assert(traced_bad.log.view().find("lex: token (offset, length) WORD 0 5") != std::string_view::npos);
+static_assert(traced_bad.log.view().find("lex: no terminal matches (offset) 12") != std::string_view::npos);
+
+// dump_tokens shows what the contextual lexer produced (and where it
+// stopped, on a failing input)
+static_assert(ctlark::debug::dump_tokens<hello_grammar, "Hello, World!">() ==
+              "WORD 'Hello' @0..5\n"
+              "COMMA ',' @5..6\n"
+              "WORD 'World' @7..12\n"
+              "BANG '!' @12..13\n");
+static_assert(ctlark::debug::dump_tokens<hello_grammar, "Hello, W0rld?">() ==
+              "WORD 'Hello' @0..5\n"
+              "COMMA ',' @5..6\n"
+              "WORD 'W0rld' @7..12\n"
+              "! lexical error at offset 12\n");
+
+// dump_grammar shows the lowered tables the Earley parser actually runs
+static_assert(ctlark::debug::dump_grammar<hello_grammar>() ==
+              "terminal WORD\n"
+              "terminal __anon_0 ' ' %ignore\n"
+              "terminal COMMA ','\n"
+              "terminal BANG '!'\n"
+              "start: WORD COMMA WORD BANG\n");
+
+// ---------------------------------------------------------------------------
 // repr escaping
 // ---------------------------------------------------------------------------
 
@@ -413,6 +526,17 @@ constexpr auto quoted = ctlark::parse<quote_grammar, "'x'">();
 static_assert(quoted.repr() == R"x(Tree(start, [Token(S, '\'x\'')]))x");
 
 int main() {
+	// the runtime face of the debugging tools: parse a runtime string
+	// against the compile-time tables
+	const auto rt = ctlark::debug::parse_runtime<hello_grammar>("Ahoy, Sailor!");
+	if (!rt.ok || rt.tokens.size() != 4 || rt.tokens[2].value != "Sailor" || rt.tokens[2].offset != 6) {
+		return 1;
+	}
+	const auto bad = ctlark::debug::parse_runtime<hello_grammar>("Ahoy Sailor!");
+	if (bad.ok || bad.error.kind != ctlark::error_kind::lex || bad.error.column != 6
+	    || bad.error.expected_count != 1 || bad.error.expected[0] != ",") {
+		return 1;
+	}
 	return hello.repr().size() > 0 ? 0 : 1;
 }
 

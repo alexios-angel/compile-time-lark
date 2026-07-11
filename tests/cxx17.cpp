@@ -46,4 +46,41 @@ constexpr auto hello2 = hp::parse<hello_input>();
 static_assert(std::is_same_v<decltype(hello), decltype(hello2)>);
 static_assert(hp::matches<hello_input>);
 
-int main() { return 0; }
+// diagnostics through the variable-form API
+static_assert(ctlark::error_info<hello_grammar, hello_input>().ok());
+static_assert(ctlark::error_message<hello_grammar, hello_input>() == std::string_view{});
+static constexpr auto lex_input = ctll::fixed_string{"Hello, W0rld?"};
+constexpr auto lex_err = ctlark::error_info<hello_grammar, lex_input>();
+static_assert(lex_err.kind == ctlark::error_kind::lex);
+static_assert(lex_err.position == 12 && lex_err.line == 1 && lex_err.column == 13);
+static_assert(lex_err.expected_count == 1 && lex_err.expected[0] == std::string_view{"!"});
+static_assert(ctlark::error_message<hello_grammar, lex_input>() == std::string_view{
+              "ctlark: lexical error at line 1, column 13: no expected terminal matches\n"
+              "  Hello, W0rld?\n"
+              "              ^\n"
+              "expected: '!'"});
+static constexpr auto bad_grammar_text_g = ctll::fixed_string{"start: \"a\n"};
+static_assert(ctlark::grammar_error_info<bad_grammar_text_g>().kind == ctlark::error_kind::bad_grammar_text);
+static_assert(ctlark::grammar_error_info<hello_grammar>().ok());
+
+// the debugging toolbox through the variable-form API
+constexpr auto traced = ctlark::debug::traced_parse<hello_grammar, lex_input>();
+static_assert(!traced.ok);
+static_assert(traced.error.kind == ctlark::error_kind::lex);
+static_assert(traced.log.events > 0);
+static_assert(ctlark::debug::dump_tokens<hello_grammar, hello_input>() == std::string_view{
+              "WORD 'Hello' @0..5\n"
+              "COMMA ',' @5..6\n"
+              "WORD 'World' @7..12\n"
+              "BANG '!' @12..13\n"});
+static_assert(ctlark::debug::dump_grammar<hello_grammar>() == std::string_view{
+              "terminal WORD\n"
+              "terminal __anon_0 ' ' %ignore\n"
+              "terminal COMMA ','\n"
+              "terminal BANG '!'\n"
+              "start: WORD COMMA WORD BANG\n"});
+
+int main() {
+	const auto rt = ctlark::debug::parse_runtime<hello_grammar>("Ahoy, Sailor!");
+	return rt.ok && rt.tokens.size() == 4 ? 0 : 1;
+}
