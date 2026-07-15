@@ -1,6 +1,10 @@
 #!/bin/sh
-# Sync the ctlark/ctll headers into the projects that vendor them.
-# compile-time-lark is the source of truth: edit here, then run this.
+# Bump the compile-time-lark SUBMODULE in the projects that consume it.
+# compile-time-lark is the source of truth: edit here, commit, PUSH (the
+# consumers' gitlinks must point at a commit that exists on origin), then
+# run this. It fast-forwards each consumer's external/compile-time-lark
+# checkout to this repo's current HEAD and leaves the gitlink STAGED -
+# build the consumer (compiling IS the test) and commit there yourself.
 #
 #   tools/sync-vendor.sh [path-to-parent-dir]
 #
@@ -9,25 +13,22 @@ set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 parent=${1:-$(dirname -- "$here")}
+want=$(git -C "$here" rev-parse HEAD)
+
+if ! git -C "$here" merge-base --is-ancestor "$want" "$(git -C "$here" rev-parse origin/main 2>/dev/null || echo "$want")" 2>/dev/null; then
+	echo "note: HEAD ($want) is not on origin/main yet - push first or consumers cannot fetch it" >&2
+fi
 
 status=0
-for p in compile-time-json compile-time-json5 compile-time-yaml compile-time-xml; do
-	dest="$parent/$p"
-	if [ ! -d "$dest/include" ]; then
-		echo "skip: $dest (no include/ directory)" >&2
+for p in compile-time-json compile-time-json5 compile-time-yaml compile-time-xml compile-time-python; do
+	sub="$parent/$p/external/compile-time-lark"
+	if [ ! -e "$sub/.git" ]; then
+		echo "skip: $p (no external/compile-time-lark submodule)" >&2
 		continue
 	fi
-	rm -rf "$dest/include/ctlark" "$dest/include/ctll"
-	cp -R "$here/include/ctlark" "$here/include/ctll" "$dest/include/"
-	cp "$here/include/ctlark.hpp" "$here/include/ctll.hpp" "$dest/include/"
-	if diff -rq "$here/include/ctlark" "$dest/include/ctlark" >/dev/null \
-	   && diff -rq "$here/include/ctll" "$dest/include/ctll" >/dev/null \
-	   && diff -q "$here/include/ctlark.hpp" "$dest/include/ctlark.hpp" >/dev/null \
-	   && diff -q "$here/include/ctll.hpp" "$dest/include/ctll.hpp" >/dev/null; then
-		echo "synced: $p"
-	else
-		echo "MISMATCH after sync: $p" >&2
-		status=1
-	fi
+	git -C "$sub" fetch -q origin
+	git -C "$sub" checkout -q "$want"
+	git -C "$parent/$p" add external/compile-time-lark
+	echo "staged: $p -> $want (build, then commit the gitlink there)"
 done
 exit $status

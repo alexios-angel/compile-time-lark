@@ -2,9 +2,9 @@
 
 Header-only C++ library: give it a **Lark grammar** as a string plus an input string, and it
 builds an Earley parser and runs it over the input **entirely at compile time**. The result is a
-`tree<>`/`token<>` *type* shaped like lark's trees. This repo is the **ctlark CORE** and the
-**source of truth** for the vendored `ctll`/`ctlark` copies used by the sibling format repos
-(compile-time-json/json5/yaml/xml).
+`tree<>`/`token<>` *type* shaped like lark's trees. This repo is the **ctlark CORE**; the sibling
+repos (compile-time-json/json5/yaml/xml, plus compile-time-python for `ctll`) consume it as a git
+SUBMODULE at `external/compile-time-lark`.
 
 ## Build & test
 
@@ -35,7 +35,7 @@ Constexpr Earley needs a **huge budget**; the Makefile sets it (gcc:
   `debug.hpp`, `assert.hpp`, `common.hpp` (lark `common.lark` subset).
 - `include/ctll/` — **vendored** CTLL (compile-time LL(1) parser from CTRE). Do not treat as core.
 - `tests/` (`document.cpp`, `cxx17.cpp`), `examples/` (`hello`, `calc`, `config`).
-- `tools/sync-vendor.sh` — pushes core into the four format repos (see Gotchas).
+- `tools/sync-vendor.sh` — bumps the consumers' `external/compile-time-lark` submodules (see Gotchas).
 - `single-header/ctlark.hpp` — generated amalgamation. `ctlark.cppm` — C++ module (`import std`).
 
 ## Public API (namespace `ctlark`)
@@ -62,10 +62,12 @@ Constexpr Earley needs a **huge budget**; the Makefile sets it (gcc:
 
 ## Gotchas
 
-- **Vendoring:** this repo is the source of truth for `include/ctlark` + `include/ctll`. After
-  editing the core, run `tools/sync-vendor.sh` (copies byte-identical into the four format repos),
-  verify with `diff -rq`, then regenerate each `single-header/` via quom. **Never edit vendored
-  copies** in the format repos directly.
+- **Consumers pull via SUBMODULE:** this repo is the source of truth for `include/ctlark` +
+  `include/ctll`; the format repos and compile-time-python pin it as a git submodule at
+  `external/compile-time-lark`. After editing the core: commit, **push**, then run
+  `tools/sync-vendor.sh` (fast-forwards + stages each consumer's submodule gitlink); build each
+  consumer (compiling IS the test), regenerate its `single-header/`, and commit the gitlink there.
+  **Never edit the submodule checkout** inside a consumer.
 - **Grammar is data:** editing `include/ctlark/lark.gram` requires regenerating `lark.hpp` with
   `make regrammar` (needs Tablewright + python3 + the `lark` package). Do not hand-edit `lark.hpp`.
   Tablewright is the open replacement for CTRE's closed desatomat tool.
