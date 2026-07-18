@@ -20,7 +20,7 @@ if ! git -C "$here" merge-base --is-ancestor "$want" "$(git -C "$here" rev-parse
 fi
 
 status=0
-for p in compile-time-json compile-time-json5 compile-time-yaml compile-time-xml compile-time-html compile-time-python; do
+for p in compile-time-json compile-time-json5 compile-time-yaml compile-time-xml compile-time-html compile-time-javascript compile-time-python; do
 	sub="$parent/$p/external/compile-time-lark"
 	if [ ! -e "$sub/.git" ]; then
 		echo "skip: $p (no external/compile-time-lark submodule)" >&2
