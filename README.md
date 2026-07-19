@@ -76,12 +76,10 @@ Four layers, each feeding the next, all during compilation:
    grammar.
 
 2. **The AST is lowered to `constexpr` tables**
-   ([`compile.hpp`](include/ctlark/compile.hpp)): quantifiers, groups
-   and alternations desugar into synthetic spliced rules (a plain
-   CFG); string literals become keyword terminals (merged with a
-   terminal defined as the same literal, so `"let"` and `LET: "let"`
-   are one token); every terminal pattern compiles to a Thompson NFA
-   over bytes.
+   ([`compile.hpp`](include/ctlark/compile.hpp)):
+   - quantifiers, groups and alternations desugar into synthetic spliced rules (a plain CFG)
+   - string literals become keyword terminals (merged with a terminal defined as the same literal, so `"let"` and `LET: "let"` are one token)
+   - every terminal pattern compiles to a Thompson NFA over bytes
 
 3. **The input is lexed and parsed as values**
    ([`earley.hpp`](include/ctlark/earley.hpp)): all terminal NFAs run
@@ -136,10 +134,11 @@ grammar errors): `%declare`, `%override`, `%extend`, rule templates
 references inside terminals, and in regexes: anchors, lookarounds,
 lazy quantifiers and backreferences.
 
-**Documented divergences from lark:** ambiguous
-grammars yield one deterministic derivation (first-listed alternative,
-longest-first splits) instead of a forest; `[x]` is plain `x?` (no
-`maybe_placeholders`); rule priorities are parsed but not used.
+**Documented divergences from lark:**
+
+- ambiguous grammars yield one deterministic derivation (first-listed alternative, longest-first splits) instead of a forest
+- `[x]` is plain `x?` (no `maybe_placeholders`)
+- rule priorities are parsed but not used
 
 ## API
 
