@@ -1384,6 +1384,7 @@ struct lark_grammar {
 	struct rx_flags {};
 	struct rx_group_first {};
 	struct rx_group_open {};
+	struct rx_group_quest {};
 	struct skip {};
 	struct statement {};
 	struct statement_i {};
@@ -1450,6 +1451,8 @@ struct lark_grammar {
 	struct new_branch: ctll::action {};
 	struct open_class: ctll::action {};
 	struct open_group: ctll::action {};
+	struct open_look_neg: ctll::action {};
+	struct open_look_pos: ctll::action {};
 	struct open_maybe: ctll::action {};
 	struct open_regex: ctll::action {};
 	struct push_esc_char: ctll::action {};
@@ -1526,6 +1529,7 @@ struct lark_grammar {
 	using rx_char = ctll::neg_set<'\x0A','$','\x28','\x29','*','+','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
 	using lbrace = ctll::term<'\x7B'>;
 	using set_18 = ctll::set<'\x28','\x29','*','+','.','/','[','\\','\x7B','|'>;
+	using eq = ctll::term<'='>;
 	using rbrace = ctll::term<'\x7D'>;
 	using comma = ctll::term<','>;
 	using w = ctll::term<'w'>;
@@ -1786,9 +1790,13 @@ struct lark_grammar {
 	static constexpr auto rule(rx_atoms, backslash) -> ctll::push<ctll::anything, rx_escape>;
 	static constexpr auto rule(rx_atoms, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
 
-	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, colon, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, rx_group_quest>;
 	static constexpr auto rule(rx_group_open, set_18) -> ctll::push<open_group, new_branch, rx_group_first>;
 	static constexpr auto rule(rx_group_open, rx_char) -> ctll::push<open_group, new_branch, rx_group_first>;
+
+	static constexpr auto rule(rx_group_quest, colon) -> ctll::push<ctll::anything, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, eq) -> ctll::push<ctll::anything, open_look_pos, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, excl) -> ctll::push<ctll::anything, open_look_neg, new_branch, rx_atoms>;
 
 	static constexpr auto rule(rx_group_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
 	static constexpr auto rule(rx_group_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
@@ -2130,7 +2138,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -2274,6 +2284,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -2543,6 +2569,7 @@ struct lark_grammar {
 	struct rx_flags {};
 	struct rx_group_first {};
 	struct rx_group_open {};
+	struct rx_group_quest {};
 	struct skip {};
 	struct statement {};
 	struct statement_i {};
@@ -2609,6 +2636,8 @@ struct lark_grammar {
 	struct new_branch: ctll::action {};
 	struct open_class: ctll::action {};
 	struct open_group: ctll::action {};
+	struct open_look_neg: ctll::action {};
+	struct open_look_pos: ctll::action {};
 	struct open_maybe: ctll::action {};
 	struct open_regex: ctll::action {};
 	struct push_esc_char: ctll::action {};
@@ -2685,6 +2714,7 @@ struct lark_grammar {
 	using rx_char = ctll::neg_set<'\x0A','$','\x28','\x29','*','+','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
 	using lbrace = ctll::term<'\x7B'>;
 	using set_18 = ctll::set<'\x28','\x29','*','+','.','/','[','\\','\x7B','|'>;
+	using eq = ctll::term<'='>;
 	using rbrace = ctll::term<'\x7D'>;
 	using comma = ctll::term<','>;
 	using w = ctll::term<'w'>;
@@ -2945,9 +2975,13 @@ struct lark_grammar {
 	static constexpr auto rule(rx_atoms, backslash) -> ctll::push<ctll::anything, rx_escape>;
 	static constexpr auto rule(rx_atoms, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
 
-	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, colon, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, rx_group_quest>;
 	static constexpr auto rule(rx_group_open, set_18) -> ctll::push<open_group, new_branch, rx_group_first>;
 	static constexpr auto rule(rx_group_open, rx_char) -> ctll::push<open_group, new_branch, rx_group_first>;
+
+	static constexpr auto rule(rx_group_quest, colon) -> ctll::push<ctll::anything, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, eq) -> ctll::push<ctll::anything, open_look_pos, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, excl) -> ctll::push<ctll::anything, open_look_neg, new_branch, rx_atoms>;
 
 	static constexpr auto rule(rx_group_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
 	static constexpr auto rule(rx_group_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;
@@ -3229,7 +3263,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -3373,6 +3409,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -3755,6 +3807,8 @@ struct m_bang { };                                     // ! before a rule name
 struct m_cond { };                                     // ? before a rule name
 struct bmark { };                                      // start of a branch (alternative)
 struct gmark { };                                      // ( group
+struct pamark { };                                     // (?= positive lookahead
+struct namark { };                                     // (?! negative lookahead
 struct mmark { };                                      // [ maybe
 struct xmark { };                                      // / regex
 struct cmark { };                                      // [ character class
@@ -3797,6 +3851,8 @@ template <typename N> struct is_expr<ast::term_ref<N>> : std::true_type { };
 template <typename E> struct is_expr<ast::ci<E>> : std::true_type { };
 template <typename E> struct is_expr<ast::dotall<E>> : std::true_type { };
 template <typename E> struct is_expr<ast::rx<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::plook<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::nlook<E>> : std::true_type { };
 
 template <typename T> struct is_branch : std::false_type { };
 template <typename S, typename A> struct is_branch<ast::branch<S, A>> : std::true_type { };
@@ -3949,6 +4005,10 @@ constexpr auto close_scope_gathered(ctll::list<branch_pack<Bs...>, Found, Ts...>
 			return ctll::list<ast::opt<decltype(expr)>, Ts...>{};
 		} else if constexpr (std::is_same_v<Marker, mk::xmark>) {
 			return ctll::list<ast::rx<decltype(expr)>, Ts...>{};
+		} else if constexpr (std::is_same_v<Marker, mk::pamark>) {
+			return ctll::list<ast::plook<decltype(expr)>, Ts...>{};
+		} else if constexpr (std::is_same_v<Marker, mk::namark>) {
+			return ctll::list<ast::nlook<decltype(expr)>, Ts...>{};
 		} else {
 			return ctll::list<decltype(expr), Ts...>{};
 		}
@@ -4275,10 +4335,41 @@ struct lark_actions {
 			return context{ctll::push_front(mk::xmark{}, normalized)};
 		}
 	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_look_pos, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::pamark{}, normalized)};
+		}
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_look_neg, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::namark{}, normalized)};
+		}
+	}
 
 	template <auto V, typename... Ts>
 	static constexpr auto apply(lark_grammar::close_group, ctll::term<V>, context<ctll::list<Ts...>>) {
-		return wrap(detail::close_scope<mk::gmark, false>(ctll::list<Ts...>{}));
+		// `)` closes whichever group kind is nearest: a plain group or a
+		// (?=/(?!) lookahead. Mismatched markers reject cleanly, so try
+		// each; close_scope wraps by the matched marker (group/plook/nlook).
+		auto g = detail::close_scope<mk::gmark, false>(ctll::list<Ts...>{});
+		if constexpr (!std::is_same_v<decltype(g), ctll::reject>) {
+			return wrap(g);
+		} else {
+			auto pa = detail::close_scope<mk::pamark, false>(ctll::list<Ts...>{});
+			if constexpr (!std::is_same_v<decltype(pa), ctll::reject>) {
+				return wrap(pa);
+			} else {
+				return wrap(detail::close_scope<mk::namark, false>(ctll::list<Ts...>{}));
+			}
+		}
 	}
 	template <auto V, typename... Ts>
 	static constexpr auto apply(lark_grammar::close_maybe, ctll::term<V>, context<ctll::list<Ts...>>) {
@@ -4679,7 +4770,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -4823,6 +4916,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -5043,7 +5152,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -5187,6 +5298,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -5508,6 +5635,14 @@ struct cedge {
 	bool eps;
 	mask256 mask;
 	int next; // next edge of the same state
+	// zero-width lookahead assertion (0 = none, 1 = positive, 2 =
+	// negative): an eps edge crossable only when the sub-NFA rooted at
+	// assert_start [.. assert_accept] matches (pos) / fails (neg) at the
+	// current input offset. The sub-NFA states live in the same pool but
+	// are reachable ONLY through this evaluation, never via real edges.
+	int assert_kind = 0;
+	int assert_start = -1;
+	int assert_accept = -1;
 };
 
 struct nfa_frag {
@@ -5943,6 +6078,8 @@ template <size_t N> struct grammar_tables {
 				return;
 			case pk::rx:
 			case pk::dotall:
+			case pk::plook:
+			case pk::nlook:
 			case pk::range:
 			case pk::any:
 			case pk::chr:
@@ -6074,6 +6211,20 @@ template <size_t N> struct grammar_tables {
 			return;
 		}
 		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+	// a zero-width assertion edge (kind 1 = positive, 2 = negative)
+	constexpr void add_assert_edge(int from, int to, int kind, int a_start,
+	                               int a_accept) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		cedge e{to, true, mask256{}, state_first_edge[from]};
+		e.assert_kind = kind;
+		e.assert_start = a_start;
+		e.assert_accept = a_accept;
+		edges[edge_count] = e;
 		state_first_edge[from] = edge_count++;
 	}
 
@@ -6241,6 +6392,17 @@ template <size_t N> struct grammar_tables {
 				return emit_nfa(n.child, ci, true, depth + 1);
 			case pk::rx:
 				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::plook:
+			case pk::nlook: {
+				// build the inner sub-NFA (its states join the pool but
+				// are entered only by the lexer's assertion probe), then a
+				// zero-width edge gated on that probe
+				const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
+				const int in = new_state();
+				const int out = new_state();
+				add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in, inner.out);
+				return nfa_frag{in, out};
+			}
 			case pk::tref: {
 				const int t = n.a;
 				if (syms[t].pattern < 0) {
@@ -6448,7 +6610,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -6592,6 +6756,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -6812,7 +6992,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -6956,6 +7138,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -7277,6 +7475,14 @@ struct cedge {
 	bool eps;
 	mask256 mask;
 	int next; // next edge of the same state
+	// zero-width lookahead assertion (0 = none, 1 = positive, 2 =
+	// negative): an eps edge crossable only when the sub-NFA rooted at
+	// assert_start [.. assert_accept] matches (pos) / fails (neg) at the
+	// current input offset. The sub-NFA states live in the same pool but
+	// are reachable ONLY through this evaluation, never via real edges.
+	int assert_kind = 0;
+	int assert_start = -1;
+	int assert_accept = -1;
 };
 
 struct nfa_frag {
@@ -7712,6 +7918,8 @@ template <size_t N> struct grammar_tables {
 				return;
 			case pk::rx:
 			case pk::dotall:
+			case pk::plook:
+			case pk::nlook:
 			case pk::range:
 			case pk::any:
 			case pk::chr:
@@ -7843,6 +8051,20 @@ template <size_t N> struct grammar_tables {
 			return;
 		}
 		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+	// a zero-width assertion edge (kind 1 = positive, 2 = negative)
+	constexpr void add_assert_edge(int from, int to, int kind, int a_start,
+	                               int a_accept) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		cedge e{to, true, mask256{}, state_first_edge[from]};
+		e.assert_kind = kind;
+		e.assert_start = a_start;
+		e.assert_accept = a_accept;
+		edges[edge_count] = e;
 		state_first_edge[from] = edge_count++;
 	}
 
@@ -8010,6 +8232,17 @@ template <size_t N> struct grammar_tables {
 				return emit_nfa(n.child, ci, true, depth + 1);
 			case pk::rx:
 				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::plook:
+			case pk::nlook: {
+				// build the inner sub-NFA (its states join the pool but
+				// are entered only by the lexer's assertion probe), then a
+				// zero-width edge gated on that probe
+				const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
+				const int in = new_state();
+				const int out = new_state();
+				add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in, inner.out);
+				return nfa_frag{in, out};
+			}
 			case pk::tref: {
 				const int t = n.a;
 				if (syms[t].pattern < 0) {
@@ -8302,6 +8535,56 @@ struct null_tracer {
 };
 
 // the interleaved pipeline: close a set, lex among expected terminals,
+// zero-width lookahead probe: does the sub-NFA [start..accept] match a
+// prefix of `in` beginning at `offset`? A parallel NFA sub-simulation
+// (its own state set), recursive for nested lookahead, depth-bounded.
+template <typename GT>
+constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_view in,
+                               size_t offset, int depth) noexcept {
+	if (depth > 16) { return false; }
+	bool acur[static_cast<size_t>(GT::lim::states)]{};
+	bool anxt[static_cast<size_t>(GT::lim::states)]{};
+	acur[start] = true;
+	size_t p = offset;
+	while (true) {
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!acur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps || acur[g.edges[e].to]) { continue; }
+					if (g.edges[e].assert_kind != 0) {
+						const bool inner = assertion_holds(g, g.edges[e].assert_start,
+						                                   g.edges[e].assert_accept, in, p,
+						                                   depth + 1);
+						if ((g.edges[e].assert_kind == 1) != inner) { continue; }
+					}
+					acur[g.edges[e].to] = true;
+					grew = true;
+				}
+			}
+		}
+		if (acur[accept]) { return true; }
+		if (p >= in.size()) { return false; }
+		const int c = static_cast<unsigned char>(in[p]);
+		bool any = false;
+		for (int s = 0; s < g.state_count; ++s) { anxt[s] = false; }
+		for (int s = 0; s < g.state_count; ++s) {
+			if (!acur[s]) { continue; }
+			for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+				if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+					anxt[g.edges[e].to] = true;
+					any = true;
+				}
+			}
+		}
+		if (!any) { return false; }
+		for (int s = 0; s < g.state_count; ++s) { acur[s] = anxt[s]; }
+		++p;
+	}
+}
+
 // scan, repeat
 template <typename GT, size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
@@ -8362,10 +8645,19 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 					for (int s = 0; s < g.state_count; ++s) {
 						if (!cur[s]) { continue; }
 						for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-							if (g.edges[e].eps && !cur[g.edges[e].to]) {
-								cur[g.edges[e].to] = true;
-								grew = true;
+							if (!g.edges[e].eps || cur[g.edges[e].to]) { continue; }
+							if (g.edges[e].assert_kind != 0) {
+								// evaluate the zero-width assertion at the
+								// current offset (pos + len); positive edges
+								// cross when the inner matches, negative when
+								// it does not
+								const bool inner = assertion_holds(
+								    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
+								    pos + static_cast<size_t>(len), 0);
+								if ((g.edges[e].assert_kind == 1) != inner) { continue; }
 							}
+							cur[g.edges[e].to] = true;
+							grew = true;
 						}
 					}
 				}
@@ -9321,7 +9613,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -9465,6 +9759,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -9685,7 +9995,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -9829,6 +10141,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -10150,6 +10478,14 @@ struct cedge {
 	bool eps;
 	mask256 mask;
 	int next; // next edge of the same state
+	// zero-width lookahead assertion (0 = none, 1 = positive, 2 =
+	// negative): an eps edge crossable only when the sub-NFA rooted at
+	// assert_start [.. assert_accept] matches (pos) / fails (neg) at the
+	// current input offset. The sub-NFA states live in the same pool but
+	// are reachable ONLY through this evaluation, never via real edges.
+	int assert_kind = 0;
+	int assert_start = -1;
+	int assert_accept = -1;
 };
 
 struct nfa_frag {
@@ -10585,6 +10921,8 @@ template <size_t N> struct grammar_tables {
 				return;
 			case pk::rx:
 			case pk::dotall:
+			case pk::plook:
+			case pk::nlook:
 			case pk::range:
 			case pk::any:
 			case pk::chr:
@@ -10716,6 +11054,20 @@ template <size_t N> struct grammar_tables {
 			return;
 		}
 		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+	// a zero-width assertion edge (kind 1 = positive, 2 = negative)
+	constexpr void add_assert_edge(int from, int to, int kind, int a_start,
+	                               int a_accept) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		cedge e{to, true, mask256{}, state_first_edge[from]};
+		e.assert_kind = kind;
+		e.assert_start = a_start;
+		e.assert_accept = a_accept;
+		edges[edge_count] = e;
 		state_first_edge[from] = edge_count++;
 	}
 
@@ -10883,6 +11235,17 @@ template <size_t N> struct grammar_tables {
 				return emit_nfa(n.child, ci, true, depth + 1);
 			case pk::rx:
 				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::plook:
+			case pk::nlook: {
+				// build the inner sub-NFA (its states join the pool but
+				// are entered only by the lexer's assertion probe), then a
+				// zero-width edge gated on that probe
+				const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
+				const int in = new_state();
+				const int out = new_state();
+				add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in, inner.out);
+				return nfa_frag{in, out};
+			}
 			case pk::tref: {
 				const int t = n.a;
 				if (syms[t].pattern < 0) {
@@ -11175,6 +11538,56 @@ struct null_tracer {
 };
 
 // the interleaved pipeline: close a set, lex among expected terminals,
+// zero-width lookahead probe: does the sub-NFA [start..accept] match a
+// prefix of `in` beginning at `offset`? A parallel NFA sub-simulation
+// (its own state set), recursive for nested lookahead, depth-bounded.
+template <typename GT>
+constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_view in,
+                               size_t offset, int depth) noexcept {
+	if (depth > 16) { return false; }
+	bool acur[static_cast<size_t>(GT::lim::states)]{};
+	bool anxt[static_cast<size_t>(GT::lim::states)]{};
+	acur[start] = true;
+	size_t p = offset;
+	while (true) {
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!acur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps || acur[g.edges[e].to]) { continue; }
+					if (g.edges[e].assert_kind != 0) {
+						const bool inner = assertion_holds(g, g.edges[e].assert_start,
+						                                   g.edges[e].assert_accept, in, p,
+						                                   depth + 1);
+						if ((g.edges[e].assert_kind == 1) != inner) { continue; }
+					}
+					acur[g.edges[e].to] = true;
+					grew = true;
+				}
+			}
+		}
+		if (acur[accept]) { return true; }
+		if (p >= in.size()) { return false; }
+		const int c = static_cast<unsigned char>(in[p]);
+		bool any = false;
+		for (int s = 0; s < g.state_count; ++s) { anxt[s] = false; }
+		for (int s = 0; s < g.state_count; ++s) {
+			if (!acur[s]) { continue; }
+			for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+				if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+					anxt[g.edges[e].to] = true;
+					any = true;
+				}
+			}
+		}
+		if (!any) { return false; }
+		for (int s = 0; s < g.state_count; ++s) { acur[s] = anxt[s]; }
+		++p;
+	}
+}
+
 // scan, repeat
 template <typename GT, size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
@@ -11235,10 +11648,19 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 					for (int s = 0; s < g.state_count; ++s) {
 						if (!cur[s]) { continue; }
 						for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-							if (g.edges[e].eps && !cur[g.edges[e].to]) {
-								cur[g.edges[e].to] = true;
-								grew = true;
+							if (!g.edges[e].eps || cur[g.edges[e].to]) { continue; }
+							if (g.edges[e].assert_kind != 0) {
+								// evaluate the zero-width assertion at the
+								// current offset (pos + len); positive edges
+								// cross when the inner matches, negative when
+								// it does not
+								const bool inner = assertion_holds(
+								    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
+								    pos + static_cast<size_t>(len), 0);
+								if ((g.edges[e].assert_kind == 1) != inner) { continue; }
 							}
+							cur[g.edges[e].to] = true;
+							grew = true;
 						}
 					}
 				}
@@ -12622,7 +13044,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -12766,6 +13190,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -12986,7 +13426,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -13130,6 +13572,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}
@@ -13451,6 +13909,14 @@ struct cedge {
 	bool eps;
 	mask256 mask;
 	int next; // next edge of the same state
+	// zero-width lookahead assertion (0 = none, 1 = positive, 2 =
+	// negative): an eps edge crossable only when the sub-NFA rooted at
+	// assert_start [.. assert_accept] matches (pos) / fails (neg) at the
+	// current input offset. The sub-NFA states live in the same pool but
+	// are reachable ONLY through this evaluation, never via real edges.
+	int assert_kind = 0;
+	int assert_start = -1;
+	int assert_accept = -1;
 };
 
 struct nfa_frag {
@@ -13886,6 +14352,8 @@ template <size_t N> struct grammar_tables {
 				return;
 			case pk::rx:
 			case pk::dotall:
+			case pk::plook:
+			case pk::nlook:
 			case pk::range:
 			case pk::any:
 			case pk::chr:
@@ -14017,6 +14485,20 @@ template <size_t N> struct grammar_tables {
 			return;
 		}
 		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+	// a zero-width assertion edge (kind 1 = positive, 2 = negative)
+	constexpr void add_assert_edge(int from, int to, int kind, int a_start,
+	                               int a_accept) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		cedge e{to, true, mask256{}, state_first_edge[from]};
+		e.assert_kind = kind;
+		e.assert_start = a_start;
+		e.assert_accept = a_accept;
+		edges[edge_count] = e;
 		state_first_edge[from] = edge_count++;
 	}
 
@@ -14184,6 +14666,17 @@ template <size_t N> struct grammar_tables {
 				return emit_nfa(n.child, ci, true, depth + 1);
 			case pk::rx:
 				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::plook:
+			case pk::nlook: {
+				// build the inner sub-NFA (its states join the pool but
+				// are entered only by the lexer's assertion probe), then a
+				// zero-width edge gated on that probe
+				const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
+				const int in = new_state();
+				const int out = new_state();
+				add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in, inner.out);
+				return nfa_frag{in, out};
+			}
 			case pk::tref: {
 				const int t = n.a;
 				if (syms[t].pattern < 0) {
@@ -14476,6 +14969,56 @@ struct null_tracer {
 };
 
 // the interleaved pipeline: close a set, lex among expected terminals,
+// zero-width lookahead probe: does the sub-NFA [start..accept] match a
+// prefix of `in` beginning at `offset`? A parallel NFA sub-simulation
+// (its own state set), recursive for nested lookahead, depth-bounded.
+template <typename GT>
+constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_view in,
+                               size_t offset, int depth) noexcept {
+	if (depth > 16) { return false; }
+	bool acur[static_cast<size_t>(GT::lim::states)]{};
+	bool anxt[static_cast<size_t>(GT::lim::states)]{};
+	acur[start] = true;
+	size_t p = offset;
+	while (true) {
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!acur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps || acur[g.edges[e].to]) { continue; }
+					if (g.edges[e].assert_kind != 0) {
+						const bool inner = assertion_holds(g, g.edges[e].assert_start,
+						                                   g.edges[e].assert_accept, in, p,
+						                                   depth + 1);
+						if ((g.edges[e].assert_kind == 1) != inner) { continue; }
+					}
+					acur[g.edges[e].to] = true;
+					grew = true;
+				}
+			}
+		}
+		if (acur[accept]) { return true; }
+		if (p >= in.size()) { return false; }
+		const int c = static_cast<unsigned char>(in[p]);
+		bool any = false;
+		for (int s = 0; s < g.state_count; ++s) { anxt[s] = false; }
+		for (int s = 0; s < g.state_count; ++s) {
+			if (!acur[s]) { continue; }
+			for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+				if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+					anxt[g.edges[e].to] = true;
+					any = true;
+				}
+			}
+		}
+		if (!any) { return false; }
+		for (int s = 0; s < g.state_count; ++s) { acur[s] = anxt[s]; }
+		++p;
+	}
+}
+
 // scan, repeat
 template <typename GT, size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
@@ -14536,10 +15079,19 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 					for (int s = 0; s < g.state_count; ++s) {
 						if (!cur[s]) { continue; }
 						for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-							if (g.edges[e].eps && !cur[g.edges[e].to]) {
-								cur[g.edges[e].to] = true;
-								grew = true;
+							if (!g.edges[e].eps || cur[g.edges[e].to]) { continue; }
+							if (g.edges[e].assert_kind != 0) {
+								// evaluate the zero-width assertion at the
+								// current offset (pos + len); positive edges
+								// cross when the inner matches, negative when
+								// it does not
+								const bool inner = assertion_holds(
+								    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
+								    pos + static_cast<size_t>(len), 0);
+								if ((g.edges[e].assert_kind == 1) != inner) { continue; }
 							}
+							cur[g.edges[e].to] = true;
+							grew = true;
 						}
 					}
 				}

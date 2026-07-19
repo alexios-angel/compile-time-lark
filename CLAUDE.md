@@ -69,8 +69,15 @@ Constexpr Earley needs a **huge budget**; the Makefile sets it (gcc:
   consumer (compiling IS the test), regenerate its `single-header/`, and commit the gitlink there.
   **Never edit the submodule checkout** inside a consumer.
 - **Grammar is data:** editing `include/ctlark/lark.gram` requires regenerating `lark.hpp` with
-  `make regrammar` (needs Tablewright + python3 + the `lark` package). Do not hand-edit `lark.hpp`.
-  Tablewright is the open replacement for CTRE's closed desatomat tool.
+  `make regrammar` (needs Tablewright + python3 + the `lark` package; run as
+  `PYTHONPATH=<tablewright-repo> make regrammar TABLEWRIGHT="python3 -m tablewright"`). Do not
+  hand-edit `lark.hpp`. Tablewright is the open replacement for CTRE's closed desatomat tool.
+- **Zero-width lookahead:** terminal regexes support `(?=...)`/`(?!...)`. Terminals compile to a
+  Thompson NFA (compile.hpp `emit_nfa`) simulated by the lexer (earley.hpp); a lookahead is an
+  assertion edge (cedge.assert_kind) the epsilon-closure gates via `assertion_holds` (a nested
+  sub-NFA run at the current offset). Adding an AST node here means: pk opcode + emit node
+  (ast.hpp), an `is_expr<>` entry (actions.hpp — MISSING it silently breaks the fold), and every
+  no-default `switch(pk)` (compile.hpp).
 - **single-header:** `make single-header` (needs `quom`); prepends `LICENSE`. Generated — don't edit.
 - **Attribution:** preserve `NOTICE`/`LICENSE` — CTLL is Hana Dusíková's (CTRE, via the notre fork);
   the Lark grammar language and tree model are lark's (Erez Shinan / lark-parser). Apache-2.0 w/ LLVM

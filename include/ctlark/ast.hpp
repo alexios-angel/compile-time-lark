@@ -39,7 +39,9 @@ enum class pk : unsigned char {
 	tref,      // terminal reference, a = symbol id
 	ci,        // one child, match case-insensitively
 	dotall,    // one child, any also matches newline
-	rx         // one child, provenance: came from a /regex/ literal
+	rx,        // one child, provenance: came from a /regex/ literal
+	plook,     // one child, positive lookahead (?=...): zero-width
+	nlook      // one child, negative lookahead (?!...): zero-width
 };
 
 // --- expression nodes
@@ -183,6 +185,22 @@ template <typename E> struct dotall {
 template <typename E> struct rx {
 	template <typename B> static constexpr int emit(B & b) {
 		const int self = b.add(pk::rx);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+
+// (?=...) / (?!...): a zero-width assertion wrapping one sub-expression
+template <typename E> struct plook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::plook);
+		b.link(self, -1, E::emit(b));
+		return self;
+	}
+};
+template <typename E> struct nlook {
+	template <typename B> static constexpr int emit(B & b) {
+		const int self = b.add(pk::nlook);
 		b.link(self, -1, E::emit(b));
 		return self;
 	}

@@ -284,6 +284,28 @@ static_assert(rx::matches<"1.a">);
 static_assert(!rx::matches<"dxy">);
 static_assert(!rx::matches<"1_a">);
 
+// zero-width negative lookahead (?!...): 'a', then (assert next is not
+// 'b'), then any char - the template-literal `\$(?!\{)` idiom in the
+// small.
+static constexpr ctll::fixed_string nla_grammar = R"x(
+start: T+
+T: /a(?!b)./
+)x";
+using nla = ctlark::lark<nla_grammar>;
+static_assert(nla::valid);
+static_assert(nla::matches<"ac">);   // a, next(c) != b, . = c
+static_assert(!nla::matches<"ab">);  // a, next(b) == b -> assertion fails
+
+// positive lookahead (?=...): a digit that IS followed by 'x', then x
+static constexpr ctll::fixed_string pla_grammar = R"x(
+start: T+
+T: /\d(?=x)x/
+)x";
+using pla = ctlark::lark<pla_grammar>;
+static_assert(pla::valid);
+static_assert(pla::matches<"5x">);
+static_assert(!pla::matches<"5y">);
+
 // case-insensitive negated classes: the closure applies to the
 // members before the complement, so [^a]i excludes both cases
 static constexpr ctll::fixed_string cin_grammar = R"(

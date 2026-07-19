@@ -44,6 +44,7 @@ quest={?}
 uscore={_}
 percent={%}
 colon={:}
+eq={=}
 dot={.}
 minus={-}
 gt={>}
@@ -325,10 +326,15 @@ rx_atoms->lbrace,<ws>,<number>,<rx_brace>
 rx_atoms->backslash,<rx_escape>
 rx_atoms->slash,[close_regex],<rx_flags>
 
-# (?: opens a plain group; other (?... forms are unsupported. A bare
-# ( cannot be followed by a quantifier, so ? always introduces ?:
-rx_group_open->quest,colon,[open_group],[new_branch],<rx_atoms>
+# (? introduces a special group: (?: plain non-capturing, (?= positive
+# lookahead, (?! negative lookahead. A bare ( cannot be followed by a
+# quantifier, so ? here always begins one of these three forms.
+rx_group_open->quest,<rx_group_quest>
 rx_group_open->[open_group],[new_branch],<rx_group_first>
+
+rx_group_quest->colon,[open_group],[new_branch],<rx_atoms>
+rx_group_quest->eq,[open_look_pos],[new_branch],<rx_atoms>
+rx_group_quest->excl,[open_look_neg],[new_branch],<rx_atoms>
 
 rx_group_first->rx_char,[rx_push_char],<rx_atoms>
 rx_group_first->dot,[rx_dot],<rx_atoms>

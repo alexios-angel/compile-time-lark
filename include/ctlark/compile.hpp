@@ -148,6 +148,14 @@ struct cedge {
 	bool eps;
 	mask256 mask;
 	int next; // next edge of the same state
+	// zero-width lookahead assertion (0 = none, 1 = positive, 2 =
+	// negative): an eps edge crossable only when the sub-NFA rooted at
+	// assert_start [.. assert_accept] matches (pos) / fails (neg) at the
+	// current input offset. The sub-NFA states live in the same pool but
+	// are reachable ONLY through this evaluation, never via real edges.
+	int assert_kind = 0;
+	int assert_start = -1;
+	int assert_accept = -1;
 };
 
 struct nfa_frag {
@@ -583,6 +591,8 @@ template <size_t N> struct grammar_tables {
 				return;
 			case pk::rx:
 			case pk::dotall:
+			case pk::plook:
+			case pk::nlook:
 			case pk::range:
 			case pk::any:
 			case pk::chr:
@@ -714,6 +724,20 @@ template <size_t N> struct grammar_tables {
 			return;
 		}
 		edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
+		state_first_edge[from] = edge_count++;
+	}
+	// a zero-width assertion edge (kind 1 = positive, 2 = negative)
+	constexpr void add_assert_edge(int from, int to, int kind, int a_start,
+	                               int a_accept) noexcept {
+		if (edge_count >= lim::edges) {
+			fail("ctlark: terminal patterns too large (edges)");
+			return;
+		}
+		cedge e{to, true, mask256{}, state_first_edge[from]};
+		e.assert_kind = kind;
+		e.assert_start = a_start;
+		e.assert_accept = a_accept;
+		edges[edge_count] = e;
 		state_first_edge[from] = edge_count++;
 	}
 
@@ -881,6 +905,17 @@ template <size_t N> struct grammar_tables {
 				return emit_nfa(n.child, ci, true, depth + 1);
 			case pk::rx:
 				return emit_nfa(n.child, ci, dot, depth + 1);
+			case pk::plook:
+			case pk::nlook: {
+				// build the inner sub-NFA (its states join the pool but
+				// are entered only by the lexer's assertion probe), then a
+				// zero-width edge gated on that probe
+				const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
+				const int in = new_state();
+				const int out = new_state();
+				add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in, inner.out);
+				return nfa_frag{in, out};
+			}
 			case pk::tref: {
 				const int t = n.a;
 				if (syms[t].pattern < 0) {

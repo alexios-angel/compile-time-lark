@@ -36,6 +36,8 @@ struct m_bang { };                                     // ! before a rule name
 struct m_cond { };                                     // ? before a rule name
 struct bmark { };                                      // start of a branch (alternative)
 struct gmark { };                                      // ( group
+struct pamark { };                                     // (?= positive lookahead
+struct namark { };                                     // (?! negative lookahead
 struct mmark { };                                      // [ maybe
 struct xmark { };                                      // / regex
 struct cmark { };                                      // [ character class
@@ -78,6 +80,8 @@ template <typename N> struct is_expr<ast::term_ref<N>> : std::true_type { };
 template <typename E> struct is_expr<ast::ci<E>> : std::true_type { };
 template <typename E> struct is_expr<ast::dotall<E>> : std::true_type { };
 template <typename E> struct is_expr<ast::rx<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::plook<E>> : std::true_type { };
+template <typename E> struct is_expr<ast::nlook<E>> : std::true_type { };
 
 template <typename T> struct is_branch : std::false_type { };
 template <typename S, typename A> struct is_branch<ast::branch<S, A>> : std::true_type { };
@@ -230,6 +234,10 @@ constexpr auto close_scope_gathered(ctll::list<branch_pack<Bs...>, Found, Ts...>
 			return ctll::list<ast::opt<decltype(expr)>, Ts...>{};
 		} else if constexpr (std::is_same_v<Marker, mk::xmark>) {
 			return ctll::list<ast::rx<decltype(expr)>, Ts...>{};
+		} else if constexpr (std::is_same_v<Marker, mk::pamark>) {
+			return ctll::list<ast::plook<decltype(expr)>, Ts...>{};
+		} else if constexpr (std::is_same_v<Marker, mk::namark>) {
+			return ctll::list<ast::nlook<decltype(expr)>, Ts...>{};
 		} else {
 			return ctll::list<decltype(expr), Ts...>{};
 		}
@@ -556,10 +564,41 @@ struct lark_actions {
 			return context{ctll::push_front(mk::xmark{}, normalized)};
 		}
 	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_look_pos, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::pamark{}, normalized)};
+		}
+	}
+	template <auto V, typename... Ts>
+	static constexpr auto apply(lark_grammar::open_look_neg, ctll::term<V>, context<ctll::list<Ts...>>) {
+		auto normalized = detail::normalize(ctll::list<Ts...>{});
+		if constexpr (std::is_same_v<decltype(normalized), ctll::reject>) {
+			return ctll::reject{};
+		} else {
+			return context{ctll::push_front(mk::namark{}, normalized)};
+		}
+	}
 
 	template <auto V, typename... Ts>
 	static constexpr auto apply(lark_grammar::close_group, ctll::term<V>, context<ctll::list<Ts...>>) {
-		return wrap(detail::close_scope<mk::gmark, false>(ctll::list<Ts...>{}));
+		// `)` closes whichever group kind is nearest: a plain group or a
+		// (?=/(?!) lookahead. Mismatched markers reject cleanly, so try
+		// each; close_scope wraps by the matched marker (group/plook/nlook).
+		auto g = detail::close_scope<mk::gmark, false>(ctll::list<Ts...>{});
+		if constexpr (!std::is_same_v<decltype(g), ctll::reject>) {
+			return wrap(g);
+		} else {
+			auto pa = detail::close_scope<mk::pamark, false>(ctll::list<Ts...>{});
+			if constexpr (!std::is_same_v<decltype(pa), ctll::reject>) {
+				return wrap(pa);
+			} else {
+				return wrap(detail::close_scope<mk::namark, false>(ctll::list<Ts...>{}));
+			}
+		}
 	}
 	template <auto V, typename... Ts>
 	static constexpr auto apply(lark_grammar::close_maybe, ctll::term<V>, context<ctll::list<Ts...>>) {

@@ -71,6 +71,7 @@ struct lark_grammar {
 	struct rx_flags {};
 	struct rx_group_first {};
 	struct rx_group_open {};
+	struct rx_group_quest {};
 	struct skip {};
 	struct statement {};
 	struct statement_i {};
@@ -137,6 +138,8 @@ struct lark_grammar {
 	struct new_branch: ctll::action {};
 	struct open_class: ctll::action {};
 	struct open_group: ctll::action {};
+	struct open_look_neg: ctll::action {};
+	struct open_look_pos: ctll::action {};
 	struct open_maybe: ctll::action {};
 	struct open_regex: ctll::action {};
 	struct push_esc_char: ctll::action {};
@@ -213,6 +216,7 @@ struct lark_grammar {
 	using rx_char = ctll::neg_set<'\x0A','$','\x28','\x29','*','+','.','/','?','[','\\',']','^','\x7B','|','\x7D'>;
 	using lbrace = ctll::term<'\x7B'>;
 	using set_18 = ctll::set<'\x28','\x29','*','+','.','/','[','\\','\x7B','|'>;
+	using eq = ctll::term<'='>;
 	using rbrace = ctll::term<'\x7D'>;
 	using comma = ctll::term<','>;
 	using w = ctll::term<'w'>;
@@ -473,9 +477,13 @@ struct lark_grammar {
 	static constexpr auto rule(rx_atoms, backslash) -> ctll::push<ctll::anything, rx_escape>;
 	static constexpr auto rule(rx_atoms, slash) -> ctll::push<ctll::anything, close_regex, rx_flags>;
 
-	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, colon, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_open, quest) -> ctll::push<ctll::anything, rx_group_quest>;
 	static constexpr auto rule(rx_group_open, set_18) -> ctll::push<open_group, new_branch, rx_group_first>;
 	static constexpr auto rule(rx_group_open, rx_char) -> ctll::push<open_group, new_branch, rx_group_first>;
+
+	static constexpr auto rule(rx_group_quest, colon) -> ctll::push<ctll::anything, open_group, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, eq) -> ctll::push<ctll::anything, open_look_pos, new_branch, rx_atoms>;
+	static constexpr auto rule(rx_group_quest, excl) -> ctll::push<ctll::anything, open_look_neg, new_branch, rx_atoms>;
 
 	static constexpr auto rule(rx_group_first, rx_char) -> ctll::push<ctll::anything, rx_push_char, rx_atoms>;
 	static constexpr auto rule(rx_group_first, dot) -> ctll::push<ctll::anything, rx_dot, rx_atoms>;

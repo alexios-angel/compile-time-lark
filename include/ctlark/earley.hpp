@@ -193,6 +193,56 @@ struct null_tracer {
 };
 
 // the interleaved pipeline: close a set, lex among expected terminals,
+// zero-width lookahead probe: does the sub-NFA [start..accept] match a
+// prefix of `in` beginning at `offset`? A parallel NFA sub-simulation
+// (its own state set), recursive for nested lookahead, depth-bounded.
+template <typename GT>
+constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_view in,
+                               size_t offset, int depth) noexcept {
+	if (depth > 16) { return false; }
+	bool acur[static_cast<size_t>(GT::lim::states)]{};
+	bool anxt[static_cast<size_t>(GT::lim::states)]{};
+	acur[start] = true;
+	size_t p = offset;
+	while (true) {
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (int s = 0; s < g.state_count; ++s) {
+				if (!acur[s]) { continue; }
+				for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+					if (!g.edges[e].eps || acur[g.edges[e].to]) { continue; }
+					if (g.edges[e].assert_kind != 0) {
+						const bool inner = assertion_holds(g, g.edges[e].assert_start,
+						                                   g.edges[e].assert_accept, in, p,
+						                                   depth + 1);
+						if ((g.edges[e].assert_kind == 1) != inner) { continue; }
+					}
+					acur[g.edges[e].to] = true;
+					grew = true;
+				}
+			}
+		}
+		if (acur[accept]) { return true; }
+		if (p >= in.size()) { return false; }
+		const int c = static_cast<unsigned char>(in[p]);
+		bool any = false;
+		for (int s = 0; s < g.state_count; ++s) { anxt[s] = false; }
+		for (int s = 0; s < g.state_count; ++s) {
+			if (!acur[s]) { continue; }
+			for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
+				if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
+					anxt[g.edges[e].to] = true;
+					any = true;
+				}
+			}
+		}
+		if (!any) { return false; }
+		for (int s = 0; s < g.state_count; ++s) { acur[s] = anxt[s]; }
+		++p;
+	}
+}
+
 // scan, repeat
 template <typename GT, size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
@@ -253,10 +303,19 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 					for (int s = 0; s < g.state_count; ++s) {
 						if (!cur[s]) { continue; }
 						for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-							if (g.edges[e].eps && !cur[g.edges[e].to]) {
-								cur[g.edges[e].to] = true;
-								grew = true;
+							if (!g.edges[e].eps || cur[g.edges[e].to]) { continue; }
+							if (g.edges[e].assert_kind != 0) {
+								// evaluate the zero-width assertion at the
+								// current offset (pos + len); positive edges
+								// cross when the inner matches, negative when
+								// it does not
+								const bool inner = assertion_holds(
+								    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
+								    pos + static_cast<size_t>(len), 0);
+								if ((g.edges[e].assert_kind == 1) != inner) { continue; }
 							}
+							cur[g.edges[e].to] = true;
+							grew = true;
 						}
 					}
 				}
