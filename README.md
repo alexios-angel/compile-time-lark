@@ -74,6 +74,7 @@ Four layers, each feeding the next, all during compilation:
    *of the Lark grammar language*, the compile-time analogue of lark's
    own `lark.lark`. Semantic actions build a type-level AST of your
    grammar.
+
 2. **The AST is lowered to `constexpr` tables**
    ([`compile.hpp`](include/ctlark/compile.hpp)): quantifiers, groups
    and alternations desugar into synthetic spliced rules (a plain
@@ -81,6 +82,7 @@ Four layers, each feeding the next, all during compilation:
    terminal defined as the same literal, so `"let"` and `LET: "let"`
    are one token); every terminal pattern compiles to a Thompson NFA
    over bytes.
+
 3. **The input is lexed and parsed as values**
    ([`earley.hpp`](include/ctlark/earley.hpp)): all terminal NFAs run
    together with longest-match-wins, `%ignore`d terminals are dropped,
@@ -88,6 +90,7 @@ Four layers, each feeding the next, all during compilation:
    recognizes the token stream — every CFG, left recursion included.
    One derivation is extracted deterministically and shaped by lark's
    rules.
+
 4. **The flat result is lifted into types**
    ([`tree.hpp`](include/ctlark/tree.hpp),
    [`lift.hpp`](include/ctlark/lift.hpp)): `tree<...>`/`token<...>`
@@ -99,19 +102,25 @@ Grammar syntax:
 
 * `rule: ...` and `TERMINAL: ...` definitions, alternatives with `|`
   (continuation lines starting with `|` included), comments with `//`
+
 * atoms: `"string"` (with escapes and the `"..."i` case-insensitive
   flag), `"a".."z"` ranges, `/regex/` literals, rule and terminal
   references
+
 * quantifiers `* + ?`, repetition `x ~ 3` and `x ~ 3..5`, groups
   `( ... )`, maybes `[ ... ]`
+
 * `-> alias` on rule alternatives; terminal priorities `TERM.2:`
+
 * tree-shaping modifiers: `?rule` (inline when a single child),
   `_rule` (always inline), `!rule` (keep all tokens), `_TERMINAL`
   (filtered from trees)
+
 * `%ignore <pattern>`, `%import common.NAME [-> ALIAS]` and
   `%import common (A, B)` for a large subset of lark's `common.lark`
   (INT, SIGNED_NUMBER, ESCAPED_STRING, CNAME, WS, comments, ...) —
   reimplemented in [`common.hpp`](include/ctlark/common.hpp)
+
 * regex subset: character classes `[a-z_]`/`[^...]`, escapes
   `\w \d \s \W \D \S \n \t \r \f \xNN` and escaped punctuation, `.`,
   alternation, `(?:...)` groups, `{n}`/`{n,}`/`{n,m}`, flags `i` and
