@@ -6,6 +6,7 @@
 #include "../ctll/utilities.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #endif
 
@@ -25,7 +26,7 @@
 namespace ctlark {
 
 // what stage of a parse failed
-CTLL_EXPORT enum class error_kind : unsigned char {
+CTLL_EXPORT enum class error_kind : std::uint8_t {
 	none,             // the parse succeeded
 	bad_grammar_text, // the grammar text is not valid Lark
 	bad_grammar,      // the grammar text parsed but does not lower to usable tables
@@ -52,16 +53,16 @@ CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
 
 // a byte offset resolved to 1-based line and column
 CTLL_EXPORT struct source_position {
-	size_t offset = 0;
-	size_t line = 1;
-	size_t column = 1;
+	std::size_t offset = 0;
+	std::size_t line = 1;
+	std::size_t column = 1;
 };
 
-CTLL_EXPORT constexpr source_position locate(std::string_view text, size_t offset) noexcept {
+CTLL_EXPORT constexpr source_position locate(std::string_view text, std::size_t offset) noexcept {
 	source_position p{};
 	if (offset > text.size()) { offset = text.size(); }
 	p.offset = offset;
-	for (size_t i = 0; i < offset; ++i) {
+	for (std::size_t i = 0; i < offset; ++i) {
 		if (text[i] == '\n') {
 			++p.line;
 			p.column = 1;
@@ -79,10 +80,10 @@ CTLL_EXPORT constexpr source_position locate(std::string_view text, size_t offse
 // named terminals by name, anonymous literals by their spelling.
 CTLL_EXPORT struct error_info_t {
 	error_kind kind = error_kind::none;
-	size_t position = 0;
-	size_t line = 1;
-	size_t column = 1;
-	std::string_view expected[static_cast<size_t>(detail::expected_cap)]{};
+	std::size_t position = 0;
+	std::size_t line = 1;
+	std::size_t column = 1;
+	std::string_view expected[static_cast<std::size_t>(detail::expected_cap)]{};
 	int expected_count = 0;
 	int expected_total = 0; // > expected_count when the list was capped
 
@@ -105,7 +106,7 @@ template <typename GT> constexpr std::string_view term_display(const GT & g, int
 
 // a sink that only measures (the size pass of the render)
 struct count_sink {
-	size_t at = 0;
+	std::size_t at = 0;
 	constexpr void put(std::string_view s) noexcept {
 		at += s.size();
 	}
@@ -114,14 +115,14 @@ struct count_sink {
 	}
 };
 
-template <typename Sink> constexpr void put_uint(Sink & s, size_t v) noexcept {
+template <typename Sink> constexpr void put_uint(Sink & s, std::size_t v) noexcept {
 	char buf[20]{};
-	size_t n = 0;
+	std::size_t n = 0;
 	do {
 		buf[n++] = static_cast<char>('0' + v % 10);
 		v /= 10;
 	} while (v > 0);
-	for (size_t i = 0; i < n / 2; ++i) {
+	for (std::size_t i = 0; i < n / 2; ++i) {
 		const char t = buf[i];
 		buf[i] = buf[n - 1 - i];
 		buf[n - 1 - i] = t;
@@ -130,34 +131,34 @@ template <typename Sink> constexpr void put_uint(Sink & s, size_t v) noexcept {
 }
 
 // the line around pos, windowed so the caret is always visible
-inline constexpr size_t snippet_width = 72;
-inline constexpr size_t snippet_caret_max = 60;
+inline constexpr std::size_t snippet_width = 72;
+inline constexpr std::size_t snippet_caret_max = 60;
 
 template <typename Sink>
-constexpr void render_snippet(Sink & s, std::string_view text, size_t pos) noexcept {
+constexpr void render_snippet(Sink & s, std::string_view text, std::size_t pos) noexcept {
 	if (pos > text.size()) { pos = text.size(); }
-	size_t ls = pos;
+	std::size_t ls = pos;
 	while (ls > 0 && text[ls - 1] != '\n') { --ls; }
-	size_t le = pos;
+	std::size_t le = pos;
 	while (le < text.size() && text[le] != '\n') { ++le; }
-	size_t ws = ls;
+	std::size_t ws = ls;
 	if (pos - ws > snippet_caret_max) { ws = pos - snippet_caret_max; }
-	size_t we = le;
+	std::size_t we = le;
 	if (we - ws > snippet_width) { we = ws + snippet_width; }
 	s.put("\n  ");
-	for (size_t i = ws; i < we; ++i) {
+	for (std::size_t i = ws; i < we; ++i) {
 		const char c = text[i];
 		s.put((c == '\t' || c == '\r') ? std::string_view{" "} : text.substr(i, 1));
 	}
 	s.put("\n  ");
-	for (size_t i = ws; i < pos; ++i) { s.put(" "); }
+	for (std::size_t i = ws; i < pos; ++i) { s.put(" "); }
 	s.put("^");
 }
 
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
 template <typename GT, typename Sink>
-constexpr void render_error(Sink & s, const GT & g, error_kind kind, std::string_view text, size_t pos,
+constexpr void render_error(Sink & s, const GT & g, error_kind kind, std::string_view text, std::size_t pos,
                             const int * expected, int expected_count, int expected_total,
                             std::string_view start_rule) noexcept {
 	if (kind == error_kind::none) { return; }
@@ -220,7 +221,7 @@ constexpr void render_error(Sink & s, const GT & g, error_kind kind, std::string
 		}
 		if (expected_total > expected_count) {
 			s.put(", and ");
-			put_uint(s, static_cast<size_t>(expected_total - expected_count));
+			put_uint(s, static_cast<std::size_t>(expected_total - expected_count));
 			s.put(" more");
 		}
 	}
@@ -229,13 +230,13 @@ constexpr void render_error(Sink & s, const GT & g, error_kind kind, std::string
 // the characters of a def's fixed_string members, as string_views in
 // static storage (fixed_strings hold char32_t units carrying bytes)
 template <typename PD> struct input_text {
-	static constexpr size_t length = PD::in.size();
+	static constexpr std::size_t length = PD::in.size();
 	struct out_t {
 		char content[length + 1]{};
 	};
 	static constexpr out_t make() noexcept {
 		out_t o{};
-		for (size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(PD::in[i]); }
+		for (std::size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(PD::in[i]); }
 		return o;
 	}
 	static constexpr out_t content = make();
@@ -243,13 +244,13 @@ template <typename PD> struct input_text {
 };
 
 template <typename GD> struct grammar_text {
-	static constexpr size_t length = GD::text.size();
+	static constexpr std::size_t length = GD::text.size();
 	struct out_t {
 		char content[length + 1]{};
 	};
 	static constexpr out_t make() noexcept {
 		out_t o{};
-		for (size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(GD::text[i]); }
+		for (std::size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(GD::text[i]); }
 		return o;
 	}
 	static constexpr out_t content = make();
@@ -257,13 +258,13 @@ template <typename GD> struct grammar_text {
 };
 
 template <typename PD> struct start_text {
-	static constexpr size_t length = PD::start_name.size();
+	static constexpr std::size_t length = PD::start_name.size();
 	struct out_t {
 		char content[length + 1]{};
 	};
 	static constexpr out_t make() noexcept {
 		out_t o{};
-		for (size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(PD::start_name[i]); }
+		for (std::size_t i = 0; i < length; ++i) { o.content[i] = static_cast<char>(PD::start_name[i]); }
 		return o;
 	}
 	static constexpr out_t content = make();
@@ -300,7 +301,7 @@ template <typename PD> constexpr error_info_t error_info_of() noexcept {
 		e.column = at.column;
 	} else if constexpr (PD::def::tables.ok && PD::start_sym >= 0) {
 		if constexpr (!PD::result.ok) {
-			e.position = static_cast<size_t>(PD::result.err_pos);
+			e.position = static_cast<std::size_t>(PD::result.err_pos);
 			const source_position at = locate(input_text<PD>::view, e.position);
 			e.line = at.line;
 			e.column = at.column;
@@ -326,11 +327,11 @@ template <typename PD> struct message_storage {
 			return input_text<PD>::view;
 		}
 	}
-	static constexpr size_t pos() noexcept {
+	static constexpr std::size_t pos() noexcept {
 		if constexpr (kind == error_kind::bad_grammar_text) {
 			return PD::def::text_error_pos;
 		} else {
-			return static_cast<size_t>(PD::result.err_pos);
+			return static_cast<std::size_t>(PD::result.err_pos);
 		}
 	}
 
@@ -339,12 +340,12 @@ template <typename PD> struct message_storage {
 		             PD::result.expected_total, start_text<PD>::view);
 	}
 
-	static constexpr size_t measure() noexcept {
+	static constexpr std::size_t measure() noexcept {
 		count_sink s{};
 		render(s);
 		return s.at;
 	}
-	static constexpr size_t length = measure();
+	static constexpr std::size_t length = measure();
 	struct out_t {
 		char content[length + 1]{};
 	};

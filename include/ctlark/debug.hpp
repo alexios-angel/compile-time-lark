@@ -24,6 +24,7 @@
 
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -70,7 +71,7 @@ constexpr error_info_t info_from_result(const GT & g, const PR & pr, std::string
 	error_info_t e{};
 	if (pr.ok) { return e; }
 	e.kind = kind_from_perr(pr.err);
-	e.position = static_cast<size_t>(pr.err_pos);
+	e.position = static_cast<std::size_t>(pr.err_pos);
 	const source_position at = locate(in, e.position);
 	e.line = at.line;
 	e.column = at.column;
@@ -84,12 +85,12 @@ constexpr error_info_t info_from_result(const GT & g, const PR & pr, std::string
 
 // --- the trace log: a flat text of one line per parser event
 
-CTLL_EXPORT template <size_t Cap = 4096> struct trace_log {
+CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
 	static constexpr bool enabled = true;
-	static constexpr long no_value = -1;
+	static constexpr std::int64_t no_value = -1;
 
 	char buf[Cap]{};
-	size_t len = 0;
+	std::size_t len = 0;
 	int events = 0;
 	bool truncated = false;
 
@@ -102,13 +103,13 @@ CTLL_EXPORT template <size_t Cap = 4096> struct trace_log {
 			}
 		}
 	}
-	constexpr void put_num(long v) noexcept {
+	constexpr void put_num(std::int64_t v) noexcept {
 		if (v < 0) {
 			put("-");
 			v = -v;
 		}
 		char d[20]{};
-		size_t n = 0;
+		std::size_t n = 0;
 		do {
 			d[n++] = static_cast<char>('0' + v % 10);
 			v /= 10;
@@ -116,9 +117,9 @@ CTLL_EXPORT template <size_t Cap = 4096> struct trace_log {
 		while (n > 0) { put(std::string_view{&d[--n], 1}); }
 	}
 	constexpr void event(std::string_view stage, std::string_view what = {},
-	                     long a = no_value, long b = no_value) noexcept {
+	                     std::int64_t a = no_value, std::int64_t b = no_value) noexcept {
 		++events;
-		const size_t start = len;
+		const std::size_t start = len;
 		put(stage);
 		if (!what.empty()) {
 			put(" ");
@@ -146,14 +147,14 @@ CTLL_EXPORT template <size_t Cap = 4096> struct trace_log {
 
 // --- traced_parse: the parse, narrated
 
-CTLL_EXPORT template <size_t Cap> struct traced_result {
+CTLL_EXPORT template <std::size_t Cap> struct traced_result {
 	bool ok = false;
 	error_info_t error{};
 	trace_log<Cap> log{};
 };
 
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
-                      CTLARK_STRING_INPUT start = default_start_rule, size_t Cap = 4096>
+                      CTLARK_STRING_INPUT start = default_start_rule, std::size_t Cap = 4096>
 constexpr traced_result<Cap> traced_parse() noexcept {
 	using pd = ctlark::detail::parse_def<grammar, input, start>;
 	traced_result<Cap> r{};
@@ -173,7 +174,7 @@ constexpr traced_result<Cap> traced_parse() noexcept {
 			// rebuild the input characters locally so this path also
 			// works when the whole call runs at runtime
 			char buf[pd::in.size() + 1]{};
-			for (size_t i = 0; i < pd::in.size(); ++i) { buf[i] = static_cast<char>(pd::in[i]); }
+			for (std::size_t i = 0; i < pd::in.size(); ++i) { buf[i] = static_cast<char>(pd::in[i]); }
 			r.error = detail::info_from_result(pd::def::tables, pr, std::string_view{buf, pd::in.size()});
 			// the string_views in error.expected point into the static
 			// grammar tables, never into buf, so returning them is fine
@@ -193,7 +194,7 @@ constexpr traced_result<Cap> traced_parse() noexcept {
 CTLL_EXPORT struct runtime_token {
 	std::string_view name;  // terminal name in the grammar tables
 	std::string_view value; // the matched span of the input
-	size_t offset = 0;
+	std::size_t offset = 0;
 };
 
 CTLL_EXPORT struct runtime_result {
@@ -202,7 +203,7 @@ CTLL_EXPORT struct runtime_result {
 	std::vector<runtime_token> tokens{};
 };
 
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, size_t MaxTokens = 1024>
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, std::size_t MaxTokens = 1024>
 runtime_result parse_runtime(std::string_view in, std::string_view start_rule = "start") {
 	using gd = ctlark::detail::grammar_def<grammar>;
 	runtime_result r{};
@@ -233,12 +234,12 @@ runtime_result parse_runtime(std::string_view in, std::string_view start_rule = 
 		r.ok = pipe->ok;
 		if (!pipe->ok) { r.error = detail::info_from_result(g, *pipe, in); }
 		const int ntoks = pipe->ok ? pipe->count : 0;
-		r.tokens.reserve(static_cast<size_t>(ntoks));
+		r.tokens.reserve(static_cast<std::size_t>(ntoks));
 		for (int i = 0; i < ntoks; ++i) {
 			const auto & tk = pipe->toks[i];
 			r.tokens.push_back(runtime_token{g.name_of(tk.sym),
-			                                 in.substr(static_cast<size_t>(tk.off), static_cast<size_t>(tk.len)),
-			                                 static_cast<size_t>(tk.off)});
+			                                 in.substr(static_cast<std::size_t>(tk.off), static_cast<std::size_t>(tk.len)),
+			                                 static_cast<std::size_t>(tk.off)});
 		}
 		return r;
 	}
@@ -253,11 +254,11 @@ namespace detail {
 template <typename PD> struct lex_def {
 	static constexpr auto & g = PD::def::tables;
 	using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
-	static constexpr size_t M = PD::in.size();
+	static constexpr std::size_t M = PD::in.size();
 
 	static constexpr auto make() noexcept {
 		char buf[M + 1]{};
-		for (size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(PD::in[i]); }
+		for (std::size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(PD::in[i]); }
 		constexpr int item_cap = (dotted_positions(g) + 16) * (static_cast<int>(M) + 2) * 2;
 		constexpr int set_cap = static_cast<int>(M) + 3;
 		chart<GT, item_cap, set_cap> ch{};
@@ -275,18 +276,18 @@ template <typename PD> struct tokens_storage {
 			const auto & tk = pipe.toks[i];
 			s.put(lex_def<PD>::g.name_of(tk.sym));
 			s.put(" '");
-			s.put_escaped(in.substr(static_cast<size_t>(tk.off), static_cast<size_t>(tk.len)));
+			s.put_escaped(in.substr(static_cast<std::size_t>(tk.off), static_cast<std::size_t>(tk.len)));
 			s.put("' @");
-			put_uint(s, static_cast<size_t>(tk.off));
+			put_uint(s, static_cast<std::size_t>(tk.off));
 			s.put("..");
-			put_uint(s, static_cast<size_t>(tk.off + tk.len));
+			put_uint(s, static_cast<std::size_t>(tk.off + tk.len));
 			s.put("\n");
 		}
 		if (!pipe.ok) {
 			s.put("! ");
 			s.put(to_string(kind_from_perr(pipe.err)));
 			s.put(" at offset ");
-			put_uint(s, static_cast<size_t>(pipe.err_pos));
+			put_uint(s, static_cast<std::size_t>(pipe.err_pos));
 			s.put("\n");
 		}
 	}
@@ -296,12 +297,12 @@ template <typename PD> struct tokens_storage {
 		return lex_def<PD>::pipe.count;
 	}
 
-	static constexpr size_t measure() noexcept {
+	static constexpr std::size_t measure() noexcept {
 		count_sink s{};
 		render(s);
 		return s.at;
 	}
-	static constexpr size_t length = measure();
+	static constexpr std::size_t length = measure();
 	struct out_t {
 		char content[length + 1]{};
 	};
@@ -350,7 +351,7 @@ template <typename GD> struct grammar_storage {
 				s.put(" .");
 				const int prio = g.syms[t].prio;
 				if (prio < 0) { s.put("-"); }
-				put_uint(s, static_cast<size_t>(prio < 0 ? -prio : prio));
+				put_uint(s, static_cast<std::size_t>(prio < 0 ? -prio : prio));
 			}
 			if (g.syms[t].ignored) { s.put(" %ignore"); }
 			s.put("\n");
@@ -371,12 +372,12 @@ template <typename GD> struct grammar_storage {
 		}
 	}
 
-	static constexpr size_t measure() noexcept {
+	static constexpr std::size_t measure() noexcept {
 		count_sink s{};
 		render(s);
 		return s.at;
 	}
-	static constexpr size_t length = measure();
+	static constexpr std::size_t length = measure();
 	struct out_t {
 		char content[length + 1]{};
 	};

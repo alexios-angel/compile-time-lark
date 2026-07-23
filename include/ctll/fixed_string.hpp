@@ -59,17 +59,17 @@ template <typename> inline constexpr bool always_false_v = false;
 //
 // The type is structural (all members public), so values can be used as
 // non-type template parameters in C++20.
-CTLL_EXPORT template <size_t N> struct fixed_string {
+CTLL_EXPORT template <std::size_t N> struct fixed_string {
 	using value_type = char32_t;
-	using size_type = size_t;
+	using size_type = std::size_t;
 	using const_reference = const char32_t &;
 	using const_iterator = const char32_t *;
 	using iterator = const_iterator;
 
-	static constexpr size_t npos = static_cast<size_t>(-1);
+	static constexpr std::size_t npos = static_cast<std::size_t>(-1);
 
 	char32_t content[N ? N : 1] = {};
-	size_t real_size{0};
+	std::size_t real_size{0};
 	bool correct_flag{true};
 
 	constexpr fixed_string() noexcept = default;
@@ -77,8 +77,8 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	template <typename T> constexpr fixed_string(construct_from_pointer_t, const T * input) noexcept {
 		if constexpr (std::is_same_v<T, char>) {
 			#ifdef CTRE_STRING_IS_UTF8
-				size_t out{0};
-				for (size_t i{0}; i < N; ++i) {
+				std::size_t out{0};
+				for (std::size_t i{0}; i < N; ++i) {
 					length_value_t info = length_and_value_of_utf8_code_point(input[i]);
 					switch (info.length) {
 						case 6:
@@ -106,15 +106,15 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 					}
 				}
 			#else
-				for (size_t i{0}; i < N; ++i) {
+				for (std::size_t i{0}; i < N; ++i) {
 					content[i] = static_cast<uint8_t>(input[i]);
 					real_size++;
 				}
 			#endif
 #if defined(__cpp_char8_t)
 		} else if constexpr (std::is_same_v<T, char8_t>) {
-			size_t out{0};
-			for (size_t i{0}; i < N; ++i) {
+			std::size_t out{0};
+			for (std::size_t i{0}; i < N; ++i) {
 				length_value_t info = length_and_value_of_utf8_code_point(input[i]);
 				switch (info.length) {
 					case 6:
@@ -143,8 +143,8 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 			}
 #endif
 		} else if constexpr (std::is_same_v<T, char16_t>) {
-			size_t out{0};
-			for (size_t i{0}; i < N; ++i) {
+			std::size_t out{0};
+			for (std::size_t i{0}; i < N; ++i) {
 				length_value_t info = length_and_value_of_utf16_code_point(input[i]);
 				if (info.length == 2) {
 					if (++i < N) {
@@ -161,7 +161,7 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 			}
 			real_size = out;
 		} else if constexpr (std::is_same_v<T, wchar_t> || std::is_same_v<T, char32_t>) {
-			for (size_t i{0}; i < N; ++i) {
+			for (std::size_t i{0}; i < N; ++i) {
 				content[i] = static_cast<char32_t>(input[i]);
 				real_size++;
 			}
@@ -174,14 +174,14 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	template <typename T> constexpr fixed_string(const T (&input)[N+1]) noexcept: fixed_string{construct_from_pointer, input} { }
 
 	constexpr fixed_string(const fixed_string & other) noexcept {
-		for (size_t i{0}; i < N; ++i) {
+		for (std::size_t i{0}; i < N; ++i) {
 			content[i] = other.content[i];
 		}
 		real_size = other.real_size;
 		correct_flag = other.correct_flag;
 	}
 	constexpr fixed_string & operator=(const fixed_string & other) noexcept {
-		for (size_t i{0}; i < N; ++i) {
+		for (std::size_t i{0}; i < N; ++i) {
 			content[i] = other.content[i];
 		}
 		real_size = other.real_size;
@@ -193,16 +193,16 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	constexpr bool correct() const noexcept {
 		return correct_flag;
 	}
-	constexpr size_t size() const noexcept {
+	constexpr std::size_t size() const noexcept {
 		return real_size;
 	}
-	constexpr size_t length() const noexcept {
+	constexpr std::size_t length() const noexcept {
 		return real_size;
 	}
-	static constexpr size_t max_size() noexcept {
+	static constexpr std::size_t max_size() noexcept {
 		return N;
 	}
-	static constexpr size_t capacity() noexcept {
+	static constexpr std::size_t capacity() noexcept {
 		return N;
 	}
 	constexpr bool empty() const noexcept {
@@ -225,7 +225,7 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	constexpr const char32_t * cend() const noexcept {
 		return end();
 	}
-	constexpr char32_t operator[](size_t i) const noexcept {
+	constexpr char32_t operator[](std::size_t i) const noexcept {
 		return content[i];
 	}
 	constexpr char32_t front() const noexcept {
@@ -244,17 +244,17 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	}
 
 	// comparison
-	template <size_t M> constexpr bool is_same_as(const fixed_string<M> & rhs) const noexcept {
+	template <std::size_t M> constexpr bool is_same_as(const fixed_string<M> & rhs) const noexcept {
 		if (real_size != rhs.size()) return false;
-		for (size_t i{0}; i != real_size; ++i) {
+		for (std::size_t i{0}; i != real_size; ++i) {
 			if (content[i] != rhs[i]) return false;
 		}
 		return true;
 	}
 	// three-way lexicographical comparison, ala std::basic_string_view::compare
-	template <size_t M> constexpr int compare(const fixed_string<M> & rhs) const noexcept {
-		const size_t common = real_size < rhs.size() ? real_size : rhs.size();
-		for (size_t i{0}; i != common; ++i) {
+	template <std::size_t M> constexpr int compare(const fixed_string<M> & rhs) const noexcept {
+		const std::size_t common = real_size < rhs.size() ? real_size : rhs.size();
+		for (std::size_t i{0}; i != common; ++i) {
 			if (content[i] < rhs[i]) return -1;
 			if (content[i] > rhs[i]) return 1;
 		}
@@ -264,12 +264,12 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	}
 
 	// search
-	template <size_t M> constexpr size_t find(const fixed_string<M> & needle, size_t pos = 0) const noexcept {
+	template <std::size_t M> constexpr std::size_t find(const fixed_string<M> & needle, std::size_t pos = 0) const noexcept {
 		if (pos > real_size) return npos;
 		if (needle.size() > real_size) return npos;
-		for (size_t i{pos}; i + needle.size() <= real_size; ++i) {
+		for (std::size_t i{pos}; i + needle.size() <= real_size; ++i) {
 			bool found = true;
-			for (size_t j{0}; j != needle.size(); ++j) {
+			for (std::size_t j{0}; j != needle.size(); ++j) {
 				if (content[i + j] != needle[j]) {
 					found = false;
 					break;
@@ -279,21 +279,21 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 		}
 		return npos;
 	}
-	constexpr size_t find(char32_t needle, size_t pos = 0) const noexcept {
-		for (size_t i{pos}; i < real_size; ++i) {
+	constexpr std::size_t find(char32_t needle, std::size_t pos = 0) const noexcept {
+		for (std::size_t i{pos}; i < real_size; ++i) {
 			if (content[i] == needle) return i;
 		}
 		return npos;
 	}
-	template <size_t M> constexpr bool contains(const fixed_string<M> & needle) const noexcept {
+	template <std::size_t M> constexpr bool contains(const fixed_string<M> & needle) const noexcept {
 		return find(needle) != npos;
 	}
 	constexpr bool contains(char32_t needle) const noexcept {
 		return find(needle) != npos;
 	}
-	template <size_t M> constexpr bool starts_with(const fixed_string<M> & prefix) const noexcept {
+	template <std::size_t M> constexpr bool starts_with(const fixed_string<M> & prefix) const noexcept {
 		if (prefix.size() > real_size) return false;
-		for (size_t i{0}; i != prefix.size(); ++i) {
+		for (std::size_t i{0}; i != prefix.size(); ++i) {
 			if (content[i] != prefix[i]) return false;
 		}
 		return true;
@@ -301,10 +301,10 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	constexpr bool starts_with(char32_t c) const noexcept {
 		return real_size != 0 && content[0] == c;
 	}
-	template <size_t M> constexpr bool ends_with(const fixed_string<M> & suffix) const noexcept {
+	template <std::size_t M> constexpr bool ends_with(const fixed_string<M> & suffix) const noexcept {
 		if (suffix.size() > real_size) return false;
-		const size_t offset = real_size - suffix.size();
-		for (size_t i{0}; i != suffix.size(); ++i) {
+		const std::size_t offset = real_size - suffix.size();
+		for (std::size_t i{0}; i != suffix.size(); ++i) {
 			if (content[offset + i] != suffix[i]) return false;
 		}
 		return true;
@@ -315,12 +315,12 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 
 	// substring: capacity is computed at compile time, content is clamped
 	// to the decoded size
-	template <size_t Pos, size_t Count = npos> constexpr auto substr() const noexcept {
-		constexpr size_t available_capacity = (Pos < N) ? (N - Pos) : 0;
-		constexpr size_t result_capacity = (Count < available_capacity) ? Count : available_capacity;
+	template <std::size_t Pos, std::size_t Count = npos> constexpr auto substr() const noexcept {
+		constexpr std::size_t available_capacity = (Pos < N) ? (N - Pos) : 0;
+		constexpr std::size_t result_capacity = (Count < available_capacity) ? Count : available_capacity;
 		fixed_string<result_capacity> result;
-		size_t out{0};
-		for (size_t i{Pos}; i < real_size && out != result_capacity; ++i, ++out) {
+		std::size_t out{0};
+		for (std::size_t i{Pos}; i < real_size && out != result_capacity; ++i, ++out) {
 			result.content[out] = content[i];
 		}
 		result.real_size = out;
@@ -329,72 +329,72 @@ CTLL_EXPORT template <size_t N> struct fixed_string {
 	}
 };
 
-template <typename CharT, size_t N> fixed_string(const CharT (&)[N]) -> fixed_string<N-1>;
-template <typename CharT, size_t N> fixed_string(const std::array<CharT,N> &) -> fixed_string<N>;
+template <typename CharT, std::size_t N> fixed_string(const CharT (&)[N]) -> fixed_string<N-1>;
+template <typename CharT, std::size_t N> fixed_string(const std::array<CharT,N> &) -> fixed_string<N>;
 
-template <size_t N> fixed_string(fixed_string<N>) -> fixed_string<N>;
+template <std::size_t N> fixed_string(fixed_string<N>) -> fixed_string<N>;
 
 // equality (works across different capacities; compares decoded content)
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator==(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator==(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return lhs.is_same_as(rhs);
 }
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator!=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator!=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return !lhs.is_same_as(rhs);
 }
-CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr bool operator==(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+CTLL_EXPORT template <std::size_t A, typename CharT, std::size_t M> constexpr bool operator==(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
 	return lhs.is_same_as(fixed_string<M-1>(rhs));
 }
-CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr bool operator!=(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+CTLL_EXPORT template <std::size_t A, typename CharT, std::size_t M> constexpr bool operator!=(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
 	return !lhs.is_same_as(fixed_string<M-1>(rhs));
 }
-CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr bool operator==(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <typename CharT, std::size_t M, std::size_t B> constexpr bool operator==(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
 	return rhs.is_same_as(fixed_string<M-1>(lhs));
 }
-CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr bool operator!=(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <typename CharT, std::size_t M, std::size_t B> constexpr bool operator!=(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
 	return !rhs.is_same_as(fixed_string<M-1>(lhs));
 }
 
 // lexicographical ordering
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator<(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator<(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return lhs.compare(rhs) < 0;
 }
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator<=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator<=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return lhs.compare(rhs) <= 0;
 }
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator>(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator>(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return lhs.compare(rhs) > 0;
 }
-CTLL_EXPORT template <size_t A, size_t B> constexpr bool operator>=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr bool operator>=(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	return lhs.compare(rhs) >= 0;
 }
 
 // concatenation
-CTLL_EXPORT template <size_t A, size_t B> constexpr auto operator+(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <std::size_t A, std::size_t B> constexpr auto operator+(const fixed_string<A> & lhs, const fixed_string<B> & rhs) noexcept {
 	fixed_string<A + B> result;
-	size_t out{0};
-	for (size_t i{0}; i != lhs.size(); ++i) {
+	std::size_t out{0};
+	for (std::size_t i{0}; i != lhs.size(); ++i) {
 		result.content[out++] = lhs[i];
 	}
-	for (size_t i{0}; i != rhs.size(); ++i) {
+	for (std::size_t i{0}; i != rhs.size(); ++i) {
 		result.content[out++] = rhs[i];
 	}
 	result.real_size = out;
 	result.correct_flag = lhs.correct() && rhs.correct();
 	return result;
 }
-CTLL_EXPORT template <size_t A, typename CharT, size_t M> constexpr auto operator+(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
+CTLL_EXPORT template <std::size_t A, typename CharT, std::size_t M> constexpr auto operator+(const fixed_string<A> & lhs, const CharT (&rhs)[M]) noexcept {
 	return lhs + fixed_string<M-1>(rhs);
 }
-CTLL_EXPORT template <typename CharT, size_t M, size_t B> constexpr auto operator+(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
+CTLL_EXPORT template <typename CharT, std::size_t M, std::size_t B> constexpr auto operator+(const CharT (&lhs)[M], const fixed_string<B> & rhs) noexcept {
 	return fixed_string<M-1>(lhs) + rhs;
 }
 
 // iostream interoperability: the content is encoded as UTF-8 and written
 // with a single formatted output operation (so padding/width apply once)
-CTLL_EXPORT template <typename Traits, size_t N> std::basic_ostream<char, Traits> & operator<<(std::basic_ostream<char, Traits> & stream, const fixed_string<N> & string) {
+CTLL_EXPORT template <typename Traits, std::size_t N> std::basic_ostream<char, Traits> & operator<<(std::basic_ostream<char, Traits> & stream, const fixed_string<N> & string) {
 	char buffer[4 * (N ? N : 1)];
-	size_t out{0};
-	for (size_t i{0}; i != string.size(); ++i) {
+	std::size_t out{0};
+	for (std::size_t i{0}; i != string.size(); ++i) {
 		const char32_t cp = string[i];
 		if (cp < 0x80) {
 			buffer[out++] = static_cast<char>(cp);

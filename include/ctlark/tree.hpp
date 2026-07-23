@@ -33,7 +33,7 @@ template <typename Data, typename... Children> struct tree;
 
 namespace detail {
 
-template <size_t Index, typename Head, typename... Tail> constexpr auto nth() noexcept {
+template <std::size_t Index, typename Head, typename... Tail> constexpr auto nth() noexcept {
 	if constexpr (Index == 0) {
 		return Head{};
 	} else {
@@ -51,7 +51,7 @@ template <const auto & Key, typename Text> constexpr bool text_matches() noexcep
 	if (Key.size() != view.size()) {
 		return false;
 	}
-	for (size_t i = 0; i < view.size(); ++i) {
+	for (std::size_t i = 0; i < view.size(); ++i) {
 		if (static_cast<char32_t>(static_cast<unsigned char>(view[i])) != Key[i]) {
 			return false;
 		}
@@ -61,15 +61,15 @@ template <const auto & Key, typename Text> constexpr bool text_matches() noexcep
 
 // --- repr rendering (a size pass, then a fill pass in static storage)
 
-constexpr size_t repr_escaped_size(std::string_view v) noexcept {
-	size_t n = 0;
+constexpr std::size_t repr_escaped_size(std::string_view v) noexcept {
+	std::size_t n = 0;
 	for (const char c : v) { n += (c == '\'' || c == '\\') ? 2 : 1; }
 	return n;
 }
 
 struct repr_sink {
 	char * out;
-	size_t at = 0;
+	std::size_t at = 0;
 	constexpr void put(std::string_view s) noexcept {
 		for (const char c : s) { out[at++] = c; }
 	}
@@ -84,11 +84,11 @@ struct repr_sink {
 template <typename Node> struct repr_size;
 template <typename Type, typename Value> struct repr_size<token<Type, Value>> {
 	// Token(TYPE, 'value')
-	static constexpr size_t value = 6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
+	static constexpr std::size_t value = 6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
 };
 template <typename Data, typename... Children> struct repr_size<tree<Data, Children...>> {
 	// Tree(data, [c1, c2])
-	static constexpr size_t value = 5 + Data::size() + 3
+	static constexpr std::size_t value = 5 + Data::size() + 3
 		+ (repr_size<Children>::value + ... + 0)
 		+ (sizeof...(Children) > 1 ? (sizeof...(Children) - 1) * 2 : 0)
 		+ 2;
@@ -131,7 +131,7 @@ template <typename Node> constexpr void repr_render(repr_sink & s) noexcept {
 }
 
 template <typename Node> struct repr_storage {
-	static constexpr size_t length = repr_size<Node>::value;
+	static constexpr std::size_t length = repr_size<Node>::value;
 	struct out_t {
 		char content[length + 1]{};
 	};
@@ -149,30 +149,30 @@ template <typename Node> struct repr_storage {
 
 template <typename Node> struct pretty_size;
 template <typename Type, typename Value> struct pretty_size<token<Type, Value>> {
-	static constexpr size_t at(size_t indent) noexcept {
+	static constexpr std::size_t at(std::size_t indent) noexcept {
 		return indent + Value::size() + 1;
 	}
 };
 template <typename Data, typename... Children> struct pretty_size<tree<Data, Children...>> {
-	static constexpr size_t at(size_t indent) noexcept {
+	static constexpr std::size_t at(std::size_t indent) noexcept {
 		return indent + Data::size() + 1 + (pretty_size<Children>::at(indent + 2) + ... + 0);
 	}
 };
 
 template <typename Node> struct pretty_dispatch;
-template <typename Node> constexpr void pretty_render(repr_sink & s, size_t indent) noexcept {
+template <typename Node> constexpr void pretty_render(repr_sink & s, std::size_t indent) noexcept {
 	pretty_dispatch<Node>::render(s, indent);
 }
 template <typename Type, typename Value> struct pretty_dispatch<token<Type, Value>> {
-	static constexpr void render(repr_sink & s, size_t indent) noexcept {
-		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+	static constexpr void render(repr_sink & s, std::size_t indent) noexcept {
+		for (std::size_t i = 0; i < indent; ++i) { s.put(" "); }
 		s.put(Value::view());
 		s.put("\n");
 	}
 };
 template <typename Data, typename... Children> struct pretty_dispatch<tree<Data, Children...>> {
-	static constexpr void render(repr_sink & s, size_t indent) noexcept {
-		for (size_t i = 0; i < indent; ++i) { s.put(" "); }
+	static constexpr void render(repr_sink & s, std::size_t indent) noexcept {
+		for (std::size_t i = 0; i < indent; ++i) { s.put(" "); }
 		s.put(Data::view());
 		s.put("\n");
 		(pretty_render<Children>(s, indent + 2), ...);
@@ -180,7 +180,7 @@ template <typename Data, typename... Children> struct pretty_dispatch<tree<Data,
 };
 
 template <typename Node> struct pretty_storage {
-	static constexpr size_t length = pretty_size<Node>::at(0);
+	static constexpr std::size_t length = pretty_size<Node>::at(0);
 	struct out_t {
 		char content[length + 1]{};
 	};
@@ -215,7 +215,7 @@ template <typename Type, typename Value> struct token {
 	static constexpr std::string_view value() noexcept {
 		return Value::view();
 	}
-	static constexpr size_t size() noexcept {
+	static constexpr std::size_t size() noexcept {
 		return Value::size();
 	}
 	// Token(WORD, 'Hello')
@@ -258,13 +258,13 @@ template <typename Data, typename... Children> struct tree {
 		return Data::view();
 	}
 
-	static constexpr size_t child_count() noexcept {
+	static constexpr std::size_t child_count() noexcept {
 		return sizeof...(Children);
 	}
 	static constexpr bool empty() noexcept {
 		return sizeof...(Children) == 0;
 	}
-	template <size_t Index> static constexpr auto child() noexcept {
+	template <std::size_t Index> static constexpr auto child() noexcept {
 		static_assert(Index < sizeof...(Children), "ctlark: child index out of range");
 		return detail::nth<Index, Children...>();
 	}
@@ -276,8 +276,8 @@ template <typename Data, typename... Children> struct tree {
 	template <ctll::fixed_string Name> static constexpr bool contains() noexcept {
 		return (child_matches<Name, Children>() || ...);
 	}
-	template <ctll::fixed_string Name> static constexpr size_t count() noexcept {
-		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	template <ctll::fixed_string Name> static constexpr std::size_t count() noexcept {
+		return (static_cast<std::size_t>(child_matches<Name, Children>()) + ... + 0);
 	}
 	template <ctll::fixed_string Name> static constexpr auto get() noexcept {
 		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
@@ -287,8 +287,8 @@ template <typename Data, typename... Children> struct tree {
 	template <const auto & Name> static constexpr bool contains() noexcept {
 		return (child_matches<Name, Children>() || ...);
 	}
-	template <const auto & Name> static constexpr size_t count() noexcept {
-		return (static_cast<size_t>(child_matches<Name, Children>()) + ... + 0);
+	template <const auto & Name> static constexpr std::size_t count() noexcept {
+		return (static_cast<std::size_t>(child_matches<Name, Children>()) + ... + 0);
 	}
 	template <const auto & Name> static constexpr auto get() noexcept {
 		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");

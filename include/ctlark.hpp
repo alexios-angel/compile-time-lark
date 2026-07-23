@@ -1,6 +1,8 @@
 #ifndef CTLARK__HPP
 #define CTLARK__HPP
 
+#include <cstddef>
+
 #include "ctll/parser.hpp"
 #include "ctlark/lark.hpp"
 #include "ctlark/text.hpp"
@@ -66,7 +68,7 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
 	using parser_type = ctll::parser<lark_grammar, text, lark_actions>;
 	static constexpr bool text_ok = parser_type::template correct_with<context<>>;
 	// where the LL(1) grammar-text parse stopped (0 when it succeeded)
-	static constexpr size_t text_error_pos =
+	static constexpr std::size_t text_error_pos =
 		text_ok ? 0 : parser_type::template output<context<>>::position;
 
 	static constexpr auto make() noexcept {
@@ -96,7 +98,7 @@ template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input, CTLARK_ST
 
 	static constexpr int find_start() noexcept {
 		char buf[start_name.size() + 1]{};
-		for (size_t i = 0; i < start_name.size(); ++i) { buf[i] = static_cast<char>(start_name[i]); }
+		for (std::size_t i = 0; i < start_name.size(); ++i) { buf[i] = static_cast<char>(start_name[i]); }
 		return def::tables.find_rule(std::string_view{buf, start_name.size()});
 	}
 	static constexpr int start_sym = find_start();
@@ -182,7 +184,7 @@ namespace detail {
 
 // instantiated on a failed parse<>() so the compiler's backtrace shows
 // the error kind, line and column as template arguments
-template <error_kind Kind, size_t Line, size_t Column> struct parse_failed_at {
+template <error_kind Kind, std::size_t Line, std::size_t Column> struct parse_failed_at {
 	static_assert(Kind == error_kind::none,
 	              "ctlark: the parse failed - the error kind, line and column are the "
 	              "template arguments of parse_failed_at<...> in this diagnostic");
@@ -190,7 +192,7 @@ template <error_kind Kind, size_t Line, size_t Column> struct parse_failed_at {
 };
 
 #if CTLL_CNTTP_COMPILER_CHECK
-inline constexpr size_t verbose_headline_len = 72;
+inline constexpr std::size_t verbose_headline_len = 72;
 
 // a char-array NTTP prints as a readable string literal in compiler
 // backtraces (a fixed_string would print as char32_t code points)
@@ -202,12 +204,12 @@ struct diag_text {
 template <typename PD> constexpr diag_text verbose_headline() noexcept {
 	diag_text t{};
 	const std::string_view m = message_storage<PD>::view;
-	for (size_t i = 0; i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) { t.data[i] = m[i]; }
+	for (std::size_t i = 0; i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) { t.data[i] = m[i]; }
 	return t;
 }
 
 // the C++20 spelling also carries the headline text itself
-template <diag_text Msg, error_kind Kind, size_t Line, size_t Column> struct parse_failed {
+template <diag_text Msg, error_kind Kind, std::size_t Line, std::size_t Column> struct parse_failed {
 	static_assert(Kind == error_kind::none,
 	              "ctlark: the parse failed - the message, error kind, line and column are "
 	              "the template arguments of parse_failed<...> in this diagnostic");

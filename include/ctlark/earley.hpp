@@ -4,6 +4,7 @@
 #include "compile.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #endif
 
@@ -27,7 +28,7 @@
 
 namespace ctlark::detail {
 
-enum class perr : unsigned char {
+enum class perr : std::uint8_t {
 	none,
 	lex,       // no terminal matches at err_pos
 	parse,     // the token stream does not derive from the start rule
@@ -57,20 +58,20 @@ struct rnode {
 // kept separately so a diagnostic can say "... and N more")
 inline constexpr int expected_cap = 12;
 
-template <size_t M> struct parse_result {
+template <std::size_t M> struct parse_result {
 	static constexpr int node_cap = static_cast<int>(8 * (M + 2) + 128);
 	static constexpr int child_cap = static_cast<int>(8 * (M + 2) + 128);
 
 	bool ok = false;
 	perr err = perr::none;
 	int err_pos = 0;
-	int expected[static_cast<size_t>(expected_cap)]{};
+	int expected[static_cast<std::size_t>(expected_cap)]{};
 	int expected_count = 0;
 	int expected_total = 0;
 
-	rnode nodes[static_cast<size_t>(node_cap)]{};
+	rnode nodes[static_cast<std::size_t>(node_cap)]{};
 	int node_count = 0;
-	int children[static_cast<size_t>(child_cap)]{};
+	int children[static_cast<std::size_t>(child_cap)]{};
 	int child_count = 0;
 	int root = -1;
 };
@@ -99,9 +100,9 @@ template <typename GT> constexpr int dotted_positions(const GT & g) noexcept {
 }
 
 template <typename GT, int ItemCap, int SetCap> struct chart {
-	eitem items[static_cast<size_t>(ItemCap)]{};
+	eitem items[static_cast<std::size_t>(ItemCap)]{};
 	int item_count = 0;
-	int set_off[static_cast<size_t>(SetCap)]{};
+	int set_off[static_cast<std::size_t>(SetCap)]{};
 	int set_count = 0;
 	bool overflow = false;
 
@@ -121,13 +122,13 @@ template <typename GT, int ItemCap, int SetCap> struct chart {
 	}
 };
 
-template <typename GT, size_t M> struct pipeline_result {
+template <typename GT, std::size_t M> struct pipeline_result {
 	lex_token toks[M + 1]{};
 	int count = 0;
 	bool ok = false;
 	perr err = perr::none;
 	int err_pos = 0;
-	int expected[static_cast<size_t>(expected_cap)]{};
+	int expected[static_cast<std::size_t>(expected_cap)]{};
 	int expected_count = 0;
 	int expected_total = 0;
 
@@ -198,12 +199,12 @@ struct null_tracer {
 // (its own state set), recursive for nested lookahead, depth-bounded.
 template <typename GT>
 constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_view in,
-                               size_t offset, int depth) noexcept {
+                               std::size_t offset, int depth) noexcept {
 	if (depth > 16) { return false; }
-	bool acur[static_cast<size_t>(GT::lim::states)]{};
-	bool anxt[static_cast<size_t>(GT::lim::states)]{};
+	bool acur[static_cast<std::size_t>(GT::lim::states)]{};
+	bool anxt[static_cast<std::size_t>(GT::lim::states)]{};
 	acur[start] = true;
-	size_t p = offset;
+	std::size_t p = offset;
 	while (true) {
 		bool grew = true;
 		while (grew) {
@@ -244,21 +245,21 @@ constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_
 }
 
 // scan, repeat
-template <typename GT, size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
+template <typename GT, std::size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
                                               chart<GT, ItemCap, SetCap> & ch, Tracer * tr = nullptr) noexcept {
 	pipeline_result<GT, M> r{};
-	bool expected[static_cast<size_t>(GT::lim::syms)]{};
-	bool cur[static_cast<size_t>(GT::lim::states)]{};
-	bool nxt[static_cast<size_t>(GT::lim::states)]{};
-	int accept_len[static_cast<size_t>(GT::lim::syms)]{};
+	bool expected[static_cast<std::size_t>(GT::lim::syms)]{};
+	bool cur[static_cast<std::size_t>(GT::lim::states)]{};
+	bool nxt[static_cast<std::size_t>(GT::lim::states)]{};
+	int accept_len[static_cast<std::size_t>(GT::lim::syms)]{};
 
 	ch.set_off[0] = 0;
 	for (int p = 0; p < g.prod_count; ++p) {
 		if (g.prods[p].lhs == start_sym) { ch.push(0, p, 0, 0); }
 	}
 
-	size_t pos = 0;
+	std::size_t pos = 0;
 	int i = 0;
 	while (true) {
 		close_set(g, ch, i);
@@ -311,7 +312,7 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 								// it does not
 								const bool inner = assertion_holds(
 								    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
-								    pos + static_cast<size_t>(len), 0);
+								    pos + static_cast<std::size_t>(len), 0);
 								if ((g.edges[e].assert_kind == 1) != inner) { continue; }
 							}
 							cur[g.edges[e].to] = true;
@@ -327,8 +328,8 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 						}
 					}
 				}
-				if (pos + static_cast<size_t>(len) >= in.size()) { break; }
-				const int c = static_cast<unsigned char>(in[pos + static_cast<size_t>(len)]);
+				if (pos + static_cast<std::size_t>(len) >= in.size()) { break; }
+				const int c = static_cast<unsigned char>(in[pos + static_cast<std::size_t>(len)]);
 				bool any = false;
 				for (int s = 0; s < g.state_count; ++s) { nxt[s] = false; }
 				for (int s = 0; s < g.state_count; ++s) {
@@ -376,7 +377,7 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 				}
 			}
 			if (best < 0) {
-				if constexpr (Tracer::enabled) { tr->event("lex: no terminal matches (offset)", {}, static_cast<long>(pos)); }
+				if constexpr (Tracer::enabled) { tr->event("lex: no terminal matches (offset)", {}, static_cast<std::int64_t>(pos)); }
 				r.err = perr::lex;
 				r.err_pos = static_cast<int>(pos);
 				r.record_expected(expected, g.sym_count);
@@ -388,9 +389,9 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 			}
 			// ignored: skip and lex again in the same set
 			if constexpr (Tracer::enabled) {
-				tr->event("lex: skip ignored (offset, length)", g.name_of(best), static_cast<long>(pos), accept_len[best]);
+				tr->event("lex: skip ignored (offset, length)", g.name_of(best), static_cast<std::int64_t>(pos), accept_len[best]);
 			}
-			pos += static_cast<size_t>(accept_len[best]);
+			pos += static_cast<std::size_t>(accept_len[best]);
 		}
 
 		if (winner < 0) {
@@ -401,7 +402,7 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 				r.count = i;
 				return r;
 			}
-			if constexpr (Tracer::enabled) { tr->event("earley: rejected at end of tokens (offset)", {}, static_cast<long>(pos)); }
+			if constexpr (Tracer::enabled) { tr->event("earley: rejected at end of tokens (offset)", {}, static_cast<std::int64_t>(pos)); }
 			r.err = perr::parse;
 			r.err_pos = static_cast<int>(pos);
 			r.record_expected(expected, g.sym_count);
@@ -415,7 +416,7 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 			return r;
 		}
 		if constexpr (Tracer::enabled) {
-			tr->event("lex: token (offset, length)", g.name_of(winner), static_cast<long>(pos), accept_len[winner]);
+			tr->event("lex: token (offset, length)", g.name_of(winner), static_cast<std::int64_t>(pos), accept_len[winner]);
 		}
 		r.toks[r.count++] = lex_token{winner, static_cast<int>(pos), accept_len[winner]};
 		const int set_start = ch.set_off[i];
@@ -434,7 +435,7 @@ constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::
 			r.record_expected(expected, g.sym_count);
 			return r;
 		}
-		pos += static_cast<size_t>(accept_len[winner]);
+		pos += static_cast<std::size_t>(accept_len[winner]);
 		++i;
 		if (i + 2 >= SetCap) {
 			r.err = perr::overflow;
@@ -550,7 +551,7 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 			return;
 		}
 		// first completed production, in definition order
-		int splits[static_cast<size_t>(GT::lim::max_rhs_len) + 1]{};
+		int splits[static_cast<std::size_t>(GT::lim::max_rhs_len) + 1]{};
 		int chosen = -1;
 		for (int p = 0; p < g.prod_count && chosen < 0; ++p) {
 			if (g.prods[p].lhs != sym) { continue; }
@@ -628,13 +629,13 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 
 template <const auto & G, const auto & In, int StartSym, typename Tracer = null_tracer>
 constexpr auto run_parse_traced(Tracer * tr = nullptr) noexcept {
-	constexpr size_t M = In.size();
+	constexpr std::size_t M = In.size();
 	using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
 	parse_result<M> r{};
 
 	// the input is a ctll::fixed_string (char32_t units holding bytes)
 	char buf[M + 1]{};
-	for (size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(In[i]); }
+	for (std::size_t i = 0; i < M; ++i) { buf[i] = static_cast<char>(In[i]); }
 	const std::string_view in{buf, M};
 
 	if (!G.ok) {

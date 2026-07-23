@@ -4,6 +4,7 @@
 #include "text.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #endif
 
@@ -17,7 +18,7 @@
 namespace ctlark::ast {
 
 // flat program node kinds
-enum class pk : unsigned char {
+enum class pk : std::uint8_t {
 	seq,       // children in order
 	alt,       // children are alternatives
 	star,      // one child, zero or more
@@ -260,7 +261,7 @@ template <typename... Branches> struct ignore_def {
 // %import path -> alias (or the same name); Segs are the path segments
 template <typename Alias, typename... Segs> struct import_def {
 	template <typename B> static constexpr void collect(B & b) {
-		constexpr size_t n = sizeof...(Segs);
+		constexpr std::size_t n = sizeof...(Segs);
 		static_assert(n >= 2, "ctlark: %import needs a dotted path (only common.* is supported)");
 		const std::string_view segs[]{Segs::view()...};
 		b.import_builtin(segs, n, Alias::view());
@@ -269,7 +270,7 @@ template <typename Alias, typename... Segs> struct import_def {
 
 // the whole grammar, in source order
 template <typename... Items> struct grammar {
-	static constexpr size_t item_count = sizeof...(Items);
+	static constexpr std::size_t item_count = sizeof...(Items);
 	template <typename B> static constexpr void collect(B & b) {
 		(Items::collect(b), ...);
 	}

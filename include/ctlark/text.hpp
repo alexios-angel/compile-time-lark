@@ -20,7 +20,7 @@ template <auto... Chars> struct text {
 	static constexpr const char * c_str() noexcept {
 		return storage;
 	}
-	static constexpr size_t size() noexcept {
+	static constexpr std::size_t size() noexcept {
 		return sizeof...(Chars);
 	}
 	static constexpr bool empty() noexcept {

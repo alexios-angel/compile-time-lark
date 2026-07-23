@@ -33,7 +33,7 @@ namespace ctlark::detail {
 using ast::pk;
 
 // capacities, derived from the grammar text length
-template <size_t N> struct climits {
+template <std::size_t N> struct climits {
 	static constexpr int nodes = static_cast<int>(4 * N + 320);
 	static constexpr int pool = static_cast<int>(4 * N + 512);
 	static constexpr int syms = static_cast<int>(N + 64);
@@ -201,38 +201,38 @@ constexpr std::string_view punct_name(char c) noexcept {
 	}
 }
 
-template <size_t N> struct grammar_tables {
+template <std::size_t N> struct grammar_tables {
 	using lim = climits<N>;
 
 	bool ok = true;
 	char error[128]{};
 
-	cnode nodes[static_cast<size_t>(lim::nodes)]{};
+	cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
 	int node_count = 0;
 
-	char pool[static_cast<size_t>(lim::pool)]{};
+	char pool[static_cast<std::size_t>(lim::pool)]{};
 	int pool_count = 0;
 
-	csym syms[static_cast<size_t>(lim::syms)]{};
+	csym syms[static_cast<std::size_t>(lim::syms)]{};
 	int sym_count = 0;
 
-	calt alts[static_cast<size_t>(lim::alts)]{};
+	calt alts[static_cast<std::size_t>(lim::alts)]{};
 	int alt_count = 0;
 
-	int ignore_roots[static_cast<size_t>(lim::ignores)]{};
+	int ignore_roots[static_cast<std::size_t>(lim::ignores)]{};
 	int ignore_count = 0;
 
-	cprod prods[static_cast<size_t>(lim::prods)]{};
+	cprod prods[static_cast<std::size_t>(lim::prods)]{};
 	int prod_count = 0;
-	int rhs_pool[static_cast<size_t>(lim::rhs)]{};
+	int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
 	int rhs_count = 0;
 
-	int state_first_edge[static_cast<size_t>(lim::states)]{};
+	int state_first_edge[static_cast<std::size_t>(lim::states)]{};
 	int state_count = 0;
-	cedge edges[static_cast<size_t>(lim::edges)]{};
+	cedge edges[static_cast<std::size_t>(lim::edges)]{};
 	int edge_count = 0;
 
-	bool nullable[static_cast<size_t>(lim::syms)]{};
+	bool nullable[static_cast<std::size_t>(lim::syms)]{};
 	int anon_counter = 0;
 	int helper_counter = 0;
 
@@ -241,7 +241,7 @@ template <size_t N> struct grammar_tables {
 	constexpr void fail(std::string_view msg) noexcept {
 		if (!ok) { return; }
 		ok = false;
-		size_t i = 0;
+		std::size_t i = 0;
 		for (; i < msg.size() && i + 1 < sizeof(error); ++i) { error[i] = msg[i]; }
 		error[i] = '\0';
 	}
@@ -249,9 +249,9 @@ template <size_t N> struct grammar_tables {
 	constexpr void fail(std::string_view msg, std::string_view subject) noexcept {
 		if (!ok) { return; }
 		ok = false;
-		size_t i = 0;
+		std::size_t i = 0;
 		const auto append = [&](std::string_view s) {
-			for (size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) { error[i++] = s[k]; }
+			for (std::size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) { error[i++] = s[k]; }
 		};
 		append(msg);
 		append(" '");
@@ -260,7 +260,7 @@ template <size_t N> struct grammar_tables {
 		error[i] = '\0';
 	}
 	constexpr std::string_view error_view() const noexcept {
-		size_t n = 0;
+		std::size_t n = 0;
 		while (n < sizeof(error) && error[n] != '\0') { ++n; }
 		return std::string_view{error, n};
 	}
@@ -273,11 +273,11 @@ template <size_t N> struct grammar_tables {
 			return 0;
 		}
 		const int off = pool_count;
-		for (const char c : s) { pool[static_cast<size_t>(pool_count++)] = c; }
+		for (const char c : s) { pool[static_cast<std::size_t>(pool_count++)] = c; }
 		return off;
 	}
 	constexpr std::string_view pool_view(int off, int len) const noexcept {
-		return std::string_view{pool + off, static_cast<size_t>(len)};
+		return std::string_view{pool + off, static_cast<std::size_t>(len)};
 	}
 	constexpr std::string_view name_of(int sym) const noexcept {
 		return pool_view(syms[sym].name_off, syms[sym].name_len);
@@ -387,7 +387,7 @@ template <size_t N> struct grammar_tables {
 		}
 		ignore_roots[ignore_count++] = root;
 	}
-	constexpr void import_builtin(const std::string_view * segs, size_t n, std::string_view alias) noexcept {
+	constexpr void import_builtin(const std::string_view * segs, std::size_t n, std::string_view alias) noexcept {
 		if (n != 2 || segs[0] != "common") {
 			fail("ctlark: %import supports only common.<NAME>");
 			return;
@@ -409,7 +409,7 @@ template <size_t N> struct grammar_tables {
 	// --- lowering rule bodies to productions
 
 	struct rhs_buf {
-		int ids[static_cast<size_t>(lim::max_rhs_len)]{};
+		int ids[static_cast<std::size_t>(lim::max_rhs_len)]{};
 		int len = 0;
 	};
 
@@ -442,7 +442,7 @@ template <size_t N> struct grammar_tables {
 			v /= 10;
 		} while (v > 0);
 		while (nd > 0) { name[len++] = digits[--nd]; }
-		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, false);
+		const int s = intern(std::string_view{name, static_cast<std::size_t>(len)}, false);
 		syms[s].defined = true;
 		syms[s].splice = true;
 		return s;
@@ -459,7 +459,7 @@ template <size_t N> struct grammar_tables {
 			v /= 10;
 		} while (v > 0);
 		while (nd > 0) { name[len++] = digits[--nd]; }
-		const int s = intern(std::string_view{name, static_cast<size_t>(len)}, true);
+		const int s = intern(std::string_view{name, static_cast<std::size_t>(len)}, true);
 		syms[s].defined = true;
 		syms[s].anon = true;
 		syms[s].pattern = root;
@@ -528,11 +528,11 @@ template <size_t N> struct grammar_tables {
 		}
 		// collision with an existing symbol name gets the anon treatment
 		for (int i = 0; i < sym_count; ++i) {
-			if (syms[i].terminal && name_of(i) == std::string_view{name, static_cast<size_t>(nlen)}) {
+			if (syms[i].terminal && name_of(i) == std::string_view{name, static_cast<std::size_t>(nlen)}) {
 				return finish_keyword(new_anon_pattern(str_node), str_node, ci);
 			}
 		}
-		const int s = intern(std::string_view{name, static_cast<size_t>(nlen)}, true);
+		const int s = intern(std::string_view{name, static_cast<std::size_t>(nlen)}, true);
 		syms[s].defined = true;
 		syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
 		return finish_keyword(s, str_node, ci);
@@ -1006,7 +1006,7 @@ template <size_t N> struct grammar_tables {
 };
 
 // build the tables from a type-level grammar AST
-template <typename Ast, size_t N> constexpr auto compile_tables() noexcept {
+template <typename Ast, std::size_t N> constexpr auto compile_tables() noexcept {
 	grammar_tables<N> g{};
 	Ast::collect(g);
 	g.finish();
