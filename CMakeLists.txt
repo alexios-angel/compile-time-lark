@@ -49,6 +49,10 @@ option(CTLARK_CONSTEXPR_LIMITS "Raise constexpr evaluation limits on the interfa
 option(CTLARK_PCH "Precompile ctlark.hpp for tests and examples" ON)
 option(CTLARK_STRICT "Treat the warnings of the tests as errors" OFF)
 
+if(NOT CTLARK_MODULE)
+  set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+endif()
+
 set(CTLARK_CONSTEXPR_OPTIONS
   $<$<CXX_COMPILER_ID:Clang,AppleClang>:-fconstexpr-steps=500000000;-fconstexpr-depth=1024>
   $<$<CXX_COMPILER_ID:GNU>:-fconstexpr-ops-limit=3000000000;-fconstexpr-loop-limit=10000000;-fconstexpr-depth=1024>

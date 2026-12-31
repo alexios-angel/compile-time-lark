@@ -2793,7 +2793,7 @@ constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_
 template <typename GT, std::size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
                                               chart<GT, ItemCap, SetCap> & ch,
-                                              Tracer * tr = nullptr) noexcept {
+                                              [[maybe_unused]] Tracer * tr = nullptr) noexcept {
 	pipeline_result<GT, M> r{};
 	bool expected[static_cast<std::size_t>(GT::lim::syms)]{};
 	bool cur[static_cast<std::size_t>(GT::lim::states)]{};

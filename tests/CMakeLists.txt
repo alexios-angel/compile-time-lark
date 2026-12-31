@@ -8,7 +8,7 @@ foreach(source ${sources})
   target_link_libraries(ctlark-test-${test} PRIVATE ctlark::ctlark)
   if(CTLARK_STRICT)
     target_compile_options(ctlark-test-${test} PRIVATE
-      $<IF:$<CXX_COMPILER_ID:MSVC>,/W4;/WX,-Wall;-Wextra;-Wconversion;-pedantic;-Werror>)
+      $<IF:$<CXX_COMPILER_ID:MSVC>,/W4;/WX;/wd4459,-Wall;-Wextra;-Wconversion;-pedantic;-Werror>)
   endif()
   if(CTLARK_PCH)
     target_precompile_headers(ctlark-test-${test} PRIVATE
