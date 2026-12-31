@@ -2813,14 +2813,17 @@ struct tree_builder {
   perr fail_kind = perr::none;
   int fail_pos = -1; // byte offset of the failure, -1 when unknown
 
-  static constexpr int max_kids = 256;
   static constexpr int max_depth = 256;
+  static constexpr int max_splits = 4096;
 
-  // the children that a node collects
-  struct kid_list {
-    int ids[static_cast<std::size_t>(max_kids)]{};
-    int count = 0;
-  };
+  // The children of the nodes that aren't finished yet, and where the parts of
+  // their productions begin. Each call of derive() has the end of both. They
+  // are members, because Visual Studio loses what a call writes into a local
+  // variable of another call of the same function.
+  int kids[static_cast<std::size_t>(RT::node_cap)]{};
+  int kid_count = 0;
+  int splits[static_cast<std::size_t>(max_splits)]{};
+  int split_count = 0;
 
   // the input offset where token index idx starts (input end past it)
   constexpr int tok_off(int idx) const noexcept {
@@ -2861,22 +2864,22 @@ struct tree_builder {
   }
 
   // find split points for prod p over token span [s, e): splits[i] is
-  // where rhs symbol i starts; splits[rhs_len] == e
-  constexpr bool find_splits(int p, int s, int e, int *splits, int i, int pos,
+  // where rhs symbol i starts; splits[rhs_len] == e, counted from first
+  constexpr bool find_splits(int p, int s, int e, int first, int i, int pos,
                              int depth) noexcept {
     if (depth > max_depth) {
       fail(perr::depth, tok_off(pos));
       return false;
     }
     const cprod &pr = g.prods[p];
-    splits[i] = pos;
+    splits[first + i] = pos;
     if (i == pr.rhs_len) {
       return pos == e;
     }
     const int sym = g.rhs_pool[pr.rhs_off + i];
     if (g.syms[sym].terminal) {
       if (pos < e && toks[pos].sym == sym) {
-        return find_splits(p, s, e, splits, i + 1, pos + 1, depth + 1);
+        return find_splits(p, s, e, first, i + 1, pos + 1, depth + 1);
       }
       return false;
     }
@@ -2885,7 +2888,7 @@ struct tree_builder {
       if (!derivable(sym, pos, q)) {
         continue;
       }
-      if (find_splits(p, s, e, splits, i + 1, q, depth + 1)) {
+      if (find_splits(p, s, e, first, i + 1, q, depth + 1)) {
         return true;
       }
     }
@@ -2901,33 +2904,31 @@ struct tree_builder {
     return out.node_count++;
   }
 
-  constexpr void add_kid(kid_list &kids, int id) noexcept {
-    if (id < 0) {
-      return;
+  // there are never more of them than nodes
+  constexpr void add_kid(int id) noexcept {
+    if (id >= 0) {
+      kids[kid_count++] = id;
     }
-    if (kids.count >= max_kids) {
-      fail(perr::overflow);
-      return;
-    }
-    kids.ids[kids.count++] = id;
   }
 
-  constexpr int commit_children(const kid_list &kids) noexcept {
-    if (out.child_count + kids.count > RT::child_cap) {
+  // takes the last children, from first on, into the result
+  constexpr int commit_children(int first) noexcept {
+    if (out.child_count + kid_count - first > RT::child_cap) {
       fail(perr::overflow);
       return -1;
     }
     const int off = out.child_count;
-    for (int i = 0; i < kids.count; ++i) {
-      out.children[out.child_count++] = kids.ids[i];
+    for (int i = first; i < kid_count; ++i) {
+      out.children[out.child_count++] = kids[i];
     }
+    kid_count = first;
     return off;
   }
 
   // derive nonterminal sym over [s, e), appending 0..n node ids into
-  // kids (splicing flattens here); keep_all propagates ! through
-  // helpers
-  constexpr void derive(int sym, int s, int e, bool keep_all, kid_list &kids,
+  // kids (a spliced rule leaves its own there); keep_all propagates !
+  // through helpers
+  constexpr void derive(int sym, int s, int e, bool keep_all,
                         int depth) noexcept {
     if (failed) {
       return;
@@ -2937,7 +2938,8 @@ struct tree_builder {
       return;
     }
     // first completed production, in definition order
-    int splits[static_cast<std::size_t>(GT::lim::max_rhs_len) + 1]{};
+    const int first_kid = kid_count;
+    const int first_split = split_count;
     int chosen = -1;
     for (int p = 0; p < g.prod_count && chosen < 0; ++p) {
       if (g.prods[p].lhs != sym) {
@@ -2946,7 +2948,11 @@ struct tree_builder {
       if (!completed(p, s, e)) {
         continue;
       }
-      if (find_splits(p, s, e, splits, 0, s, depth)) {
+      if (first_split + g.prods[p].rhs_len >= max_splits) {
+        fail(perr::overflow);
+        return;
+      }
+      if (find_splits(p, s, e, first_split, 0, s, depth)) {
         chosen = p;
       }
       if (failed) {
@@ -2966,39 +2972,37 @@ struct tree_builder {
                 chosen, e - s);
     }
     CTLARK_CONSTEXPR_ASSERT(
-        splits[g.prods[chosen].rhs_len] == e,
+        splits[first_split + g.prods[chosen].rhs_len] == e,
         "ctlark internal: derivation splits do not cover the span");
     const cprod &pr = g.prods[chosen];
     const csym &sm = g.syms[sym];
     const bool splice = sm.splice || sm.inlined;
     const bool own_keep = sm.splice ? keep_all : sm.bang;
-
-    // a pointer: Visual Studio takes a reference to `splice ? kids : local`
-    // as one to a copy
-    kid_list local{};
-    kid_list *const own = splice ? &kids : &local;
+    split_count += pr.rhs_len + 1;
 
     for (int i = 0; i < pr.rhs_len && !failed; ++i) {
       const int child_sym = g.rhs_pool[pr.rhs_off + i];
       if (g.syms[child_sym].terminal) {
-        const lex_token &tk = toks[splits[i]];
+        const lex_token &tk = toks[splits[first_split + i]];
         if (!g.filtered(child_sym) || own_keep) {
-          add_kid(*own, add_node(rnode{true, g.syms[child_sym].name_off,
-                                       g.syms[child_sym].name_len, tk.off,
-                                       tk.len, 0, 0}));
+          add_kid(add_node(rnode{true, g.syms[child_sym].name_off,
+                                 g.syms[child_sym].name_len, tk.off, tk.len, 0,
+                                 0}));
         }
       } else {
-        derive(child_sym, splits[i], splits[i + 1], own_keep, *own, depth + 1);
+        derive(child_sym, splits[first_split + i], splits[first_split + i + 1],
+               own_keep, depth + 1);
       }
     }
+    split_count = first_split;
     if (failed || splice) {
       return;
     }
 
     // ?rule with a single child collapses to that child, unless the
     // chosen alternative is aliased (the alias forces a node)
-    if (sm.cond && local.count == 1 && pr.alias_off < 0) {
-      add_kid(kids, local.ids[0]);
+    const int count = kid_count - first_kid;
+    if (sm.cond && count == 1 && pr.alias_off < 0) {
       return;
     }
     // tree node: aliased name if the production has one
@@ -3008,12 +3012,11 @@ struct tree_builder {
       name_off = pr.alias_off;
       name_len = pr.alias_len;
     }
-    const int coff = commit_children(local);
+    const int coff = commit_children(first_kid);
     if (coff < 0) {
       return;
     }
-    add_kid(kids, add_node(rnode{false, name_off, name_len, 0, 0, coff,
-                                 local.count}));
+    add_kid(add_node(rnode{false, name_off, name_len, 0, 0, coff, count}));
   }
 };
 
@@ -3056,8 +3059,7 @@ constexpr auto run_parse_traced(Tracer *tr = nullptr) noexcept {
 
   using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap, Tracer>;
   TB tb{G, ch, pipe.toks, pipe.count, in, r, tr};
-  typename TB::kid_list kids{};
-  tb.derive(StartSym, 0, pipe.count, false, kids, 0);
+  tb.derive(StartSym, 0, pipe.count, false, 0);
   if (tb.failed) {
     r.err = tb.fail_kind;
     if (tb.fail_pos >= 0) {
@@ -3065,18 +3067,18 @@ constexpr auto run_parse_traced(Tracer *tr = nullptr) noexcept {
     }
     return r;
   }
-  if (kids.count == 1) {
-    r.root = kids.ids[0];
+  const int count = tb.kid_count;
+  if (count == 1) {
+    r.root = tb.kids[0];
   } else {
     // a spliced or empty start: wrap what remains under the start name
-    const int coff = tb.commit_children(kids);
+    const int coff = tb.commit_children(0);
     if (tb.failed) {
       r.err = tb.fail_kind;
       return r;
     }
-    r.root =
-        tb.add_node(rnode{false, G.syms[StartSym].name_off,
-                          G.syms[StartSym].name_len, 0, 0, coff, kids.count});
+    r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off,
+                               G.syms[StartSym].name_len, 0, 0, coff, count});
     if (tb.failed) {
       r.err = tb.fail_kind;
       return r;
