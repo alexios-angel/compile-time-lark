@@ -1,7 +1,9 @@
 #ifndef CTLARK__HPP
 #define CTLARK__HPP
 
+#ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#endif
 
 #include "ctlark/compile.hpp"
 #include "ctlark/diag.hpp"

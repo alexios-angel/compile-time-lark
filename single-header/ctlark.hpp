@@ -222,7 +222,9 @@ Software.
 #ifndef CTLARK__HPP
 #define CTLARK__HPP
 
+#ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#endif
 
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
