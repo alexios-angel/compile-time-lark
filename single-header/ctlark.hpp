@@ -3691,7 +3691,7 @@ constexpr void repr_render_tree(repr_sink &s) noexcept {
   s.put("Tree(");
   s.put(Data::view());
   s.put(", [");
-  bool first = true;
+  [[maybe_unused]] bool first = true;
   ((first ? (void)(first = false) : s.put(", "), repr_render<Children>(s)),
    ...);
   s.put("])");
