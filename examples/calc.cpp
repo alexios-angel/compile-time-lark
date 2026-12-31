@@ -4,8 +4,6 @@
 // parser underneath handles it, so precedence and associativity fall
 // out of the grammar shape. A recursive if-constexpr visitor folds the
 // typed tree into a double before the program exists.
-//
-// Build: make calc
 
 #include <ctlark.hpp>
 #include <iostream>

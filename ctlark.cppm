@@ -1,4 +1,7 @@
 module;
+// `import std` brings no macros, such as those that say what the standard
+// library has.
+#include <version>
 
 export module ctlark;
 import std;
@@ -16,4 +19,4 @@ using std::uint32_t;
 using std::uint64_t;
 using std::uint8_t;
 
-#include "include/ctlark.hpp"
+#include "ctlark.hpp"

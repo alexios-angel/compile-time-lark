@@ -3,8 +3,19 @@ on: [push, pull_request]
 permissions:
   contents: read
 env:
-  CTLARK_OPTIONS: -G Ninja -DCTLARK_STRICT=ON -DCTLARK_PCH=OFF
+  CTLARK_OPTIONS: -G Ninja -DCTLARK_BUILD_TESTS=ON -DCTLARK_STRICT=ON
 jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build clang
+      - run: ./check
+
   linux:
     strategy:
       fail-fast: false
@@ -49,6 +60,41 @@ jobs:
             ctest --test-dir build/$standard --output-on-failure --timeout 60
           done
 
+  newest:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: gcc
+            cxx: bin/g++-16
+          - package: llvm
+            cxx: opt/llvm/bin/clang++
+            library: -stdlib=libc++
+            linker: -L/home/linuxbrew/.linuxbrew/opt/llvm/lib -Wl,-rpath,/home/linuxbrew/.linuxbrew/opt/llvm/lib
+    name: the newest ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CXX: /home/linuxbrew/.linuxbrew/${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build
+      # Ubuntu's assembler is too old for this GCC, and its CMake can't import std with it.
+      - run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install ${{ matrix.package }} binutils cmake
+          echo /home/linuxbrew/.linuxbrew/opt/binutils/bin >> $GITHUB_PATH
+          echo /home/linuxbrew/.linuxbrew/opt/cmake/bin >> $GITHUB_PATH
+      - run: *both-standards
+      - name: import ctlark
+        env:
+          LDFLAGS: ${{ matrix.linker }}
+        run: |
+          cmake -B build/module $CTLARK_OPTIONS -DCTLARK_MODULE=ON -DCMAKE_CXX_FLAGS=${{ matrix.library }}
+          cmake --build build/module --target module
+          ctest --test-dir build/module --output-on-failure --timeout 60 -R '^module$'
+
   macos:
     runs-on: macos-15
     timeout-minutes: 20
@@ -76,4 +122,4 @@ jobs:
           persist-credentials: false
       - run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=${{ matrix.toolset }}
-          cmake -B build %CTLARK_OPTIONS% -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_COMPILER=cl && cmake --build build -- -k 0 && ctest --test-dir build --output-on-failure --timeout 60
+          cmake -B build %CTLARK_OPTIONS% -DCTLARK_CXX_STANDARD=20 -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_COMPILER=cl && cmake --build build -- -k 0 && ctest --test-dir build --output-on-failure --timeout 60

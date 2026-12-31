@@ -10,11 +10,12 @@ proved.
 | [`calc.cpp`](calc.cpp) | a **left-recursive** expression grammar (Earley handles what LL/PEG cannot), `->` aliases and `?` inlining, and a recursive `if constexpr` visitor evaluating the typed tree at compile time |
 | [`config.cpp`](config.cpp) | an invented configuration language: custom keywords, nesting, `%import common.*`, `%ignore` comments, and compile-time queries over the document |
 
-Build and run them all:
+## Building
+
+The build with CMake makes a test of each, so `ctest` runs them. To build one
+alone:
 
 ```bash
-make run          # or: make CXX=clang++ run
+clang++ -std=c++20 -fconstexpr-steps=500000000 -I../include calc.cpp -o calc && ./calc
+g++ -std=c++20 -I../include calc.cpp -o calc && ./calc
 ```
-
-Every example compiles with the raised constexpr limits the Makefile
-sets (see the top-level README).

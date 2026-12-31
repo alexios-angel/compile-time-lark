@@ -2,8 +2,6 @@
 // into the binary: the grammar below is invented for this example, and
 // the config is checked against it - keywords, nesting, value types -
 // while the code compiles. A typo in either one is a build failure.
-//
-// Build: make config
 
 #include <ctlark.hpp>
 #include <iostream>

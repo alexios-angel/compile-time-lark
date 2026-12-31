@@ -283,7 +283,7 @@ msvc:   /constexpr:steps500000000 /constexpr:depth1024
 ```
 
 The CMake target carries these on its interface automatically (opt out
-with `-DCTLARK_CONSTEXPR_LIMITS=OFF`), and the Makefiles set them.
+with `-DCTLARK_CONSTEXPR_LIMITS=OFF`).
 The whole test battery — a dozen grammars including JSON and the
 calculator — compiles in seconds.
 
@@ -318,7 +318,7 @@ target_link_libraries(your-target PRIVATE ctlark::ctlark)
 
 The install also ships a `pkg-config` file (`ctlark.pc`). Tests and
 examples build only when ctlark is the top-level project
-(`CTLARK_BUILD_TESTS`, `CTLARK_BUILD_EXAMPLES`); `CTLARK_CXX_STANDARD`
+(`CTLARK_BUILD_TESTS`); `CTLARK_CXX_STANDARD`
 selects the advertised standard (default 20). CPack can produce
 TGZ/ZIP archives (plus DEB/RPM where the tooling exists), and
 `-DCTLARK_MODULE=ON` builds `ctlark.cppm` as a named C++ module
@@ -333,13 +333,11 @@ with `tools/single_header.py`).
 Requires C++17 (C++20 for the string-literal API). Runnable demos live
 in [`examples/`](examples/).
 
-Run the tests (compilation is the test — the suite is `static_assert`s):
+Run the tests, of which most have to hold while they compile, too:
 
 ```bash
-make CXX=clang++                       # C++20
-make CXX=clang++ CXX_STANDARD=17
-# or through CMake/CTest:
-cmake -B build && cmake --build build && ctest --test-dir build
+cmake --workflow --preset release
+./check                                # all that CI checks with one compiler
 ```
 
 ## License

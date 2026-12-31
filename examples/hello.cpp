@@ -1,8 +1,6 @@
 // lark's first example, at compile time: the grammar is a string, the
 // input is a string, and the tree exists before the program runs -
 // main() only prints what the compiler already proved.
-//
-// Build: make hello
 
 #include <ctlark.hpp>
 #include <iostream>
