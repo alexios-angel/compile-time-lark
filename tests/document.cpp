@@ -198,6 +198,83 @@ b: "x"
 constexpr auto amb = ctlark::parse<amb_grammar, "x">();
 CHECK(amb.child<0>().data() == "a");
 
+// of the ways that remain, the one whose first symbols are the longest, also
+// when a shorter one is found first
+constexpr ctll::fixed_string split_grammar = R"(
+    start: a b c
+    a: X*
+    b: X*
+    c: X*
+    X: "x"
+)";
+CHECK(ctlark::parse<split_grammar, "xx">().repr() ==
+      "Tree(start, [Tree(a, [Token(X, 'x'), Token(X, 'x')]), "
+      "Tree(b, []), Tree(c, [])])");
+
+// the first alternative counts, also when it takes more rules to get there
+constexpr ctll::fixed_string detour_grammar = R"(
+    start: c | a
+    c: b
+    b: X
+    a: X
+    X: "x"
+)";
+CHECK(ctlark::parse<detour_grammar, "x">().repr() ==
+      "Tree(start, [Tree(c, [Tree(b, [Token(X, 'x')])])])");
+
+// ---------------------------------------------------------------------------
+// rules that can be a part of themselves without reading anything
+// ---------------------------------------------------------------------------
+
+constexpr ctll::fixed_string circle_grammar = R"(
+    start: a
+    a: a | X
+    X: "x"
+)";
+CHECK(ctlark::parse<circle_grammar, "x">().repr() ==
+      "Tree(start, [Tree(a, [Token(X, 'x')])])");
+
+constexpr ctll::fixed_string empty_loop_grammar = R"(
+    start: (X*)*
+    X: "x"
+)";
+CHECK(ctlark::parse<empty_loop_grammar, "">().repr() == "Tree(start, [])");
+CHECK(ctlark::parse<empty_loop_grammar, "xx">().repr() ==
+      "Tree(start, [Token(X, 'x'), Token(X, 'x')])");
+
+// ---------------------------------------------------------------------------
+// long lists and deep nesting
+// ---------------------------------------------------------------------------
+
+constexpr ctll::fixed_string list_grammar = R"(
+    start: list
+    ?value: list | N
+    list: "[" [value ("," value)*] "]"
+    N: /[0-9]/
+)";
+
+template <std::size_t Elements> constexpr auto long_list() {
+  char32_t text[2 * Elements + 2]{};
+  for (std::size_t i = 0; i < 2 * Elements; ++i) {
+    text[i] = i % 2 == 1 ? U'1' : U',';
+  }
+  text[0] = U'[';
+  text[2 * Elements] = U']';
+  return ctll::fixed_string(text);
+}
+template <std::size_t Depth> constexpr auto deep_list() {
+  char32_t text[2 * Depth + 1]{};
+  for (std::size_t i = 0; i < 2 * Depth; ++i) {
+    text[i] = i < Depth ? U'[' : U']';
+  }
+  return ctll::fixed_string(text);
+}
+CHECK(
+    ctlark::parse<list_grammar, long_list<300>()>().child<0>().child_count() ==
+    300);
+CHECK(ctlark::is_valid<list_grammar, long_list<1000>()>);
+CHECK(ctlark::is_valid<list_grammar, deep_list<300>()>);
+
 // ---------------------------------------------------------------------------
 // terminals: priorities, keywords vs patterns, ranges, ci, imports
 // ---------------------------------------------------------------------------
@@ -315,6 +392,17 @@ using pla = ctlark::lark<pla_grammar>;
 CHECK(pla::valid);
 CHECK(pla::matches<"5x">);
 CHECK(!pla::matches<"5y">);
+
+// one in another: an 'a' before a 'b' that has no 'c' after it
+constexpr ctll::fixed_string nested_lookahead_grammar = R"(
+    start: (T | U)+
+    T: /a(?=b(?!c))/
+    U: /[abcd]/
+)";
+CHECK(ctlark::parse<nested_lookahead_grammar, "abd">().repr() ==
+      "Tree(start, [Token(T, 'a'), Token(U, 'b'), Token(U, 'd')])");
+CHECK(ctlark::parse<nested_lookahead_grammar, "abc">().repr() ==
+      "Tree(start, [Token(U, 'a'), Token(U, 'b'), Token(U, 'c')])");
 
 // case-insensitive negated classes: the closure applies to the
 // members before the complement, so [^a]i excludes both cases

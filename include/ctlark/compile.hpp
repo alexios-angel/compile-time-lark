@@ -22,7 +22,6 @@
 //   * every terminal pattern is compiled to a Thompson NFA over bytes
 //     (edges carry 256-bit masks), with terminal-in-terminal
 //     references inlined and case-insensitivity/dotall propagated
-//   * nullability is computed for the Aycock-Horspool Earley fix
 //
 // Everything is plain constexpr evaluation - by the time Earley runs
 // (earley.hpp) the grammar is data, not types. Errors set ok=false
@@ -63,7 +62,6 @@ struct csym {
   bool inlined; // rules: name starts with _
   bool splice;  // rules: synthetic helper, always splice children
   int nfa_start;
-  int nfa_accept;
 };
 
 struct calt {
@@ -79,6 +77,7 @@ struct cprod {
   int rhs_len;
   int alias_off;
   int alias_len;
+  int next; // 1 + the next production of the same rule, 0 for the last
 };
 
 // a 256-bit byte set
@@ -258,15 +257,22 @@ template <std::size_t N> struct grammar_tables {
 
   cprod prods[static_cast<std::size_t>(lim::prods)]{};
   int prod_count = 0;
+  // The symbols of each production, and ~production after the last one.
   int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
   int rhs_count = 0;
+  // For each rule: 1 + its first production, and 1 + its last one.
+  int first_prod[static_cast<std::size_t>(lim::syms)]{};
+  int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   int state_first_edge[static_cast<std::size_t>(lim::states)]{};
   int state_count = 0;
   cedge edges[static_cast<std::size_t>(lim::edges)]{};
   int edge_count = 0;
+  // For each state: 1 + the terminal that it accepts, or 0.
+  int accepts[static_cast<std::size_t>(lim::states)]{};
 
-  bool nullable[static_cast<std::size_t>(lim::syms)]{};
+  int ignored[static_cast<std::size_t>(lim::syms)]{};
+  int ignored_count = 0;
   int anon_counter = 0;
   int helper_counter = 0;
 
@@ -375,7 +381,6 @@ template <std::size_t N> struct grammar_tables {
     s.lit_len = 0;
     s.pattern = -1;
     s.nfa_start = -1;
-    s.nfa_accept = -1;
     s.inlined = !terminal && !name.empty() && name[0] == '_';
     syms[sym_count] = s;
     return sym_count++;
@@ -473,7 +478,7 @@ template <std::size_t N> struct grammar_tables {
 
   constexpr void add_prod(int lhs, const rhs_buf &b, int alias_off,
                           int alias_len) noexcept {
-    if (prod_count >= lim::prods || rhs_count + b.len > lim::rhs) {
+    if (prod_count >= lim::prods || rhs_count + b.len >= lim::rhs) {
       fail("ctlark: grammar too large (productions)");
       return;
     }
@@ -481,7 +486,14 @@ template <std::size_t N> struct grammar_tables {
     for (int i = 0; i < b.len; ++i) {
       rhs_pool[rhs_count++] = b.ids[i];
     }
-    prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len};
+    rhs_pool[rhs_count++] = ~prod_count;
+    prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len, 0};
+    if (last_prod[lhs] == 0) {
+      first_prod[lhs] = prod_count;
+    } else {
+      prods[last_prod[lhs] - 1].next = prod_count;
+    }
+    last_prod[lhs] = prod_count;
   }
 
   constexpr int new_helper() noexcept {
@@ -841,6 +853,7 @@ template <std::size_t N> struct grammar_tables {
     cedge e{to, true, mask256{}, state_first_edge[from]};
     e.assert_kind = kind;
     e.assert_start = a_start;
+    accepts[a_accept] = sym_count + 1; // no terminal
     e.assert_accept = a_accept;
     edges[edge_count] = e;
     state_first_edge[from] = edge_count++;
@@ -1074,10 +1087,13 @@ template <std::size_t N> struct grammar_tables {
     }
     const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
     syms[s].nfa_start = f.in;
-    syms[s].nfa_accept = f.out;
+    accepts[f.out] = s + 1;
+    if (syms[s].ignored) {
+      ignored[ignored_count++] = s;
+    }
   }
 
-  // --- checks and closures
+  // --- checks
 
   constexpr void validate() noexcept {
     for (int i = 0; i < sym_count && ok; ++i) {
@@ -1088,30 +1104,6 @@ template <std::size_t N> struct grammar_tables {
       } else {
         if (!syms[i].defined) {
           fail("ctlark: reference to an undefined rule", name_of(i));
-        }
-      }
-    }
-  }
-
-  constexpr void compute_nullable() noexcept {
-    bool changed = true;
-    while (changed) {
-      changed = false;
-      for (int p = 0; p < prod_count; ++p) {
-        if (nullable[prods[p].lhs]) {
-          continue;
-        }
-        bool all = true;
-        for (int i = 0; i < prods[p].rhs_len; ++i) {
-          const int s = rhs_pool[prods[p].rhs_off + i];
-          if (syms[s].terminal || !nullable[s]) {
-            all = false;
-            break;
-          }
-        }
-        if (all) {
-          nullable[prods[p].lhs] = true;
-          changed = true;
         }
       }
     }
@@ -1145,7 +1137,6 @@ template <std::size_t N> struct grammar_tables {
       }
     }
     validate();
-    compute_nullable();
   }
 
   // should this terminal's tokens be dropped from trees by default?

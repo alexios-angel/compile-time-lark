@@ -1037,7 +1037,6 @@ template <typename Builder> struct reader {
 //   * every terminal pattern is compiled to a Thompson NFA over bytes
 //     (edges carry 256-bit masks), with terminal-in-terminal
 //     references inlined and case-insensitivity/dotall propagated
-//   * nullability is computed for the Aycock-Horspool Earley fix
 //
 // Everything is plain constexpr evaluation - by the time Earley runs
 // (earley.hpp) the grammar is data, not types. Errors set ok=false
@@ -1078,7 +1077,6 @@ struct csym {
   bool inlined; // rules: name starts with _
   bool splice;  // rules: synthetic helper, always splice children
   int nfa_start;
-  int nfa_accept;
 };
 
 struct calt {
@@ -1094,6 +1092,7 @@ struct cprod {
   int rhs_len;
   int alias_off;
   int alias_len;
+  int next; // 1 + the next production of the same rule, 0 for the last
 };
 
 // a 256-bit byte set
@@ -1273,15 +1272,22 @@ template <std::size_t N> struct grammar_tables {
 
   cprod prods[static_cast<std::size_t>(lim::prods)]{};
   int prod_count = 0;
+  // The symbols of each production, and ~production after the last one.
   int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
   int rhs_count = 0;
+  // For each rule: 1 + its first production, and 1 + its last one.
+  int first_prod[static_cast<std::size_t>(lim::syms)]{};
+  int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   int state_first_edge[static_cast<std::size_t>(lim::states)]{};
   int state_count = 0;
   cedge edges[static_cast<std::size_t>(lim::edges)]{};
   int edge_count = 0;
+  // For each state: 1 + the terminal that it accepts, or 0.
+  int accepts[static_cast<std::size_t>(lim::states)]{};
 
-  bool nullable[static_cast<std::size_t>(lim::syms)]{};
+  int ignored[static_cast<std::size_t>(lim::syms)]{};
+  int ignored_count = 0;
   int anon_counter = 0;
   int helper_counter = 0;
 
@@ -1390,7 +1396,6 @@ template <std::size_t N> struct grammar_tables {
     s.lit_len = 0;
     s.pattern = -1;
     s.nfa_start = -1;
-    s.nfa_accept = -1;
     s.inlined = !terminal && !name.empty() && name[0] == '_';
     syms[sym_count] = s;
     return sym_count++;
@@ -1488,7 +1493,7 @@ template <std::size_t N> struct grammar_tables {
 
   constexpr void add_prod(int lhs, const rhs_buf &b, int alias_off,
                           int alias_len) noexcept {
-    if (prod_count >= lim::prods || rhs_count + b.len > lim::rhs) {
+    if (prod_count >= lim::prods || rhs_count + b.len >= lim::rhs) {
       fail("ctlark: grammar too large (productions)");
       return;
     }
@@ -1496,7 +1501,14 @@ template <std::size_t N> struct grammar_tables {
     for (int i = 0; i < b.len; ++i) {
       rhs_pool[rhs_count++] = b.ids[i];
     }
-    prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len};
+    rhs_pool[rhs_count++] = ~prod_count;
+    prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len, 0};
+    if (last_prod[lhs] == 0) {
+      first_prod[lhs] = prod_count;
+    } else {
+      prods[last_prod[lhs] - 1].next = prod_count;
+    }
+    last_prod[lhs] = prod_count;
   }
 
   constexpr int new_helper() noexcept {
@@ -1856,6 +1868,7 @@ template <std::size_t N> struct grammar_tables {
     cedge e{to, true, mask256{}, state_first_edge[from]};
     e.assert_kind = kind;
     e.assert_start = a_start;
+    accepts[a_accept] = sym_count + 1; // no terminal
     e.assert_accept = a_accept;
     edges[edge_count] = e;
     state_first_edge[from] = edge_count++;
@@ -2089,10 +2102,13 @@ template <std::size_t N> struct grammar_tables {
     }
     const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
     syms[s].nfa_start = f.in;
-    syms[s].nfa_accept = f.out;
+    accepts[f.out] = s + 1;
+    if (syms[s].ignored) {
+      ignored[ignored_count++] = s;
+    }
   }
 
-  // --- checks and closures
+  // --- checks
 
   constexpr void validate() noexcept {
     for (int i = 0; i < sym_count && ok; ++i) {
@@ -2103,30 +2119,6 @@ template <std::size_t N> struct grammar_tables {
       } else {
         if (!syms[i].defined) {
           fail("ctlark: reference to an undefined rule", name_of(i));
-        }
-      }
-    }
-  }
-
-  constexpr void compute_nullable() noexcept {
-    bool changed = true;
-    while (changed) {
-      changed = false;
-      for (int p = 0; p < prod_count; ++p) {
-        if (nullable[prods[p].lhs]) {
-          continue;
-        }
-        bool all = true;
-        for (int i = 0; i < prods[p].rhs_len; ++i) {
-          const int s = rhs_pool[prods[p].rhs_off + i];
-          if (syms[s].terminal || !nullable[s]) {
-            all = false;
-            break;
-          }
-        }
-        if (all) {
-          nullable[prods[p].lhs] = true;
-          changed = true;
         }
       }
     }
@@ -2160,7 +2152,6 @@ template <std::size_t N> struct grammar_tables {
       }
     }
     validate();
-    compute_nullable();
   }
 
   // should this terminal's tokens be dropped from trees by default?
@@ -2262,6 +2253,571 @@ template <bool V, typename A, typename B> using conditional = typename condition
 #ifndef CTLARK__EARLEY__HPP
 #define CTLARK__EARLEY__HPP
 
+#ifndef CTLARK__CHART__HPP
+#define CTLARK__CHART__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#endif
+
+// The chart of the Earley parser: every way in which the rules can have read
+// the tokens so far.
+//
+// An item is a production that has been read up to one of its symbols. It
+// begins when another item waits for its left side, and remembers that one, its
+// asker, in place of the position where it began. So a finished item finds
+// those that go on without a search. Items also remember what they have read,
+// and that is the parsed tree.
+//
+// The items of one set have read the same number of tokens. A set is complete
+// before the next token is read.
+
+namespace ctlark::detail {
+
+/// Room for `Items` items. In all of these arrays, 0 stands for "none". Item 0
+/// isn't a production: it only waits for the start rule.
+template <typename GT, std::size_t Items> struct chart {
+  const GT &g;
+
+  int at[Items]{};    // the next symbol, as an index into g.rhs_pool
+  int asker[Items]{}; // the first item that waited for the left side
+  int set[Items]{};   // how many tokens have been read
+  int prev[Items]{};  // the item before the last symbol was read
+  int child[Items]{}; // the finished item that was read, none for a token
+  // The next item that waits for the same symbol in the same set. For the first
+  // finished item that answers an asker in a set: the best one that does.
+  int link[Items]{};
+  int done[Items]{};  // for an asker: the newest finished item that answers it
+  int older[Items]{}; // the item before in the same bucket
+  int seen[Items]{};  // the last walk of leads_to() that came here
+  int count = 1;
+
+  int set_now = 0;
+  int set_begin = 1;           // the first item of this set
+  int newest[GT::lim::syms]{}; // 1 + the newest asker for each symbol
+  int wanted[GT::lim::syms]{}; // the terminals that this set waits for
+  int wanted_count = 0;
+  static constexpr int buckets = 256;
+  int bucket[buckets]{};
+  int walks = 0;
+  bool overflow = false;
+
+  constexpr void begin(int start) noexcept {
+    newest[start] = 1;
+    predict(start, 0);
+    complete_set();
+  }
+
+  /// Reads a token that this set waits for, and completes the next set.
+  constexpr void read(int terminal) noexcept {
+    int waiting = newest[terminal] - 1;
+    ++set_now;
+    set_begin = count;
+    wanted_count = 0;
+    for (; waiting != 0; waiting = link[waiting]) {
+      add(at[waiting] + 1, asker[waiting], waiting, 0);
+    }
+    complete_set();
+  }
+
+  constexpr bool is_wanted(int terminal) const noexcept {
+    return newest[terminal] != 0 && set[newest[terminal] - 1] == set_now;
+  }
+
+  /// Whether the start rule can have read all tokens so far. Its best way to do
+  /// so is link[done[0]].
+  constexpr bool accepts() const noexcept {
+    return done[0] != 0 && set[done[0]] == set_now;
+  }
+
+private:
+  /// Goes on with each item of this set, also with those that this adds.
+  constexpr void complete_set() noexcept {
+    for (int item = set_begin; item < count && !overflow; ++item) {
+      const int symbol = g.rhs_pool[at[item]];
+      if (symbol < 0) {
+        finish(item);
+      } else {
+        wait(item, symbol);
+      }
+    }
+  }
+
+  constexpr int add(int where, int asked_by, int before, int what) noexcept {
+    if (count == static_cast<int>(Items)) {
+      overflow = true;
+      return 0;
+    }
+    at[count] = where;
+    asker[count] = asked_by;
+    set[count] = set_now;
+    prev[count] = before;
+    child[count] = what;
+    return count++;
+  }
+
+  constexpr void predict(int rule, int asked_by) noexcept {
+    for (int p = g.first_prod[rule] - 1; p >= 0; p = g.prods[p].next - 1) {
+      add(g.prods[p].rhs_off, asked_by, 0, 0);
+    }
+  }
+
+  constexpr void wait(int item, int symbol) noexcept {
+    const int first = newest[symbol] - 1;
+    if (first >= 0 && set[first] == set_now) {
+      link[item] = link[first];
+      link[first] = item;
+      if (done[first] != 0) { // the symbol can be empty
+        advance(item, done[first]);
+      }
+      return;
+    }
+    newest[symbol] = item + 1;
+    if (g.syms[symbol].terminal) {
+      wanted[wanted_count++] = symbol;
+    } else {
+      predict(symbol, item);
+    }
+  }
+
+  constexpr void finish(int item) noexcept {
+    const int first = done[asker[item]];
+    if (first != 0 && set[first] == set_now) {
+      // The same symbol with another production. The one that is listed first
+      // in the grammar counts.
+      if (at[item] < at[link[first]] && !leads_back(item, first)) {
+        link[first] = item;
+      }
+      return;
+    }
+    done[asker[item]] = item;
+    link[item] = item;
+    int waiting = asker[item];
+    do {
+      advance(waiting, item);
+      waiting = link[waiting];
+    } while (waiting != 0);
+  }
+
+  static constexpr int bucket_of(int where, int asked_by) noexcept {
+    return static_cast<int>(
+        ((static_cast<unsigned>(asked_by) * 0x9E3779B1U) >> 24) ^
+        (static_cast<unsigned>(where) & 255U));
+  }
+
+  /// Adds the item after `waiting`, for which what it waits for has been read.
+  constexpr void advance(int waiting, int what) noexcept {
+    if (waiting == 0) {
+      return;
+    }
+    const int where = at[waiting] + 1;
+    const int asked_by = asker[waiting];
+    int &newest_in_bucket = bucket[bucket_of(where, asked_by)];
+    for (int old = newest_in_bucket; old != 0 && set[old] == set_now;
+         old = older[old]) {
+      if (at[old] == where && asker[old] == asked_by) {
+        improve(old, waiting, what);
+        return;
+      }
+    }
+    const int item = add(where, asked_by, waiting, what);
+    older[item] = newest_in_bucket;
+    newest_in_bucket = item;
+  }
+
+  /// The same symbols can be read in another way. Takes it if the first symbol
+  /// that differs is longer there.
+  constexpr void improve(int item, int before, int what) noexcept {
+    bool longer = false;
+    for (int a = before, b = prev[item]; a != b; a = prev[a], b = prev[b]) {
+      longer = set[a] > set[b];
+    }
+    if (!longer || leads_back(item, before, what)) {
+      return;
+    }
+    prev[item] = before;
+    child[item] = what;
+    // Those that go on after an empty symbol have to compare again.
+    const int symbol = g.rhs_pool[at[item]];
+    if (symbol >= 0 && newest[symbol] != 0) {
+      const int first = newest[symbol] - 1;
+      if (set[first] == set_now && done[first] != 0) {
+        advance(item, done[first]);
+      }
+    }
+  }
+
+  // Rules such as `a: a | "x"` can read the same text as a part of itself. A
+  // tree can't, so a new link must not lead back to where it begins.
+
+  constexpr bool leads_back(int item, int finished) noexcept {
+    ++walks;
+    return leads_to(item, 0, finished);
+  }
+
+  constexpr bool leads_back(int item, int before, int what) noexcept {
+    ++walks;
+    return (set[before] == set_now && leads_to(before, item, 0)) ||
+           (what != 0 && set[before] == set[asker[item]] &&
+            leads_to(link[what], item, 0));
+  }
+
+  /// Whether what `item` has read has the item `goal` in it, or `finished_goal`
+  /// as a child. Only children that read just as much can.
+  constexpr bool leads_to(int item, int goal, int finished_goal) noexcept {
+    const int origin = set[asker[item]];
+    for (int part = item; part != goal; part = prev[part]) {
+      const int before = prev[part];
+      if (before == 0) {
+        return false;
+      }
+      if (set[before] == origin &&
+          child_leads_to(child[part], goal, finished_goal)) {
+        return true;
+      }
+      if (set[before] != set_now) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  constexpr bool child_leads_to(int what, int goal,
+                                int finished_goal) noexcept {
+    if (what == 0 || seen[what] == walks) {
+      return false;
+    }
+    seen[what] = walks;
+    return what == finished_goal || leads_to(link[what], goal, finished_goal);
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__LEXER__HPP
+#define CTLARK__LEXER__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The lexer finds the next token among the terminals that the rules can use at
+// this place, and among those to ignore. That is how `true` can be a name where
+// a key has to come and a keyword where a value has to, as with lark's
+// contextual lexer.
+//
+// It tries all of them at once. The longest match wins, and among equal ones
+// the one that the rules want, then the one with the highest priority, then a
+// literal, then the one that was defined first.
+
+namespace ctlark::detail {
+
+/// The states of the terminals' automaton that the text has reached in this
+/// round, once each, and those that its next byte leads to.
+template <typename GT> struct reached_states {
+  int states[2][static_cast<std::size_t>(GT::lim::states)]{};
+  int count[2]{};
+  int mark[2][static_cast<std::size_t>(GT::lim::states)]{};
+  int round = 0;
+
+  constexpr void begin() noexcept {
+    round += 2;
+    count[0] = 0;
+    count[1] = 0;
+  }
+  constexpr void next_round() noexcept {
+    count[round & 1] = 0;
+    ++round;
+  }
+  constexpr bool none() const noexcept { return count[round & 1] == 0; }
+
+  constexpr void add(int state, int in_round) noexcept {
+    const int side = in_round & 1;
+    if (mark[side][state] != in_round) {
+      mark[side][state] = in_round;
+      states[side][count[side]++] = state;
+    }
+  }
+};
+
+template <typename GT> struct lexer {
+  const GT &g;
+  std::string_view text;
+
+  // What find() has found: a terminal, or -1.
+  int best = -1;
+  int length = 0;
+
+  reached_states<GT> reached{};
+  reached_states<GT> ahead{}; // for lookaheads
+  bool looks_ahead = false;
+
+  template <typename Chart>
+  constexpr void find(const Chart &chart, std::size_t at) noexcept {
+    best = -1;
+    length = 0;
+    reached.begin();
+    for (int i = 0; i < chart.wanted_count; ++i) {
+      reached.add(g.syms[chart.wanted[i]].nfa_start, reached.round);
+    }
+    for (int i = 0; i < g.ignored_count; ++i) {
+      reached.add(g.syms[g.ignored[i]].nfa_start, reached.round);
+    }
+    for (int read = 0; !reached.none(); ++read) {
+      if (step(reached, at + static_cast<std::size_t>(read)) && read > 0) {
+        take_best(chart, read);
+      }
+      reached.next_round();
+    }
+  }
+
+private:
+  /// Follows all edges from the states of this round. Says whether one of them
+  /// accepts.
+  constexpr bool step(reached_states<GT> &from, std::size_t at) noexcept {
+    const int side = from.round & 1;
+    const int byte =
+        at < text.size() ? static_cast<unsigned char>(text[at]) : -1;
+    bool accepts = false;
+    for (int i = 0; i < from.count[side]; ++i) {
+      const int state = from.states[side][i];
+      accepts = accepts || g.accepts[state] != 0;
+      for (int e = g.state_first_edge[state]; e >= 0; e = g.edges[e].next) {
+        follow(g.edges[e], from, byte, at);
+      }
+    }
+    return accepts;
+  }
+
+  /// `byte` is the one at `at`, or -1 at the end of the text.
+  constexpr void follow(const cedge &edge, reached_states<GT> &from, int byte,
+                        std::size_t at) noexcept {
+    if (!edge.eps) {
+      if (byte >= 0 && edge.mask.get(byte)) {
+        from.add(edge.to, from.round + 1);
+      }
+    } else if (edge.assert_kind == 0 ||
+               (edge.assert_kind == 1) == goes_on_with(edge.assert_start, at)) {
+      from.add(edge.to, from.round);
+    }
+  }
+
+  template <typename Chart>
+  constexpr void take_best(const Chart &chart, int read) noexcept {
+    const int side = reached.round & 1;
+    for (int i = 0; i < reached.count[side]; ++i) {
+      const int terminal = g.accepts[reached.states[side][i]] - 1;
+      if (terminal >= 0 &&
+          (best < 0 || read > length || is_preferred(chart, terminal, best))) {
+        best = terminal;
+        length = read;
+      }
+    }
+  }
+
+  template <typename Chart>
+  constexpr bool is_preferred(const Chart &chart, int a, int b) const noexcept {
+    if (chart.is_wanted(a) != chart.is_wanted(b)) {
+      return chart.is_wanted(a);
+    }
+    if (g.syms[a].prio != g.syms[b].prio) {
+      return g.syms[a].prio > g.syms[b].prio;
+    }
+    if (g.syms[a].keyword != g.syms[b].keyword) {
+      return g.syms[a].keyword;
+    }
+    return a < b;
+  }
+
+  /// Whether the text at `at` begins with what a lookahead asks for.
+  constexpr bool goes_on_with(int start, std::size_t at) noexcept {
+    if (looks_ahead) { // a lookahead in a lookahead
+      reached_states<GT> inner{};
+      return reaches_end(inner, start, at);
+    }
+    looks_ahead = true;
+    const bool found = reaches_end(ahead, start, at);
+    looks_ahead = false;
+    return found;
+  }
+
+  constexpr bool reaches_end(reached_states<GT> &from, int start,
+                             std::size_t at) noexcept {
+    from.begin();
+    from.add(start, from.round);
+    for (; !from.none(); ++at) {
+      if (step(from, at)) {
+        return true;
+      }
+      from.next_round();
+    }
+    return false;
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__TREE_BUILDER__HPP
+#define CTLARK__TREE_BUILDER__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#endif
+
+// From the chart to the tree, shaped as lark shapes it:
+//
+//   * helper rules for groups and repetitions, and rules named _like_this,
+//     leave their children to the rule around them
+//   * a ?rule with a single child leaves that child
+//   * literals, and terminals named _LIKE_THIS, are dropped, but not from a
+//     !rule
+//   * an alternative with an alias is named after it
+
+namespace ctlark::detail {
+
+/// A token, or a tree. Its name lies in the grammar's string pool. For a token
+/// `first` and `count` say where its value is in the text, for a tree where its
+/// children are in the list of children.
+struct rnode {
+  bool is_token;
+  int name_off;
+  int name_len;
+  int first;
+  int count;
+};
+
+template <std::size_t Nodes> struct node_list {
+  rnode nodes[Nodes]{};
+  int node_count = 0;
+  int children[Nodes]{};
+  int child_count = 0;
+  int root = -1;
+};
+
+/// Does without recursion: a text can nest deeper than a compiler wants to
+/// follow. What is still to do lies on a stack.
+template <typename Parser, std::size_t Nodes> struct tree_builder {
+  const Parser &p;
+  node_list<Nodes> &out;
+  bool overflow = false;
+
+  enum class work : std::uint8_t {
+    read,  // the children of finished item a. b: whether it keeps all tokens
+    token, // token a, which is terminal b
+    close  // production a, whose children begin at b
+  };
+  work kind[Nodes]{};
+  int a[Nodes]{};
+  int b[Nodes]{};
+  int work_count = 0;
+
+  // The nodes that don't have a parent yet.
+  int kids[Nodes]{};
+  int kid_count = 0;
+
+  constexpr void build(int start) noexcept {
+    push(work::read, p.items.done[0], false);
+    while (work_count > 0 && !overflow) {
+      --work_count;
+      const int first = a[work_count];
+      const int second = b[work_count];
+      switch (kind[work_count]) {
+      case work::read:
+        read(first, second != 0);
+        break;
+      case work::token:
+        add_token(first, second);
+        break;
+      case work::close:
+        close(first, second);
+        break;
+      }
+    }
+    // A start rule that left its children, or none at all, is a tree as well.
+    if (kid_count != 1) {
+      add_tree(p.g.syms[start].name_off, p.g.syms[start].name_len, 0);
+    }
+    out.root = overflow ? -1 : kids[0];
+  }
+
+private:
+  constexpr void push(work what, int first, int second) noexcept {
+    if (work_count == static_cast<int>(Nodes)) {
+      overflow = true;
+      return;
+    }
+    kind[work_count] = what;
+    a[work_count] = first;
+    b[work_count++] = second;
+  }
+
+  constexpr void read(int finished, bool keep_all) noexcept {
+    const auto &items = p.items;
+    const auto &g = p.g;
+    const int item = items.link[finished];
+    const int production = ~g.rhs_pool[items.at[item]];
+    const csym &rule = g.syms[g.prods[production].lhs];
+    p.trace_choice(production, item);
+    if (!rule.splice) {
+      keep_all = rule.bang;
+      if (!rule.inlined) {
+        push(work::close, production, kid_count);
+      }
+    }
+    // From the last symbol to the first, which then lies on top.
+    for (int part = item; items.prev[part] != 0; part = items.prev[part]) {
+      const int symbol = g.rhs_pool[items.at[part] - 1];
+      if (items.child[part] != 0) {
+        push(work::read, items.child[part], keep_all);
+      } else if (keep_all || !g.filtered(symbol)) {
+        push(work::token, items.set[items.prev[part]], symbol);
+      }
+    }
+  }
+
+  constexpr void close(int production, int first_kid) noexcept {
+    const cprod &from = p.g.prods[production];
+    const csym &rule = p.g.syms[from.lhs];
+    if (from.alias_off >= 0) {
+      add_tree(from.alias_off, from.alias_len, first_kid);
+    } else if (!rule.cond || kid_count - first_kid != 1) {
+      add_tree(rule.name_off, rule.name_len, first_kid);
+    }
+  }
+
+  constexpr void add_token(int token, int terminal) noexcept {
+    const csym &symbol = p.g.syms[terminal];
+    add_node(rnode{true, symbol.name_off, symbol.name_len, p.token_at[token],
+                   p.token_length[token]});
+  }
+
+  /// The nodes from `first_kid` on become the children of a new one.
+  constexpr void add_tree(int name_off, int name_len, int first_kid) noexcept {
+    const int first = out.child_count;
+    for (int i = first_kid; i < kid_count; ++i) {
+      out.children[out.child_count++] = kids[i];
+    }
+    kid_count = first_kid;
+    add_node(rnode{false, name_off, name_len, first, out.child_count - first});
+  }
+
+  constexpr void add_node(rnode node) noexcept {
+    if (out.node_count == static_cast<int>(Nodes)) {
+      overflow = true;
+      return;
+    }
+    out.nodes[out.node_count] = node;
+    kids[kid_count++] = out.node_count++;
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -2269,824 +2825,196 @@ template <bool V, typename A, typename B> using conditional = typename condition
 #include <type_traits>
 #endif
 
-// The compile-time parsing pipeline over the lowered grammar tables:
+// The parser: Earley's algorithm, which takes every context-free grammar, with
+// left recursion and ambiguity. The lexer (lexer.hpp) finds one token after the
+// other, and only looks for those that the chart (chart.hpp) waits for. In the
+// end, the chart becomes a tree (tree_builder.hpp), which lift.hpp turns into
+// types.
 //
-//   1. lexer: all terminal NFAs simulated together, longest match wins
-//      (ties: explicit priority, then literals over patterns, then
-//      definition order); %ignore'd terminals are dropped
-//   2. Earley over the token stream - handles every context-free
-//      grammar, including left recursion and ambiguity, with the
-//      Aycock-Horspool nullable fix
-//   3. derivation extraction with lark's tree shaping: helper rules
-//      from desugaring and _rules splice, ?rules inline when they have
-//      a single child, anonymous/keyword/_TERMINAL tokens are filtered
-//      (kept under !rules), -> aliases rename
-//
-// The result is a flat constexpr node array that lift.hpp raises into
-// Tree/Token types. Ambiguous derivations are resolved
-// deterministically: first-listed alternative, then longest-first
-// splits.
+// Where a text can be read in several ways, the alternative that the grammar
+// lists first counts, and then the way whose first symbols are the longest.
 
 namespace ctlark::detail {
 
 enum class perr : std::uint8_t {
   none,
-  lex,      // no terminal matches at err_pos
-  parse,    // the token stream does not derive from the start rule
-  overflow, // an internal pool was exhausted
-  depth     // derivation recursion limit (cyclic nullable rules)
+  lex,     // no terminal matches at this place
+  parse,   // the text ends too early
+  overflow // it needs more room
 };
 
-struct eitem {
-  int prod;
-  int dot;
-  int origin;
-};
-
-// one node of the extracted parse tree; names and values are spans
-// into the grammar's string pool and the input, respectively
-struct rnode {
-  bool is_token;
-  int name_off;
-  int name_len;
-  int val_off; // tokens: value span in the input
-  int val_len;
-  int child_off; // trees: children in parse_result::children
-  int child_count;
-};
-
-// how many expected terminals a failure records (the true count is
-// kept separately so a diagnostic can say "... and N more")
+/// How many expected terminals a failure names. It counts the others.
 inline constexpr int expected_cap = 12;
 
-template <std::size_t M> struct parse_result {
-  static constexpr int node_cap = static_cast<int>(8 * (M + 2) + 128);
-  static constexpr int child_cap = static_cast<int>(8 * (M + 2) + 128);
-
-  bool ok = false;
-  perr err = perr::none;
-  int err_pos = 0;
+struct parse_failure {
+  perr kind = perr::none;
+  int at = 0;
   int expected[static_cast<std::size_t>(expected_cap)]{};
   int expected_count = 0;
   int expected_total = 0;
-
-  rnode nodes[static_cast<std::size_t>(node_cap)]{};
-  int node_count = 0;
-  int children[static_cast<std::size_t>(child_cap)]{};
-  int child_count = 0;
-  int root = -1;
 };
 
-// --- the contextual lexer + Earley pipeline
-//
-// Lexing is interleaved with parsing, like lark's contextual lexers:
-// after an Earley set is closed, only the terminals some item expects
-// (plus the %ignore set) are candidates at the current position. That
-// is what lets keyword-vs-identifier and XML-style tag-vs-text
-// languages tokenize: "true" lexes as an unquoted key where a key is
-// expected and as the keyword where a value is.
-
-struct lex_token {
-  int sym;
-  int off;
-  int len;
-};
-
-// the number of dotted positions, an upper bound on distinct
-// (prod, dot) pairs per set
-template <typename GT> constexpr int dotted_positions(const GT &g) noexcept {
-  int d = 0;
-  for (int p = 0; p < g.prod_count; ++p) {
-    d += g.prods[p].rhs_len + 1;
-  }
-  return d;
-}
-
-template <typename GT, int ItemCap, int SetCap> struct chart {
-  eitem items[static_cast<std::size_t>(ItemCap)]{};
-  int item_count = 0;
-  int set_off[static_cast<std::size_t>(SetCap)]{};
-  int set_count = 0;
-  bool overflow = false;
-
-  constexpr bool contains(int from, int prod, int dot,
-                          int origin) const noexcept {
-    for (int i = from; i < item_count; ++i) {
-      if (items[i].prod == prod && items[i].dot == dot &&
-          items[i].origin == origin) {
-        return true;
-      }
-    }
-    return false;
-  }
-  constexpr void push(int set_start, int prod, int dot, int origin) noexcept {
-    if (contains(set_start, prod, dot, origin)) {
-      return;
-    }
-    if (item_count >= ItemCap) {
-      overflow = true;
-      return;
-    }
-    items[item_count++] = eitem{prod, dot, origin};
-  }
-};
-
-template <typename GT, std::size_t M> struct pipeline_result {
-  lex_token toks[M + 1]{};
-  int count = 0;
-  bool ok = false;
-  perr err = perr::none;
-  int err_pos = 0;
-  int expected[static_cast<std::size_t>(expected_cap)]{};
-  int expected_count = 0;
-  int expected_total = 0;
-
-  // keep the terminals some Earley item expected at the failure point
-  constexpr void record_expected(const bool *exp, int sym_count) noexcept {
-    for (int t = 0; t < sym_count; ++t) {
-      if (!exp[t]) {
-        continue;
-      }
-      if (expected_count < expected_cap) {
-        expected[expected_count++] = t;
-      }
-      ++expected_total;
-    }
-  }
-};
-
-// close set i: run predictions and completions to a fixpoint
-template <typename GT, int ItemCap, int SetCap>
-constexpr void close_set(const GT &g, chart<GT, ItemCap, SetCap> &ch,
-                         int i) noexcept {
-  const int set_start = ch.set_off[i];
-  for (int ix = set_start; ix < ch.item_count && !ch.overflow; ++ix) {
-    const eitem it = ch.items[ix];
-    const cprod &pr = g.prods[it.prod];
-    if (it.dot < pr.rhs_len) {
-      const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
-      if (!g.syms[nxt_sym].terminal) {
-        // predict
-        for (int p = 0; p < g.prod_count; ++p) {
-          if (g.prods[p].lhs == nxt_sym) {
-            ch.push(set_start, p, 0, i);
-          }
-        }
-        // Aycock-Horspool: nullable nonterminals also advance
-        if (g.nullable[nxt_sym]) {
-          ch.push(set_start, it.prod, it.dot + 1, it.origin);
-        }
-      }
-    } else {
-      // complete
-      const int lhs = pr.lhs;
-      const int parent_end =
-          it.origin == i ? ch.item_count : ch.set_off[it.origin + 1];
-      for (int j = ch.set_off[it.origin]; j < parent_end; ++j) {
-        const eitem parent = ch.items[j];
-        const cprod &ppr = g.prods[parent.prod];
-        if (parent.dot < ppr.rhs_len &&
-            g.rhs_pool[ppr.rhs_off + parent.dot] == lhs) {
-          ch.push(set_start, parent.prod, parent.dot + 1, parent.origin);
-        }
-      }
-    }
-  }
-}
-
-// is the start rule completed over the whole token span?
-template <typename GT, int ItemCap, int SetCap>
-constexpr bool accepted(const GT &g, int start_sym,
-                        const chart<GT, ItemCap, SetCap> &ch, int i) noexcept {
-  for (int ix = ch.set_off[i]; ix < ch.item_count; ++ix) {
-    const eitem it = ch.items[ix];
-    if (g.prods[it.prod].lhs == start_sym && it.origin == 0 &&
-        it.dot == g.prods[it.prod].rhs_len) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// a tracer that traces nothing: every trace call is guarded by
-// `if constexpr (Tracer::enabled)`, so the disabled form costs zero
-// constexpr steps (debug.hpp provides the recording trace_log)
+/// Traces nothing, and costs nothing. debug.hpp has one that does.
 struct null_tracer {
   static constexpr bool enabled = false;
 };
 
-// the interleaved pipeline: close a set, lex among expected terminals,
-// zero-width lookahead probe: does the sub-NFA [start..accept] match a
-// prefix of `in` beginning at `offset`? A parallel NFA sub-simulation
-// (its own state set), recursive for nested lookahead, depth-bounded.
-template <typename GT>
-constexpr bool assertion_holds(const GT &g, int start, int accept,
-                               std::string_view in, std::size_t offset,
-                               int depth) noexcept {
-  if (depth > 16) {
+/// Reads a text of at most `M` bytes.
+template <typename GT, std::size_t M, std::size_t Items,
+          typename Tracer = null_tracer>
+struct parser {
+  const GT &g;
+  std::string_view text;
+  Tracer *trace = nullptr;
+
+  chart<GT, Items> items{g};
+  lexer<GT> tokens{g, text};
+  int token_symbol[M + 1]{};
+  int token_at[M + 1]{};
+  int token_length[M + 1]{};
+  int token_count = 0;
+  std::size_t at = 0;
+  parse_failure failure{};
+
+  constexpr void run(int start) noexcept {
+    items.begin(start);
+    trace_set();
+    while (!items.overflow && find_token()) {
+      add_token();
+      items.read(tokens.best);
+      trace_set();
+    }
+    if (items.overflow) {
+      failure.kind = perr::overflow;
+    } else if (failure.kind == perr::none && !items.accepts()) {
+      failure.kind = perr::parse;
+    }
+    if (failure.kind != perr::none) {
+      describe_failure();
+    }
+    trace_end();
+  }
+
+  constexpr void trace_choice(int production, int item) const noexcept {
+    if constexpr (Tracer::enabled) {
+      trace->event("derive: production chosen (rule, tokens)",
+                   g.name_of(g.prods[production].lhs), production,
+                   items.set[item] - items.set[items.asker[item]]);
+    }
+  }
+
+private:
+  /// Finds the next token that the rules can use. There is none at the end of
+  /// the text, or where nothing matches.
+  constexpr bool find_token() noexcept {
+    while (at < text.size()) {
+      tokens.find(items, at);
+      if (tokens.best < 0) {
+        failure.kind = perr::lex;
+        return false;
+      }
+      if (items.is_wanted(tokens.best)) {
+        return true;
+      }
+      trace_token("lex: skip ignored (offset, length)");
+      at += static_cast<std::size_t>(tokens.length);
+    }
     return false;
   }
-  bool acur[static_cast<std::size_t>(GT::lim::states)]{};
-  bool anxt[static_cast<std::size_t>(GT::lim::states)]{};
-  acur[start] = true;
-  std::size_t p = offset;
-  while (true) {
-    bool grew = true;
-    while (grew) {
-      grew = false;
-      for (int s = 0; s < g.state_count; ++s) {
-        if (!acur[s]) {
-          continue;
-        }
-        for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-          if (!g.edges[e].eps || acur[g.edges[e].to]) {
-            continue;
-          }
-          if (g.edges[e].assert_kind != 0) {
-            const bool inner =
-                assertion_holds(g, g.edges[e].assert_start,
-                                g.edges[e].assert_accept, in, p, depth + 1);
-            if ((g.edges[e].assert_kind == 1) != inner) {
-              continue;
-            }
-          }
-          acur[g.edges[e].to] = true;
-          grew = true;
-        }
-      }
-    }
-    if (acur[accept]) {
-      return true;
-    }
-    if (p >= in.size()) {
-      return false;
-    }
-    const int c = static_cast<unsigned char>(in[p]);
-    bool any = false;
-    for (int s = 0; s < g.state_count; ++s) {
-      anxt[s] = false;
-    }
-    for (int s = 0; s < g.state_count; ++s) {
-      if (!acur[s]) {
+
+  constexpr void add_token() noexcept {
+    trace_token("lex: token (offset, length)");
+    token_symbol[token_count] = tokens.best;
+    token_at[token_count] = static_cast<int>(at);
+    token_length[token_count++] = tokens.length;
+    at += static_cast<std::size_t>(tokens.length);
+  }
+
+  constexpr void describe_failure() noexcept {
+    failure.at = static_cast<int>(at);
+    for (int symbol = 0; symbol < g.sym_count; ++symbol) {
+      if (!g.syms[symbol].terminal || !items.is_wanted(symbol)) {
         continue;
       }
-      for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-        if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
-          anxt[g.edges[e].to] = true;
-          any = true;
-        }
+      ++failure.expected_total;
+      if (failure.expected_count < expected_cap) {
+        failure.expected[failure.expected_count++] = symbol;
       }
     }
-    if (!any) {
-      return false;
-    }
-    for (int s = 0; s < g.state_count; ++s) {
-      acur[s] = anxt[s];
-    }
-    ++p;
-  }
-}
-
-// scan, repeat
-template <typename GT, std::size_t M, int ItemCap, int SetCap,
-          typename Tracer = null_tracer>
-constexpr pipeline_result<GT, M>
-run_pipeline(const GT &g, int start_sym, std::string_view in,
-             chart<GT, ItemCap, SetCap> &ch,
-             [[maybe_unused]] Tracer *tr = nullptr) noexcept {
-  pipeline_result<GT, M> r{};
-  bool expected[static_cast<std::size_t>(GT::lim::syms)]{};
-  bool cur[static_cast<std::size_t>(GT::lim::states)]{};
-  bool nxt[static_cast<std::size_t>(GT::lim::states)]{};
-  int accept_len[static_cast<std::size_t>(GT::lim::syms)]{};
-
-  ch.set_off[0] = 0;
-  for (int p = 0; p < g.prod_count; ++p) {
-    if (g.prods[p].lhs == start_sym) {
-      ch.push(0, p, 0, 0);
-    }
   }
 
-  std::size_t pos = 0;
-  int i = 0;
-  while (true) {
-    close_set(g, ch, i);
-    ch.set_off[i + 1] = ch.item_count;
-    ch.set_count = i + 2;
+  constexpr void trace_set() noexcept {
     if constexpr (Tracer::enabled) {
-      tr->event("earley: set closed (set, items)", {}, i,
-                ch.set_off[i + 1] - ch.set_off[i]);
+      trace->event("earley: set closed (set, items)", {}, items.set_now,
+                   items.count - items.set_begin);
     }
-    if (ch.overflow) {
-      if constexpr (Tracer::enabled) {
-        tr->event("earley: chart overflow", {}, i);
-      }
-      r.err = perr::overflow;
-      return r;
-    }
+  }
 
-    // which terminals does some item expect here?
-    for (int t = 0; t < g.sym_count; ++t) {
-      expected[t] = false;
+  constexpr void trace_token([[maybe_unused]] std::string_view what) noexcept {
+    if constexpr (Tracer::enabled) {
+      trace->event(what, g.name_of(tokens.best), static_cast<std::int64_t>(at),
+                   tokens.length);
     }
-    for (int ix = ch.set_off[i]; ix < ch.set_off[i + 1]; ++ix) {
-      const eitem it = ch.items[ix];
-      const cprod &pr = g.prods[it.prod];
-      if (it.dot < pr.rhs_len) {
-        const int nxt_sym = g.rhs_pool[pr.rhs_off + it.dot];
-        if (g.syms[nxt_sym].terminal) {
-          expected[nxt_sym] = true;
-        }
-      }
-    }
+  }
 
-    // lex: expected terminals plus the ignored ones; skips loop here
-    int winner = -1;
-    while (pos < in.size()) {
-      for (int s = 0; s < g.state_count; ++s) {
-        cur[s] = false;
-      }
-      for (int t = 0; t < g.sym_count; ++t) {
-        accept_len[t] = -1;
-        if (g.syms[t].terminal && g.syms[t].nfa_start >= 0 &&
-            (expected[t] || g.syms[t].ignored)) {
-          cur[g.syms[t].nfa_start] = true;
-        }
-      }
-      int len = 0;
-      bool alive = true;
-      while (alive) {
-        bool grew = true;
-        while (grew) {
-          grew = false;
-          for (int s = 0; s < g.state_count; ++s) {
-            if (!cur[s]) {
-              continue;
-            }
-            for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-              if (!g.edges[e].eps || cur[g.edges[e].to]) {
-                continue;
-              }
-              if (g.edges[e].assert_kind != 0) {
-                // evaluate the zero-width assertion at the
-                // current offset (pos + len); positive edges
-                // cross when the inner matches, negative when
-                // it does not
-                const bool inner = assertion_holds(
-                    g, g.edges[e].assert_start, g.edges[e].assert_accept, in,
-                    pos + static_cast<std::size_t>(len), 0);
-                if ((g.edges[e].assert_kind == 1) != inner) {
-                  continue;
-                }
-              }
-              cur[g.edges[e].to] = true;
-              grew = true;
-            }
-          }
-        }
-        if (len > 0) {
-          for (int t = 0; t < g.sym_count; ++t) {
-            if (g.syms[t].terminal && g.syms[t].nfa_accept >= 0 &&
-                (expected[t] || g.syms[t].ignored) &&
-                cur[g.syms[t].nfa_accept]) {
-              accept_len[t] = len;
-            }
-          }
-        }
-        if (pos + static_cast<std::size_t>(len) >= in.size()) {
-          break;
-        }
-        const int c =
-            static_cast<unsigned char>(in[pos + static_cast<std::size_t>(len)]);
-        bool any = false;
-        for (int s = 0; s < g.state_count; ++s) {
-          nxt[s] = false;
-        }
-        for (int s = 0; s < g.state_count; ++s) {
-          if (!cur[s]) {
-            continue;
-          }
-          for (int e = g.state_first_edge[s]; e >= 0; e = g.edges[e].next) {
-            if (!g.edges[e].eps && g.edges[e].mask.get(c)) {
-              nxt[g.edges[e].to] = true;
-              any = true;
-            }
-          }
-        }
-        if (!any) {
-          alive = false;
-        } else {
-          for (int s = 0; s < g.state_count; ++s) {
-            cur[s] = nxt[s];
-          }
-          ++len;
-        }
-      }
-      // longest, then priority, then literal over pattern, then
-      // definition order; expected beats ignored-only on a tie
-      int best = -1;
-      for (int t = 0; t < g.sym_count; ++t) {
-        if (accept_len[t] <= 0) {
-          continue;
-        }
-        if (best < 0) {
-          best = t;
-          continue;
-        }
-        if (accept_len[t] != accept_len[best]) {
-          if (accept_len[t] > accept_len[best]) {
-            best = t;
-          }
-          continue;
-        }
-        if (expected[t] != expected[best]) {
-          if (expected[t]) {
-            best = t;
-          }
-          continue;
-        }
-        if (g.syms[t].prio != g.syms[best].prio) {
-          if (g.syms[t].prio > g.syms[best].prio) {
-            best = t;
-          }
-          continue;
-        }
-        const bool t_lit = g.syms[t].keyword;
-        const bool b_lit = g.syms[best].keyword;
-        if (t_lit != b_lit) {
-          if (t_lit) {
-            best = t;
-          }
-          continue;
-        }
-      }
-      if (best < 0) {
-        if constexpr (Tracer::enabled) {
-          tr->event("lex: no terminal matches (offset)", {},
-                    static_cast<std::int64_t>(pos));
-        }
-        r.err = perr::lex;
-        r.err_pos = static_cast<int>(pos);
-        r.record_expected(expected, g.sym_count);
-        return r;
-      }
-      if (expected[best]) {
-        winner = best;
+  constexpr void trace_end() noexcept {
+    if constexpr (Tracer::enabled) {
+      const std::int64_t offset = static_cast<std::int64_t>(at);
+      switch (failure.kind) {
+      case perr::none:
+        trace->event("earley: accepted (tokens)", {}, token_count);
+        break;
+      case perr::lex:
+        trace->event("lex: no terminal matches (offset)", {}, offset);
+        break;
+      case perr::parse:
+        trace->event("earley: rejected at the end (offset)", {}, offset);
+        break;
+      case perr::overflow:
+        trace->event("earley: too many items (offset)", {}, offset);
         break;
       }
-      // ignored: skip and lex again in the same set
-      if constexpr (Tracer::enabled) {
-        tr->event("lex: skip ignored (offset, length)", g.name_of(best),
-                  static_cast<std::int64_t>(pos), accept_len[best]);
-      }
-      pos += static_cast<std::size_t>(accept_len[best]);
     }
-
-    if (winner < 0) {
-      // input exhausted (possibly after trailing ignored tokens)
-      if (pos >= in.size() && accepted(g, start_sym, ch, i)) {
-        if constexpr (Tracer::enabled) {
-          tr->event("earley: accepted (tokens)", {}, i);
-        }
-        r.ok = true;
-        r.count = i;
-        return r;
-      }
-      if constexpr (Tracer::enabled) {
-        tr->event("earley: rejected at end of tokens (offset)", {},
-                  static_cast<std::int64_t>(pos));
-      }
-      r.err = perr::parse;
-      r.err_pos = static_cast<int>(pos);
-      r.record_expected(expected, g.sym_count);
-      return r;
-    }
-
-    // scan: advance every item expecting the winner into set i+1
-    if (r.count > static_cast<int>(M)) {
-      r.err = perr::overflow;
-      r.err_pos = static_cast<int>(pos);
-      return r;
-    }
-    if constexpr (Tracer::enabled) {
-      tr->event("lex: token (offset, length)", g.name_of(winner),
-                static_cast<std::int64_t>(pos), accept_len[winner]);
-    }
-    r.toks[r.count++] =
-        lex_token{winner, static_cast<int>(pos), accept_len[winner]};
-    const int set_start = ch.set_off[i];
-    const int set_end = ch.set_off[i + 1];
-    for (int ix = set_start; ix < set_end; ++ix) {
-      const eitem it = ch.items[ix];
-      const cprod &pr = g.prods[it.prod];
-      if (it.dot < pr.rhs_len && g.rhs_pool[pr.rhs_off + it.dot] == winner) {
-        ch.push(set_end, it.prod, it.dot + 1, it.origin);
-      }
-    }
-    if (ch.item_count == set_end) {
-      // nothing advanced: cannot happen (the winner was expected)
-      r.err = perr::parse;
-      r.err_pos = static_cast<int>(pos);
-      r.record_expected(expected, g.sym_count);
-      return r;
-    }
-    pos += static_cast<std::size_t>(accept_len[winner]);
-    ++i;
-    if (i + 2 >= SetCap) {
-      r.err = perr::overflow;
-      return r;
-    }
-  }
-}
-
-// --- derivation extraction
-
-template <typename GT, typename RT, int ItemCap, int SetCap,
-          typename Tracer = null_tracer>
-struct tree_builder {
-  const GT &g;
-  const chart<GT, ItemCap, SetCap> &ch;
-  const lex_token *toks;
-  int ntoks;
-  std::string_view input;
-  RT &out;
-  Tracer *tr = nullptr;
-  bool failed = false;
-  perr fail_kind = perr::none;
-  int fail_pos = -1; // byte offset of the failure, -1 when unknown
-
-  static constexpr int max_depth = 256;
-  static constexpr int max_splits = 4096;
-
-  // The children of the nodes that aren't finished yet, and where the parts of
-  // their productions begin. Each call of derive() has the end of both. They
-  // are members, because Visual Studio loses what a call writes into a local
-  // variable of another call of the same function.
-  int kids[static_cast<std::size_t>(RT::node_cap)]{};
-  int kid_count = 0;
-  int splits[static_cast<std::size_t>(max_splits)]{};
-  int split_count = 0;
-
-  // the input offset where token index idx starts (input end past it)
-  constexpr int tok_off(int idx) const noexcept {
-    return idx < ntoks ? toks[idx].off : static_cast<int>(input.size());
-  }
-
-  constexpr void fail(perr k) noexcept {
-    if (!failed) {
-      failed = true;
-      fail_kind = k;
-    }
-  }
-  constexpr void fail(perr k, int pos) noexcept {
-    if (!failed) {
-      failed = true;
-      fail_kind = k;
-      fail_pos = pos;
-    }
-  }
-
-  constexpr bool completed(int prod, int origin, int end) const noexcept {
-    for (int i = ch.set_off[end]; i < ch.set_off[end + 1]; ++i) {
-      if (ch.items[i].prod == prod && ch.items[i].origin == origin &&
-          ch.items[i].dot == g.prods[prod].rhs_len) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  constexpr bool derivable(int sym, int s, int e) const noexcept {
-    for (int p = 0; p < g.prod_count; ++p) {
-      if (g.prods[p].lhs == sym && completed(p, s, e)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // find split points for prod p over token span [s, e): splits[i] is
-  // where rhs symbol i starts; splits[rhs_len] == e, counted from first
-  constexpr bool find_splits(int p, int s, int e, int first, int i, int pos,
-                             int depth) noexcept {
-    if (depth > max_depth) {
-      fail(perr::depth, tok_off(pos));
-      return false;
-    }
-    const cprod &pr = g.prods[p];
-    splits[first + i] = pos;
-    if (i == pr.rhs_len) {
-      return pos == e;
-    }
-    const int sym = g.rhs_pool[pr.rhs_off + i];
-    if (g.syms[sym].terminal) {
-      if (pos < e && toks[pos].sym == sym) {
-        return find_splits(p, s, e, first, i + 1, pos + 1, depth + 1);
-      }
-      return false;
-    }
-    // nonterminal: try candidate ends, longest first
-    for (int q = e; q >= pos; --q) {
-      if (!derivable(sym, pos, q)) {
-        continue;
-      }
-      if (find_splits(p, s, e, first, i + 1, q, depth + 1)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  constexpr int add_node(rnode n) noexcept {
-    if (out.node_count >= RT::node_cap) {
-      fail(perr::overflow);
-      return -1;
-    }
-    out.nodes[out.node_count] = n;
-    return out.node_count++;
-  }
-
-  // there are never more of them than nodes
-  constexpr void add_kid(int id) noexcept {
-    if (id >= 0) {
-      kids[kid_count++] = id;
-    }
-  }
-
-  // takes the last children, from first on, into the result
-  constexpr int commit_children(int first) noexcept {
-    if (out.child_count + kid_count - first > RT::child_cap) {
-      fail(perr::overflow);
-      return -1;
-    }
-    const int off = out.child_count;
-    for (int i = first; i < kid_count; ++i) {
-      out.children[out.child_count++] = kids[i];
-    }
-    kid_count = first;
-    return off;
-  }
-
-  // derive nonterminal sym over [s, e), appending 0..n node ids into
-  // kids (a spliced rule leaves its own there); keep_all propagates !
-  // through helpers
-  constexpr void derive(int sym, int s, int e, bool keep_all,
-                        int depth) noexcept {
-    if (failed) {
-      return;
-    }
-    if (depth > max_depth) {
-      fail(perr::depth, tok_off(s));
-      return;
-    }
-    // first completed production, in definition order
-    const int first_kid = kid_count;
-    const int first_split = split_count;
-    int chosen = -1;
-    for (int p = 0; p < g.prod_count && chosen < 0; ++p) {
-      if (g.prods[p].lhs != sym) {
-        continue;
-      }
-      if (!completed(p, s, e)) {
-        continue;
-      }
-      if (first_split + g.prods[p].rhs_len >= max_splits) {
-        fail(perr::overflow);
-        return;
-      }
-      if (find_splits(p, s, e, first_split, 0, s, depth)) {
-        chosen = p;
-      }
-      if (failed) {
-        return;
-      }
-    }
-    if (chosen < 0) {
-      if constexpr (Tracer::enabled) {
-        tr->event("derive: no completed production (tokens)", g.name_of(sym), s,
-                  e);
-      }
-      fail(perr::parse, tok_off(s));
-      return;
-    }
-    if constexpr (Tracer::enabled) {
-      tr->event("derive: production chosen (rule, tokens)", g.name_of(sym),
-                chosen, e - s);
-    }
-    CTLARK_CONSTEXPR_ASSERT(
-        splits[first_split + g.prods[chosen].rhs_len] == e,
-        "ctlark internal: derivation splits do not cover the span");
-    const cprod &pr = g.prods[chosen];
-    const csym &sm = g.syms[sym];
-    const bool splice = sm.splice || sm.inlined;
-    const bool own_keep = sm.splice ? keep_all : sm.bang;
-    split_count += pr.rhs_len + 1;
-
-    for (int i = 0; i < pr.rhs_len && !failed; ++i) {
-      const int child_sym = g.rhs_pool[pr.rhs_off + i];
-      if (g.syms[child_sym].terminal) {
-        const lex_token &tk = toks[splits[first_split + i]];
-        if (!g.filtered(child_sym) || own_keep) {
-          add_kid(add_node(rnode{true, g.syms[child_sym].name_off,
-                                 g.syms[child_sym].name_len, tk.off, tk.len, 0,
-                                 0}));
-        }
-      } else {
-        derive(child_sym, splits[first_split + i], splits[first_split + i + 1],
-               own_keep, depth + 1);
-      }
-    }
-    split_count = first_split;
-    if (failed || splice) {
-      return;
-    }
-
-    // ?rule with a single child collapses to that child, unless the
-    // chosen alternative is aliased (the alias forces a node)
-    const int count = kid_count - first_kid;
-    if (sm.cond && count == 1 && pr.alias_off < 0) {
-      return;
-    }
-    // tree node: aliased name if the production has one
-    int name_off = sm.name_off;
-    int name_len = sm.name_len;
-    if (pr.alias_off >= 0) {
-      name_off = pr.alias_off;
-      name_len = pr.alias_len;
-    }
-    const int coff = commit_children(first_kid);
-    if (coff < 0) {
-      return;
-    }
-    add_kid(add_node(rnode{false, name_off, name_len, 0, 0, coff, count}));
   }
 };
 
-// --- the whole pipeline
+/// How many items a text of `length` bytes may need.
+template <typename GT>
+constexpr std::size_t item_room(const GT &g, std::size_t length) noexcept {
+  return (static_cast<std::size_t>(g.rhs_count) + 16) * (length + 2) * 2;
+}
+
+template <std::size_t M> struct parse_result : node_list<8 * (M + 2) + 128> {
+  bool ok = false;
+  parse_failure failure{};
+};
 
 template <const auto &G, const auto &In, int StartSym,
           typename Tracer = null_tracer>
-constexpr auto run_parse_traced(Tracer *tr = nullptr) noexcept {
+constexpr auto run_parse_traced(Tracer *trace = nullptr) noexcept {
   constexpr std::size_t M = In.size();
   using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
-  parse_result<M> r{};
 
   // the input is a ctll::fixed_string (char32_t units holding bytes)
-  char buf[M + 1]{};
+  char bytes[M + 1]{};
   for (std::size_t i = 0; i < M; ++i) {
-    buf[i] = static_cast<char>(In[i]);
-  }
-  const std::string_view in{buf, M};
-
-  if (!G.ok) {
-    r.err = perr::parse;
-    return r;
+    bytes[i] = static_cast<char>(In[i]);
   }
 
-  constexpr int item_cap =
-      (dotted_positions(G) + 16) * (static_cast<int>(M) + 2) * 2;
-  constexpr int set_cap = static_cast<int>(M) + 3;
-  chart<GT, item_cap, set_cap> ch{};
-  const auto pipe = run_pipeline<GT, M>(G, StartSym, in, ch, tr);
-  if (!pipe.ok) {
-    r.err = pipe.err;
-    r.err_pos = pipe.err_pos;
-    r.expected_count = pipe.expected_count;
-    r.expected_total = pipe.expected_total;
-    for (int k = 0; k < pipe.expected_count; ++k) {
-      r.expected[k] = pipe.expected[k];
-    }
-    return r;
-  }
+  using reader = parser<GT, M, item_room(G, M), Tracer>;
+  reader p{G, std::string_view{bytes, M}, trace};
+  p.run(StartSym);
 
-  using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap, Tracer>;
-  TB tb{G, ch, pipe.toks, pipe.count, in, r, tr};
-  tb.derive(StartSym, 0, pipe.count, false, 0);
-  if (tb.failed) {
-    r.err = tb.fail_kind;
-    if (tb.fail_pos >= 0) {
-      r.err_pos = tb.fail_pos;
-    }
-    return r;
-  }
-  const int count = tb.kid_count;
-  if (count == 1) {
-    r.root = tb.kids[0];
-  } else {
-    // a spliced or empty start: wrap what remains under the start name
-    const int coff = tb.commit_children(0);
-    if (tb.failed) {
-      r.err = tb.fail_kind;
-      return r;
-    }
-    r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off,
-                               G.syms[StartSym].name_len, 0, 0, coff, count});
-    if (tb.failed) {
-      r.err = tb.fail_kind;
-      return r;
+  parse_result<M> r{};
+  if (p.failure.kind == perr::none) {
+    tree_builder<reader, 8 * (M + 2) + 128> builder{p, r};
+    builder.build(StartSym);
+    if (builder.overflow) {
+      p.failure.kind = perr::overflow;
     }
   }
-  r.ok = true;
+  r.failure = p.failure;
+  r.ok = p.failure.kind == perr::none;
   return r;
 }
 
@@ -3929,8 +3857,7 @@ CTLL_EXPORT enum class error_kind : std::uint8_t {
   no_start_rule, // the requested start rule is not defined in the grammar
   lex,           // no expected terminal matches the input at the position
   parse,         // the token stream does not derive from the start rule
-  overflow,      // an internal pool was exhausted (input too large)
-  depth          // the derivation recursion limit was hit
+  overflow       // an internal pool was exhausted (input too large)
 };
 
 CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
@@ -3949,8 +3876,6 @@ CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
     return "syntax error";
   case error_kind::overflow:
     return "capacity overflow";
-  case error_kind::depth:
-    return "depth limit";
   }
   return "unknown";
 }
@@ -3982,7 +3907,7 @@ CTLL_EXPORT constexpr source_position locate(std::string_view text,
 
 // everything a failed parse knows, as one value. For bad_grammar_text
 // the position refers to the GRAMMAR text; for input failures (lex,
-// parse, overflow, depth) it refers to the input. expected[] holds the
+// parse, overflow) it refers to the input. expected[] holds the
 // terminals some Earley item was waiting for at the failure point -
 // named terminals by name, anonymous literals by their spelling.
 CTLL_EXPORT struct error_info_t {
@@ -4076,13 +4001,35 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   s.put("^");
 }
 
+template <typename GT, typename Sink>
+constexpr void render_expected(Sink &s, const GT &g,
+                               const parse_failure &failure) noexcept {
+  for (int i = 0; i < failure.expected_count; ++i) {
+    s.put(i == 0 ? "\nexpected: " : ", ");
+    const int symbol = failure.expected[i];
+    if (term_is_literal(g, symbol)) {
+      s.put("'");
+      s.put_escaped(term_display(g, symbol));
+      s.put("'");
+    } else {
+      s.put(term_display(g, symbol));
+    }
+  }
+  if (failure.expected_total > failure.expected_count) {
+    s.put(", and ");
+    put_uint(s, static_cast<std::size_t>(failure.expected_total -
+                                         failure.expected_count));
+    s.put(" more");
+  }
+}
+
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
 template <typename GT, typename Sink>
-constexpr void
-render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
-             std::size_t pos, const int *expected, int expected_count,
-             int expected_total, std::string_view start_rule) noexcept {
+constexpr void render_error(Sink &s, const GT &g, error_kind kind,
+                            std::string_view text, std::size_t pos,
+                            const parse_failure &failure,
+                            std::string_view start_rule) noexcept {
   if (kind == error_kind::none) {
     return;
   }
@@ -4112,9 +4059,6 @@ render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
   case error_kind::overflow:
     s.put("capacity overflow");
     break;
-  case error_kind::depth:
-    s.put("derivation depth limit hit");
-    break;
   default:
     break;
   }
@@ -4136,34 +4080,11 @@ render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
     s.put(": an internal pool was exhausted (the input is too large for the "
           "compiled limits)");
     break;
-  case error_kind::depth:
-    s.put(": the input nests too deeply");
-    break;
   default:
     break;
   }
   render_snippet(s, text, pos);
-  if (expected_count > 0) {
-    s.put("\nexpected: ");
-    for (int i = 0; i < expected_count; ++i) {
-      if (i > 0) {
-        s.put(", ");
-      }
-      const int sym = expected[i];
-      if (term_is_literal(g, sym)) {
-        s.put("'");
-        s.put_escaped(term_display(g, sym));
-        s.put("'");
-      } else {
-        s.put(term_display(g, sym));
-      }
-    }
-    if (expected_total > expected_count) {
-      s.put(", and ");
-      put_uint(s, static_cast<std::size_t>(expected_total - expected_count));
-      s.put(" more");
-    }
-  }
+  render_expected(s, g, failure);
 }
 
 // the characters of a def's fixed_string members, as string_views in
@@ -4216,6 +4137,20 @@ template <typename PD> struct start_text {
   static constexpr std::string_view view{content.content, length};
 };
 
+constexpr error_kind kind_of(perr failure) noexcept {
+  switch (failure) {
+  case perr::none:
+    return error_kind::none;
+  case perr::lex:
+    return error_kind::lex;
+  case perr::parse:
+    return error_kind::parse;
+  case perr::overflow:
+    return error_kind::overflow;
+  }
+  return error_kind::parse;
+}
+
 // which error_kind a parse_def failed with (none when it succeeded)
 template <typename PD> constexpr error_kind classify() noexcept {
   if constexpr (!PD::def::text_ok) {
@@ -4224,45 +4159,50 @@ template <typename PD> constexpr error_kind classify() noexcept {
     return error_kind::bad_grammar;
   } else if constexpr (PD::start_sym < 0) {
     return error_kind::no_start_rule;
-  } else if constexpr (PD::result.ok) {
-    return error_kind::none;
   } else {
-    switch (PD::result.err) {
-    case perr::lex:
-      return error_kind::lex;
-    case perr::overflow:
-      return error_kind::overflow;
-    case perr::depth:
-      return error_kind::depth;
-    default:
-      return error_kind::parse;
-    }
+    return kind_of(PD::result.failure.kind);
   }
 }
 
-template <typename PD> constexpr error_info_t error_info_of() noexcept {
+/// What a parse of `text` failed at.
+template <typename GT>
+constexpr error_info_t info_of(const GT &g, const parse_failure &failure,
+                               std::string_view text) noexcept {
   error_info_t e{};
-  e.kind = classify<PD>();
-  if constexpr (!PD::def::text_ok) {
-    e.position = PD::def::text_error_pos;
-    const source_position at =
-        locate(grammar_text<typename PD::def>::view, e.position);
-    e.line = at.line;
-    e.column = at.column;
-  } else if constexpr (PD::def::tables.ok && PD::start_sym >= 0) {
-    if constexpr (!PD::result.ok) {
-      e.position = static_cast<std::size_t>(PD::result.err_pos);
-      const source_position at = locate(input_text<PD>::view, e.position);
-      e.line = at.line;
-      e.column = at.column;
-      e.expected_count = PD::result.expected_count;
-      e.expected_total = PD::result.expected_total;
-      for (int i = 0; i < PD::result.expected_count; ++i) {
-        e.expected[i] = term_display(PD::def::tables, PD::result.expected[i]);
-      }
-    }
+  e.kind = kind_of(failure.kind);
+  if (e.ok()) {
+    return e;
+  }
+  const source_position place =
+      locate(text, static_cast<std::size_t>(failure.at));
+  e.position = place.offset;
+  e.line = place.line;
+  e.column = place.column;
+  e.expected_count = failure.expected_count;
+  e.expected_total = failure.expected_total;
+  for (int i = 0; i < failure.expected_count; ++i) {
+    e.expected[i] = term_display(g, failure.expected[i]);
   }
   return e;
+}
+
+template <typename PD> constexpr error_info_t error_info_of() noexcept {
+  if constexpr (classify<PD>() == error_kind::bad_grammar_text) {
+    error_info_t e{};
+    e.kind = error_kind::bad_grammar_text;
+    const source_position place =
+        locate(grammar_text<typename PD::def>::view, PD::def::text_error_pos);
+    e.position = place.offset;
+    e.line = place.line;
+    e.column = place.column;
+    return e;
+  } else if constexpr (!PD::def::tables.ok || PD::start_sym < 0) {
+    error_info_t e{};
+    e.kind = classify<PD>();
+    return e;
+  } else {
+    return info_of(PD::def::tables, PD::result.failure, input_text<PD>::view);
+  }
 }
 
 // the rendered message in static storage (only instantiated on demand,
@@ -4281,13 +4221,12 @@ template <typename PD> struct message_storage {
     if constexpr (kind == error_kind::bad_grammar_text) {
       return PD::def::text_error_pos;
     } else {
-      return static_cast<std::size_t>(PD::result.err_pos);
+      return static_cast<std::size_t>(PD::result.failure.at);
     }
   }
 
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.expected,
-                 PD::result.expected_count, PD::result.expected_total,
+    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.failure,
                  start_text<PD>::view);
   }
 
@@ -4354,23 +4293,21 @@ struct lift_node {
   }
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
-    return ctlark::tree<
-        decltype(name()),
-        typename lift_node<
-            G, In, R,
-            R.children[static_cast<std::size_t>(R.nodes[Id].child_off) +
-                       I]>::type...>{};
+    return ctlark::tree<decltype(name()),
+                        typename lift_node<G, In, R,
+                                           R.children[static_cast<std::size_t>(
+                                                          R.nodes[Id].first) +
+                                                      I]>::type...>{};
   }
   static constexpr auto make() noexcept {
     if constexpr (R.nodes[Id].is_token) {
-      return ctlark::token<
-          decltype(name()),
-          decltype(input_text_of<In, R.nodes[Id].val_off>::make(
-              std::make_index_sequence<static_cast<std::size_t>(
-                  R.nodes[Id].val_len)>{}))>{};
+      return ctlark::token<decltype(name()),
+                           decltype(input_text_of<In, R.nodes[Id].first>::make(
+                               std::make_index_sequence<static_cast<
+                                   std::size_t>(R.nodes[Id].count)>{}))>{};
     } else {
       return make_tree(std::make_index_sequence<static_cast<std::size_t>(
-                           R.nodes[Id].child_count)>{});
+                           R.nodes[Id].count)>{});
     }
   }
   using type = decltype(make());
@@ -4708,26 +4645,20 @@ constexpr auto parse() noexcept {
   static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
-      pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::lex,
+      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,
       "ctlark: lexical error - no expected terminal matches the input; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(
-      pd::start_sym < 0 || pd::result.ok ||
-          pd::result.err != detail::perr::parse,
+      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::parse,
       "ctlark: syntax error - the input does not match the grammar; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
-  static_assert(pd::start_sym < 0 || pd::result.ok ||
-                    pd::result.err != detail::perr::overflow,
+  static_assert(pd::start_sym < 0 ||
+                    pd::result.failure.kind != detail::perr::overflow,
                 "ctlark: an internal pool overflowed - the input is too large "
                 "for the compiled "
                 "limits (see the README section on constexpr budgets)");
-  static_assert(
-      pd::start_sym < 0 || pd::result.ok ||
-          pd::result.err != detail::perr::depth,
-      "ctlark: the derivation recursion limit was hit (deeply nested input or "
-      "cyclic nullable rules)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif
@@ -4814,45 +4745,6 @@ constexpr bool constant_evaluated() noexcept {
 #else
   return true; // unknown: assume constexpr, never attempt runtime I/O
 #endif
-}
-
-constexpr error_kind kind_from_perr(perr e) noexcept {
-  switch (e) {
-  case perr::lex:
-    return error_kind::lex;
-  case perr::overflow:
-    return error_kind::overflow;
-  case perr::depth:
-    return error_kind::depth;
-  case perr::parse:
-    return error_kind::parse;
-  case perr::none:
-    return error_kind::none;
-  }
-  return error_kind::parse;
-}
-
-// error_info_t built from a finished parse_result (shared by the
-// traced and runtime paths; unlike error_info<>() this also works on
-// results computed at runtime)
-template <typename GT, typename PR>
-constexpr error_info_t info_from_result(const GT &g, const PR &pr,
-                                        std::string_view in) noexcept {
-  error_info_t e{};
-  if (pr.ok) {
-    return e;
-  }
-  e.kind = kind_from_perr(pr.err);
-  e.position = static_cast<std::size_t>(pr.err_pos);
-  const source_position at = locate(in, e.position);
-  e.line = at.line;
-  e.column = at.column;
-  e.expected_count = pr.expected_count;
-  e.expected_total = pr.expected_total;
-  for (int i = 0; i < pr.expected_count; ++i) {
-    e.expected[i] = term_display(g, pr.expected[i]);
-  }
-  return e;
 }
 
 } // namespace detail
@@ -4958,8 +4850,8 @@ constexpr traced_result<Cap> traced_parse() noexcept {
       for (std::size_t i = 0; i < pd::in.size(); ++i) {
         buf[i] = static_cast<char>(pd::in[i]);
       }
-      r.error = detail::info_from_result(pd::def::tables, pr,
-                                         std::string_view{buf, pd::in.size()});
+      r.error = detail::info_of(pd::def::tables, pr.failure,
+                                std::string_view{buf, pd::in.size()});
       // the string_views in error.expected point into the static
       // grammar tables, never into buf, so returning them is fine
     }
@@ -5010,27 +4902,23 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    constexpr int item_cap = (ctlark::detail::dotted_positions(g) + 16) *
-                             (static_cast<int>(MaxTokens) + 2) * 2;
-    constexpr int set_cap = static_cast<int>(MaxTokens) + 3;
-    const auto ch =
-        std::make_unique<ctlark::detail::chart<GT, item_cap, set_cap>>();
-    const auto pipe =
-        std::make_unique<ctlark::detail::pipeline_result<GT, MaxTokens>>(
-            ctlark::detail::run_pipeline<GT, MaxTokens>(g, start_sym, in, *ch));
-    r.ok = pipe->ok;
-    if (!pipe->ok) {
-      r.error = detail::info_from_result(g, *pipe, in);
+    using parser =
+        ctlark::detail::parser<GT, MaxTokens,
+                               ctlark::detail::item_room(g, MaxTokens)>;
+    const std::unique_ptr<parser> p{new parser{g, in}};
+    p->run(start_sym);
+    r.error = detail::info_of(g, p->failure, in);
+    r.ok = r.error.ok();
+    if (!r.ok) {
+      return r;
     }
-    const int ntoks = pipe->ok ? pipe->count : 0;
-    r.tokens.reserve(static_cast<std::size_t>(ntoks));
-    for (int i = 0; i < ntoks; ++i) {
-      const auto &tk = pipe->toks[i];
-      r.tokens.push_back(
-          runtime_token{g.name_of(tk.sym),
-                        in.substr(static_cast<std::size_t>(tk.off),
-                                  static_cast<std::size_t>(tk.len)),
-                        static_cast<std::size_t>(tk.off)});
+    r.tokens.reserve(static_cast<std::size_t>(p->token_count));
+    for (int i = 0; i < p->token_count; ++i) {
+      const auto offset = static_cast<std::size_t>(p->token_at[i]);
+      r.tokens.push_back(runtime_token{
+          g.name_of(p->token_symbol[i]),
+          in.substr(offset, static_cast<std::size_t>(p->token_length[i])),
+          offset});
     }
     return r;
   }
@@ -5042,54 +4930,34 @@ namespace detail {
 
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
-template <typename PD> struct lex_def {
-  static constexpr auto &g = PD::def::tables;
-  using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
-  static constexpr std::size_t M = PD::in.size();
-
-  static constexpr auto make() noexcept {
-    char buf[M + 1]{};
-    for (std::size_t i = 0; i < M; ++i) {
-      buf[i] = static_cast<char>(PD::in[i]);
-    }
-    constexpr int item_cap =
-        (dotted_positions(g) + 16) * (static_cast<int>(M) + 2) * 2;
-    constexpr int set_cap = static_cast<int>(M) + 3;
-    chart<GT, item_cap, set_cap> ch{};
-    return run_pipeline<GT, M>(g, PD::start_sym, std::string_view{buf, M}, ch);
-  }
-  static constexpr auto pipe = make();
-};
-
 template <typename PD> struct tokens_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    const auto &pipe = lex_def<PD>::pipe;
+    constexpr auto &g = PD::def::tables;
+    constexpr std::size_t M = PD::in.size();
+    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
     const std::string_view in = input_text<PD>::view;
-    const int n = pipe.ok ? pipe.count : lexed_count();
-    for (int i = 0; i < n; ++i) {
-      const auto &tk = pipe.toks[i];
-      s.put(lex_def<PD>::g.name_of(tk.sym));
+    parser<GT, M, item_room(g, M)> p{g, in};
+    p.run(PD::start_sym);
+    // Also those before a failure.
+    for (int i = 0; i < p.token_count; ++i) {
+      const auto offset = static_cast<std::size_t>(p.token_at[i]);
+      const auto size = static_cast<std::size_t>(p.token_length[i]);
+      s.put(g.name_of(p.token_symbol[i]));
       s.put(" '");
-      s.put_escaped(in.substr(static_cast<std::size_t>(tk.off),
-                              static_cast<std::size_t>(tk.len)));
+      s.put_escaped(in.substr(offset, size));
       s.put("' @");
-      put_uint(s, static_cast<std::size_t>(tk.off));
+      put_uint(s, offset);
       s.put("..");
-      put_uint(s, static_cast<std::size_t>(tk.off + tk.len));
+      put_uint(s, offset + size);
       s.put("\n");
     }
-    if (!pipe.ok) {
+    if (p.failure.kind != perr::none) {
       s.put("! ");
-      s.put(to_string(kind_from_perr(pipe.err)));
+      s.put(to_string(kind_of(p.failure.kind)));
       s.put(" at offset ");
-      put_uint(s, static_cast<std::size_t>(pipe.err_pos));
+      put_uint(s, static_cast<std::size_t>(p.failure.at));
       s.put("\n");
     }
-  }
-  // on failure pipe.count was left mid-stream; it is still the number
-  // of tokens lexed so far
-  static constexpr int lexed_count() noexcept {
-    return lex_def<PD>::pipe.count;
   }
 
   static constexpr std::size_t measure() noexcept {

@@ -251,26 +251,20 @@ constexpr auto parse() noexcept {
   static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
-      pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::lex,
+      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,
       "ctlark: lexical error - no expected terminal matches the input; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(
-      pd::start_sym < 0 || pd::result.ok ||
-          pd::result.err != detail::perr::parse,
+      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::parse,
       "ctlark: syntax error - the input does not match the grammar; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
-  static_assert(pd::start_sym < 0 || pd::result.ok ||
-                    pd::result.err != detail::perr::overflow,
+  static_assert(pd::start_sym < 0 ||
+                    pd::result.failure.kind != detail::perr::overflow,
                 "ctlark: an internal pool overflowed - the input is too large "
                 "for the compiled "
                 "limits (see the README section on constexpr budgets)");
-  static_assert(
-      pd::start_sym < 0 || pd::result.ok ||
-          pd::result.err != detail::perr::depth,
-      "ctlark: the derivation recursion limit was hit (deeply nested input or "
-      "cyclic nullable rules)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif

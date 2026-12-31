@@ -39,23 +39,21 @@ struct lift_node {
   }
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
-    return ctlark::tree<
-        decltype(name()),
-        typename lift_node<
-            G, In, R,
-            R.children[static_cast<std::size_t>(R.nodes[Id].child_off) +
-                       I]>::type...>{};
+    return ctlark::tree<decltype(name()),
+                        typename lift_node<G, In, R,
+                                           R.children[static_cast<std::size_t>(
+                                                          R.nodes[Id].first) +
+                                                      I]>::type...>{};
   }
   static constexpr auto make() noexcept {
     if constexpr (R.nodes[Id].is_token) {
-      return ctlark::token<
-          decltype(name()),
-          decltype(input_text_of<In, R.nodes[Id].val_off>::make(
-              std::make_index_sequence<static_cast<std::size_t>(
-                  R.nodes[Id].val_len)>{}))>{};
+      return ctlark::token<decltype(name()),
+                           decltype(input_text_of<In, R.nodes[Id].first>::make(
+                               std::make_index_sequence<static_cast<
+                                   std::size_t>(R.nodes[Id].count)>{}))>{};
     } else {
       return make_tree(std::make_index_sequence<static_cast<std::size_t>(
-                           R.nodes[Id].child_count)>{});
+                           R.nodes[Id].count)>{});
     }
   }
   using type = decltype(make());

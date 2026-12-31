@@ -33,8 +33,7 @@ CTLL_EXPORT enum class error_kind : std::uint8_t {
   no_start_rule, // the requested start rule is not defined in the grammar
   lex,           // no expected terminal matches the input at the position
   parse,         // the token stream does not derive from the start rule
-  overflow,      // an internal pool was exhausted (input too large)
-  depth          // the derivation recursion limit was hit
+  overflow       // an internal pool was exhausted (input too large)
 };
 
 CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
@@ -53,8 +52,6 @@ CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
     return "syntax error";
   case error_kind::overflow:
     return "capacity overflow";
-  case error_kind::depth:
-    return "depth limit";
   }
   return "unknown";
 }
@@ -86,7 +83,7 @@ CTLL_EXPORT constexpr source_position locate(std::string_view text,
 
 // everything a failed parse knows, as one value. For bad_grammar_text
 // the position refers to the GRAMMAR text; for input failures (lex,
-// parse, overflow, depth) it refers to the input. expected[] holds the
+// parse, overflow) it refers to the input. expected[] holds the
 // terminals some Earley item was waiting for at the failure point -
 // named terminals by name, anonymous literals by their spelling.
 CTLL_EXPORT struct error_info_t {
@@ -180,13 +177,35 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   s.put("^");
 }
 
+template <typename GT, typename Sink>
+constexpr void render_expected(Sink &s, const GT &g,
+                               const parse_failure &failure) noexcept {
+  for (int i = 0; i < failure.expected_count; ++i) {
+    s.put(i == 0 ? "\nexpected: " : ", ");
+    const int symbol = failure.expected[i];
+    if (term_is_literal(g, symbol)) {
+      s.put("'");
+      s.put_escaped(term_display(g, symbol));
+      s.put("'");
+    } else {
+      s.put(term_display(g, symbol));
+    }
+  }
+  if (failure.expected_total > failure.expected_count) {
+    s.put(", and ");
+    put_uint(s, static_cast<std::size_t>(failure.expected_total -
+                                         failure.expected_count));
+    s.put(" more");
+  }
+}
+
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
 template <typename GT, typename Sink>
-constexpr void
-render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
-             std::size_t pos, const int *expected, int expected_count,
-             int expected_total, std::string_view start_rule) noexcept {
+constexpr void render_error(Sink &s, const GT &g, error_kind kind,
+                            std::string_view text, std::size_t pos,
+                            const parse_failure &failure,
+                            std::string_view start_rule) noexcept {
   if (kind == error_kind::none) {
     return;
   }
@@ -216,9 +235,6 @@ render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
   case error_kind::overflow:
     s.put("capacity overflow");
     break;
-  case error_kind::depth:
-    s.put("derivation depth limit hit");
-    break;
   default:
     break;
   }
@@ -240,34 +256,11 @@ render_error(Sink &s, const GT &g, error_kind kind, std::string_view text,
     s.put(": an internal pool was exhausted (the input is too large for the "
           "compiled limits)");
     break;
-  case error_kind::depth:
-    s.put(": the input nests too deeply");
-    break;
   default:
     break;
   }
   render_snippet(s, text, pos);
-  if (expected_count > 0) {
-    s.put("\nexpected: ");
-    for (int i = 0; i < expected_count; ++i) {
-      if (i > 0) {
-        s.put(", ");
-      }
-      const int sym = expected[i];
-      if (term_is_literal(g, sym)) {
-        s.put("'");
-        s.put_escaped(term_display(g, sym));
-        s.put("'");
-      } else {
-        s.put(term_display(g, sym));
-      }
-    }
-    if (expected_total > expected_count) {
-      s.put(", and ");
-      put_uint(s, static_cast<std::size_t>(expected_total - expected_count));
-      s.put(" more");
-    }
-  }
+  render_expected(s, g, failure);
 }
 
 // the characters of a def's fixed_string members, as string_views in
@@ -320,6 +313,20 @@ template <typename PD> struct start_text {
   static constexpr std::string_view view{content.content, length};
 };
 
+constexpr error_kind kind_of(perr failure) noexcept {
+  switch (failure) {
+  case perr::none:
+    return error_kind::none;
+  case perr::lex:
+    return error_kind::lex;
+  case perr::parse:
+    return error_kind::parse;
+  case perr::overflow:
+    return error_kind::overflow;
+  }
+  return error_kind::parse;
+}
+
 // which error_kind a parse_def failed with (none when it succeeded)
 template <typename PD> constexpr error_kind classify() noexcept {
   if constexpr (!PD::def::text_ok) {
@@ -328,45 +335,50 @@ template <typename PD> constexpr error_kind classify() noexcept {
     return error_kind::bad_grammar;
   } else if constexpr (PD::start_sym < 0) {
     return error_kind::no_start_rule;
-  } else if constexpr (PD::result.ok) {
-    return error_kind::none;
   } else {
-    switch (PD::result.err) {
-    case perr::lex:
-      return error_kind::lex;
-    case perr::overflow:
-      return error_kind::overflow;
-    case perr::depth:
-      return error_kind::depth;
-    default:
-      return error_kind::parse;
-    }
+    return kind_of(PD::result.failure.kind);
   }
 }
 
-template <typename PD> constexpr error_info_t error_info_of() noexcept {
+/// What a parse of `text` failed at.
+template <typename GT>
+constexpr error_info_t info_of(const GT &g, const parse_failure &failure,
+                               std::string_view text) noexcept {
   error_info_t e{};
-  e.kind = classify<PD>();
-  if constexpr (!PD::def::text_ok) {
-    e.position = PD::def::text_error_pos;
-    const source_position at =
-        locate(grammar_text<typename PD::def>::view, e.position);
-    e.line = at.line;
-    e.column = at.column;
-  } else if constexpr (PD::def::tables.ok && PD::start_sym >= 0) {
-    if constexpr (!PD::result.ok) {
-      e.position = static_cast<std::size_t>(PD::result.err_pos);
-      const source_position at = locate(input_text<PD>::view, e.position);
-      e.line = at.line;
-      e.column = at.column;
-      e.expected_count = PD::result.expected_count;
-      e.expected_total = PD::result.expected_total;
-      for (int i = 0; i < PD::result.expected_count; ++i) {
-        e.expected[i] = term_display(PD::def::tables, PD::result.expected[i]);
-      }
-    }
+  e.kind = kind_of(failure.kind);
+  if (e.ok()) {
+    return e;
+  }
+  const source_position place =
+      locate(text, static_cast<std::size_t>(failure.at));
+  e.position = place.offset;
+  e.line = place.line;
+  e.column = place.column;
+  e.expected_count = failure.expected_count;
+  e.expected_total = failure.expected_total;
+  for (int i = 0; i < failure.expected_count; ++i) {
+    e.expected[i] = term_display(g, failure.expected[i]);
   }
   return e;
+}
+
+template <typename PD> constexpr error_info_t error_info_of() noexcept {
+  if constexpr (classify<PD>() == error_kind::bad_grammar_text) {
+    error_info_t e{};
+    e.kind = error_kind::bad_grammar_text;
+    const source_position place =
+        locate(grammar_text<typename PD::def>::view, PD::def::text_error_pos);
+    e.position = place.offset;
+    e.line = place.line;
+    e.column = place.column;
+    return e;
+  } else if constexpr (!PD::def::tables.ok || PD::start_sym < 0) {
+    error_info_t e{};
+    e.kind = classify<PD>();
+    return e;
+  } else {
+    return info_of(PD::def::tables, PD::result.failure, input_text<PD>::view);
+  }
 }
 
 // the rendered message in static storage (only instantiated on demand,
@@ -385,13 +397,12 @@ template <typename PD> struct message_storage {
     if constexpr (kind == error_kind::bad_grammar_text) {
       return PD::def::text_error_pos;
     } else {
-      return static_cast<std::size_t>(PD::result.err_pos);
+      return static_cast<std::size_t>(PD::result.failure.at);
     }
   }
 
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.expected,
-                 PD::result.expected_count, PD::result.expected_total,
+    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.failure,
                  start_text<PD>::view);
   }
 

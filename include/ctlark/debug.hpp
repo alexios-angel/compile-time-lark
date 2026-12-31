@@ -54,45 +54,6 @@ constexpr bool constant_evaluated() noexcept {
 #endif
 }
 
-constexpr error_kind kind_from_perr(perr e) noexcept {
-  switch (e) {
-  case perr::lex:
-    return error_kind::lex;
-  case perr::overflow:
-    return error_kind::overflow;
-  case perr::depth:
-    return error_kind::depth;
-  case perr::parse:
-    return error_kind::parse;
-  case perr::none:
-    return error_kind::none;
-  }
-  return error_kind::parse;
-}
-
-// error_info_t built from a finished parse_result (shared by the
-// traced and runtime paths; unlike error_info<>() this also works on
-// results computed at runtime)
-template <typename GT, typename PR>
-constexpr error_info_t info_from_result(const GT &g, const PR &pr,
-                                        std::string_view in) noexcept {
-  error_info_t e{};
-  if (pr.ok) {
-    return e;
-  }
-  e.kind = kind_from_perr(pr.err);
-  e.position = static_cast<std::size_t>(pr.err_pos);
-  const source_position at = locate(in, e.position);
-  e.line = at.line;
-  e.column = at.column;
-  e.expected_count = pr.expected_count;
-  e.expected_total = pr.expected_total;
-  for (int i = 0; i < pr.expected_count; ++i) {
-    e.expected[i] = term_display(g, pr.expected[i]);
-  }
-  return e;
-}
-
 } // namespace detail
 
 // --- the trace log: a flat text of one line per parser event
@@ -196,8 +157,8 @@ constexpr traced_result<Cap> traced_parse() noexcept {
       for (std::size_t i = 0; i < pd::in.size(); ++i) {
         buf[i] = static_cast<char>(pd::in[i]);
       }
-      r.error = detail::info_from_result(pd::def::tables, pr,
-                                         std::string_view{buf, pd::in.size()});
+      r.error = detail::info_of(pd::def::tables, pr.failure,
+                                std::string_view{buf, pd::in.size()});
       // the string_views in error.expected point into the static
       // grammar tables, never into buf, so returning them is fine
     }
@@ -248,27 +209,23 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    constexpr int item_cap = (ctlark::detail::dotted_positions(g) + 16) *
-                             (static_cast<int>(MaxTokens) + 2) * 2;
-    constexpr int set_cap = static_cast<int>(MaxTokens) + 3;
-    const auto ch =
-        std::make_unique<ctlark::detail::chart<GT, item_cap, set_cap>>();
-    const auto pipe =
-        std::make_unique<ctlark::detail::pipeline_result<GT, MaxTokens>>(
-            ctlark::detail::run_pipeline<GT, MaxTokens>(g, start_sym, in, *ch));
-    r.ok = pipe->ok;
-    if (!pipe->ok) {
-      r.error = detail::info_from_result(g, *pipe, in);
+    using parser =
+        ctlark::detail::parser<GT, MaxTokens,
+                               ctlark::detail::item_room(g, MaxTokens)>;
+    const std::unique_ptr<parser> p{new parser{g, in}};
+    p->run(start_sym);
+    r.error = detail::info_of(g, p->failure, in);
+    r.ok = r.error.ok();
+    if (!r.ok) {
+      return r;
     }
-    const int ntoks = pipe->ok ? pipe->count : 0;
-    r.tokens.reserve(static_cast<std::size_t>(ntoks));
-    for (int i = 0; i < ntoks; ++i) {
-      const auto &tk = pipe->toks[i];
-      r.tokens.push_back(
-          runtime_token{g.name_of(tk.sym),
-                        in.substr(static_cast<std::size_t>(tk.off),
-                                  static_cast<std::size_t>(tk.len)),
-                        static_cast<std::size_t>(tk.off)});
+    r.tokens.reserve(static_cast<std::size_t>(p->token_count));
+    for (int i = 0; i < p->token_count; ++i) {
+      const auto offset = static_cast<std::size_t>(p->token_at[i]);
+      r.tokens.push_back(runtime_token{
+          g.name_of(p->token_symbol[i]),
+          in.substr(offset, static_cast<std::size_t>(p->token_length[i])),
+          offset});
     }
     return r;
   }
@@ -280,54 +237,34 @@ namespace detail {
 
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
-template <typename PD> struct lex_def {
-  static constexpr auto &g = PD::def::tables;
-  using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
-  static constexpr std::size_t M = PD::in.size();
-
-  static constexpr auto make() noexcept {
-    char buf[M + 1]{};
-    for (std::size_t i = 0; i < M; ++i) {
-      buf[i] = static_cast<char>(PD::in[i]);
-    }
-    constexpr int item_cap =
-        (dotted_positions(g) + 16) * (static_cast<int>(M) + 2) * 2;
-    constexpr int set_cap = static_cast<int>(M) + 3;
-    chart<GT, item_cap, set_cap> ch{};
-    return run_pipeline<GT, M>(g, PD::start_sym, std::string_view{buf, M}, ch);
-  }
-  static constexpr auto pipe = make();
-};
-
 template <typename PD> struct tokens_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    const auto &pipe = lex_def<PD>::pipe;
+    constexpr auto &g = PD::def::tables;
+    constexpr std::size_t M = PD::in.size();
+    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
     const std::string_view in = input_text<PD>::view;
-    const int n = pipe.ok ? pipe.count : lexed_count();
-    for (int i = 0; i < n; ++i) {
-      const auto &tk = pipe.toks[i];
-      s.put(lex_def<PD>::g.name_of(tk.sym));
+    parser<GT, M, item_room(g, M)> p{g, in};
+    p.run(PD::start_sym);
+    // Also those before a failure.
+    for (int i = 0; i < p.token_count; ++i) {
+      const auto offset = static_cast<std::size_t>(p.token_at[i]);
+      const auto size = static_cast<std::size_t>(p.token_length[i]);
+      s.put(g.name_of(p.token_symbol[i]));
       s.put(" '");
-      s.put_escaped(in.substr(static_cast<std::size_t>(tk.off),
-                              static_cast<std::size_t>(tk.len)));
+      s.put_escaped(in.substr(offset, size));
       s.put("' @");
-      put_uint(s, static_cast<std::size_t>(tk.off));
+      put_uint(s, offset);
       s.put("..");
-      put_uint(s, static_cast<std::size_t>(tk.off + tk.len));
+      put_uint(s, offset + size);
       s.put("\n");
     }
-    if (!pipe.ok) {
+    if (p.failure.kind != perr::none) {
       s.put("! ");
-      s.put(to_string(kind_from_perr(pipe.err)));
+      s.put(to_string(kind_of(p.failure.kind)));
       s.put(" at offset ");
-      put_uint(s, static_cast<std::size_t>(pipe.err_pos));
+      put_uint(s, static_cast<std::size_t>(p.failure.at));
       s.put("\n");
     }
-  }
-  // on failure pipe.count was left mid-stream; it is still the number
-  // of tokens lexed so far
-  static constexpr int lexed_count() noexcept {
-    return lex_def<PD>::pipe.count;
   }
 
   static constexpr std::size_t measure() noexcept {
