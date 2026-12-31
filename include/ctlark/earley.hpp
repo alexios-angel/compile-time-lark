@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 #endif
 
 // The compile-time parsing pipeline over the lowered grammar tables:

@@ -2,6 +2,7 @@
 #define CTLARK__TREE__HPP
 
 #include "text.hpp"
+#include "../ctll/fixed_string.hpp"
 #include "../ctll/utilities.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -20,6 +21,14 @@
 //   Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
 //
 // and pretty() the indented form. Both live in static storage.
+
+// Texts are template arguments. C++17 can't take a text itself, only a
+// reference to a constexpr ctll::fixed_string that is a global variable.
+#if CTLL_CNTTP_COMPILER_CHECK
+#define CTLARK_STRING_INPUT ctll::fixed_string
+#else
+#define CTLARK_STRING_INPUT const auto &
+#endif
 
 namespace ctlark {
 
@@ -42,11 +51,7 @@ template <std::size_t Index, typename Head, typename... Tail> constexpr auto nth
 }
 
 // compare a compile-time key against a text type's content
-#if CTLL_CNTTP_COMPILER_CHECK
-template <ctll::fixed_string Key, typename Text> constexpr bool text_matches() noexcept {
-#else
-template <const auto & Key, typename Text> constexpr bool text_matches() noexcept {
-#endif
+template <CTLARK_STRING_INPUT Key, typename Text> constexpr bool text_matches() noexcept {
 	constexpr auto view = Text::view();
 	if (Key.size() != view.size()) {
 		return false;
@@ -272,29 +277,16 @@ template <typename Data, typename... Children> struct tree {
 	// --- child trees by data name (get: first match, a compile error
 	// when absent)
 
-#if CTLL_CNTTP_COMPILER_CHECK
-	template <ctll::fixed_string Name> static constexpr bool contains() noexcept {
+	template <CTLARK_STRING_INPUT Name> static constexpr bool contains() noexcept {
 		return (child_matches<Name, Children>() || ...);
 	}
-	template <ctll::fixed_string Name> static constexpr std::size_t count() noexcept {
+	template <CTLARK_STRING_INPUT Name> static constexpr std::size_t count() noexcept {
 		return (static_cast<std::size_t>(child_matches<Name, Children>()) + ... + 0);
 	}
-	template <ctll::fixed_string Name> static constexpr auto get() noexcept {
+	template <CTLARK_STRING_INPUT Name> static constexpr auto get() noexcept {
 		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
 		return find_child<Name, Children...>();
 	}
-#else
-	template <const auto & Name> static constexpr bool contains() noexcept {
-		return (child_matches<Name, Children>() || ...);
-	}
-	template <const auto & Name> static constexpr std::size_t count() noexcept {
-		return (static_cast<std::size_t>(child_matches<Name, Children>()) + ... + 0);
-	}
-	template <const auto & Name> static constexpr auto get() noexcept {
-		static_assert((child_matches<Name, Children>() || ...), "ctlark: no child tree with this data");
-		return find_child<Name, Children...>();
-	}
-#endif
 
 	// Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
 	static constexpr std::string_view repr() noexcept {
@@ -306,11 +298,7 @@ template <typename Data, typename... Children> struct tree {
 	}
 
 private:
-#if CTLL_CNTTP_COMPILER_CHECK
-	template <ctll::fixed_string Name, typename Child> static constexpr bool child_matches() noexcept {
-#else
-	template <const auto & Name, typename Child> static constexpr bool child_matches() noexcept {
-#endif
+	template <CTLARK_STRING_INPUT Name, typename Child> static constexpr bool child_matches() noexcept {
 		if constexpr (Child::node_kind == kind::tree) {
 			return detail::text_matches<Name, typename Child::data_type>();
 		} else {
@@ -318,11 +306,7 @@ private:
 		}
 	}
 
-#if CTLL_CNTTP_COMPILER_CHECK
-	template <ctll::fixed_string Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
-#else
-	template <const auto & Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
-#endif
+	template <CTLARK_STRING_INPUT Name, typename Head, typename... Tail> static constexpr auto find_child() noexcept {
 		if constexpr (child_matches<Name, Head>()) {
 			return Head{};
 		} else {

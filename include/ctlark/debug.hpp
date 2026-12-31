@@ -22,6 +22,8 @@
 //       stop constant evaluation with a readable message; enabled by
 //       defining CTLARK_DEBUG.
 
+#include "../ctlark.hpp"
+
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>

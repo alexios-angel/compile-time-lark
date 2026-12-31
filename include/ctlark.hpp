@@ -35,13 +35,6 @@
 
 namespace ctlark {
 
-#if CTLL_CNTTP_COMPILER_CHECK
-#define CTLARK_STRING_INPUT ctll::fixed_string
-#else
-// C++17: pass constexpr ctll::fixed_string variables with linkage
-#define CTLARK_STRING_INPUT const auto &
-#endif
-
 // the default start rule, like lark's
 inline constexpr ctll::fixed_string default_start_rule = "start";
 
