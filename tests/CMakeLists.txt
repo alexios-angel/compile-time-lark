@@ -25,7 +25,8 @@ function(add_program name source)
   add_executable(${name} ${source})
   target_link_libraries(${name} PRIVATE ctlark ${ARGN})
   if(MSVC)
-    target_compile_options(${name} PRIVATE /utf-8 /W4 $<$<BOOL:${CTLARK_STRICT}>:/WX>)
+    # C4459: a test has a global variable with the name of a local one in ctlark.
+    target_compile_options(${name} PRIVATE /utf-8 /W4 /wd4459 $<$<BOOL:${CTLARK_STRICT}>:/WX>)
   else()
     target_compile_options(${name} PRIVATE -Wall -Wextra -Wconversion -Wshadow -pedantic
                                            $<$<BOOL:${CTLARK_STRICT}>:-Werror>)

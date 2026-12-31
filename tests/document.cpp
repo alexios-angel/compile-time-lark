@@ -253,7 +253,9 @@ start: NAME "=" (SIGNED_NUMBER | ESCAPED_STRING)
 using imports = ctlark::lark<imports_grammar>;
 CHECK(imports::valid);
 CHECK(imports::matches<"x_1 = -3.5e2">);
-CHECK(imports::matches<R"(s = "hi \" there")">);
+// MSVC can't read a raw string in an argument of a macro
+static constexpr ctll::fixed_string imports_text = R"(s = "hi \" there")";
+CHECK(imports::matches<imports_text>);
 CHECK(!imports::matches<"1x = 2">);
 
 // keyword merging: a literal in a rule reuses the terminal defined as
@@ -369,7 +371,7 @@ constexpr auto jdoc =
                 "value">();
 CHECK(jdoc.data() == "dict");
 CHECK(jdoc.count<"pair">() == 3);
-CHECK(jdoc.child<0>().child<0>().value() == R"("name")");
+CHECK(jdoc.child<0>().child<0>().value() == "\"name\"");
 CHECK(jdoc.child<1>().child<1>().data() == "list");
 CHECK(jdoc.child<1>().child<1>().child<1>().data() == "true");
 CHECK(jdoc.child<2>().child<1>().child<0>().value() == "-42.5");
@@ -431,8 +433,8 @@ CHECK(xdoc.child<3>().type() == "TEXT");
 CHECK(xdoc.child<3>().value() == "hello "); // space kept
 CHECK(xdoc.child<4>().data() == "element"); // nested <b>
 CHECK(xdoc.child<4>().child<0>().value() == "<b");
-CHECK(!xmlish::matches<R"(<a x=1></a>)">); // unquoted attr
-CHECK(!xmlish::matches<R"(<a>text)">);     // unclosed
+CHECK(!xmlish::matches<"<a x=1></a>">); // unquoted attr
+CHECK(!xmlish::matches<"<a>text">);     // unclosed
 
 // ---------------------------------------------------------------------------
 // diagnostics: error_info, error_message, grammar_error_info
@@ -569,7 +571,7 @@ start: S
 S: /'[^']*'/
 )";
 constexpr auto quoted = ctlark::parse<quote_grammar, "'x'">();
-CHECK(quoted.repr() == R"x(Tree(start, [Token(S, '\'x\'')]))x");
+CHECK(quoted.repr() == "Tree(start, [Token(S, '\\'x\\'')])");
 
 TEST(debug, parses_a_text_at_run_time) {
   const auto parsed =

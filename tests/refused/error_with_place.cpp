@@ -1,4 +1,4 @@
-// parse_failed<.*1, ?3>|parse_failed<.*Line = 1, .*Column = 3
+// parse_failed(_at)?<.*1, 3>
 #define CTLARK_VERBOSE_ERRORS
 #include <ctlark.hpp>
 
