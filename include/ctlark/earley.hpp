@@ -247,7 +247,8 @@ constexpr bool assertion_holds(const GT & g, int start, int accept, std::string_
 // scan, repeat
 template <typename GT, std::size_t M, int ItemCap, int SetCap, typename Tracer = null_tracer>
 constexpr pipeline_result<GT, M> run_pipeline(const GT & g, int start_sym, std::string_view in,
-                                              chart<GT, ItemCap, SetCap> & ch, Tracer * tr = nullptr) noexcept {
+                                              chart<GT, ItemCap, SetCap> & ch,
+                                              Tracer * tr = nullptr) noexcept {
 	pipeline_result<GT, M> r{};
 	bool expected[static_cast<std::size_t>(GT::lim::syms)]{};
 	bool cur[static_cast<std::size_t>(GT::lim::states)]{};
@@ -461,6 +462,12 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 	static constexpr int max_kids = 256;
 	static constexpr int max_depth = 256;
 
+	// the children that a node collects
+	struct kid_list {
+		int ids[static_cast<std::size_t>(max_kids)]{};
+		int count = 0;
+	};
+
 	// the input offset where token index idx starts (input end past it)
 	constexpr int tok_off(int idx) const noexcept {
 		return idx < ntoks ? toks[idx].off : static_cast<int>(input.size());
@@ -531,20 +538,29 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 		return out.node_count++;
 	}
 
-	constexpr int commit_children(const int * kids, int count) noexcept {
-		if (out.child_count + count > RT::child_cap) {
+	constexpr void add_kid(kid_list & kids, int id) noexcept {
+		if (id < 0) { return; }
+		if (kids.count >= max_kids) {
+			fail(perr::overflow);
+			return;
+		}
+		kids.ids[kids.count++] = id;
+	}
+
+	constexpr int commit_children(const kid_list & kids) noexcept {
+		if (out.child_count + kids.count > RT::child_cap) {
 			fail(perr::overflow);
 			return -1;
 		}
 		const int off = out.child_count;
-		for (int i = 0; i < count; ++i) { out.children[out.child_count++] = kids[i]; }
+		for (int i = 0; i < kids.count; ++i) { out.children[out.child_count++] = kids.ids[i]; }
 		return off;
 	}
 
 	// derive nonterminal sym over [s, e), appending 0..n node ids into
 	// kids (splicing flattens here); keep_all propagates ! through
 	// helpers
-	constexpr void derive(int sym, int s, int e, bool keep_all, int * kids, int & nkids, int depth) noexcept {
+	constexpr void derive(int sym, int s, int e, bool keep_all, kid_list & kids, int depth) noexcept {
 		if (failed) { return; }
 		if (depth > max_depth) {
 			fail(perr::depth, tok_off(s));
@@ -571,39 +587,29 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 		const bool splice = sm.splice || sm.inlined;
 		const bool own_keep = sm.splice ? keep_all : sm.bang;
 
-		int local[max_kids]{};
-		int nlocal = 0;
-		int * dst = splice ? kids : local;
-		int & ndst = splice ? nkids : nlocal;
+		// a pointer: Visual Studio takes a reference to `splice ? kids : local`
+		// as one to a copy
+		kid_list local{};
+		kid_list * const own = splice ? &kids : &local;
 
 		for (int i = 0; i < pr.rhs_len && !failed; ++i) {
 			const int child_sym = g.rhs_pool[pr.rhs_off + i];
 			if (g.syms[child_sym].terminal) {
 				const lex_token & tk = toks[splits[i]];
 				if (!g.filtered(child_sym) || own_keep) {
-					if (ndst >= max_kids) {
-						fail(perr::overflow);
-						return;
-					}
-					const int id = add_node(rnode{true, g.syms[child_sym].name_off, g.syms[child_sym].name_len,
-					                              tk.off, tk.len, 0, 0});
-					if (id < 0) { return; }
-					dst[ndst++] = id;
+					add_kid(*own, add_node(rnode{true, g.syms[child_sym].name_off, g.syms[child_sym].name_len,
+					                             tk.off, tk.len, 0, 0}));
 				}
 			} else {
-				derive(child_sym, splits[i], splits[i + 1], own_keep, dst, ndst, depth + 1);
+				derive(child_sym, splits[i], splits[i + 1], own_keep, *own, depth + 1);
 			}
 		}
 		if (failed || splice) { return; }
 
 		// ?rule with a single child collapses to that child, unless the
 		// chosen alternative is aliased (the alias forces a node)
-		if (sm.cond && nlocal == 1 && pr.alias_off < 0) {
-			if (nkids >= max_kids) {
-				fail(perr::overflow);
-				return;
-			}
-			kids[nkids++] = local[0];
+		if (sm.cond && local.count == 1 && pr.alias_off < 0) {
+			add_kid(kids, local.ids[0]);
 			return;
 		}
 		// tree node: aliased name if the production has one
@@ -613,15 +619,9 @@ template <typename GT, typename RT, int ItemCap, int SetCap, typename Tracer = n
 			name_off = pr.alias_off;
 			name_len = pr.alias_len;
 		}
-		const int coff = commit_children(local, nlocal);
+		const int coff = commit_children(local);
 		if (coff < 0) { return; }
-		const int id = add_node(rnode{false, name_off, name_len, 0, 0, coff, nlocal});
-		if (id < 0) { return; }
-		if (nkids >= max_kids) {
-			fail(perr::overflow);
-			return;
-		}
-		kids[nkids++] = id;
+		add_kid(kids, add_node(rnode{false, name_off, name_len, 0, 0, coff, local.count}));
 	}
 };
 
@@ -658,24 +658,23 @@ constexpr auto run_parse_traced(Tracer * tr = nullptr) noexcept {
 
 	using TB = tree_builder<GT, parse_result<M>, item_cap, set_cap, Tracer>;
 	TB tb{G, ch, pipe.toks, pipe.count, in, r, tr};
-	int kids[TB::max_kids]{};
-	int nkids = 0;
-	tb.derive(StartSym, 0, pipe.count, false, kids, nkids, 0);
+	typename TB::kid_list kids{};
+	tb.derive(StartSym, 0, pipe.count, false, kids, 0);
 	if (tb.failed) {
 		r.err = tb.fail_kind;
 		if (tb.fail_pos >= 0) { r.err_pos = tb.fail_pos; }
 		return r;
 	}
-	if (nkids == 1) {
-		r.root = kids[0];
+	if (kids.count == 1) {
+		r.root = kids.ids[0];
 	} else {
 		// a spliced or empty start: wrap what remains under the start name
-		const int coff = tb.commit_children(kids, nkids);
+		const int coff = tb.commit_children(kids);
 		if (tb.failed) {
 			r.err = tb.fail_kind;
 			return r;
 		}
-		r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off, G.syms[StartSym].name_len, 0, 0, coff, nkids});
+		r.root = tb.add_node(rnode{false, G.syms[StartSym].name_off, G.syms[StartSym].name_len, 0, 0, coff, kids.count});
 		if (tb.failed) {
 			r.err = tb.fail_kind;
 			return r;
