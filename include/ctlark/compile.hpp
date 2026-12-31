@@ -40,7 +40,7 @@ template <std::size_t N> struct climits {
   static constexpr int states = static_cast<int>(16 * N + 1024);
   static constexpr int edges = static_cast<int>(16 * N + 1024);
   static constexpr int ignores = 64;
-  static constexpr int max_rhs_len = 128;
+  static constexpr int parts = static_cast<int>(N + 256);
   static constexpr int max_depth = 64;
 };
 
@@ -463,31 +463,35 @@ template <std::size_t N> struct grammar_tables {
 
   // --- lowering rule bodies to productions
 
-  struct rhs_buf {
-    int ids[static_cast<std::size_t>(lim::max_rhs_len)]{};
-    int len = 0;
-  };
+  // The symbols of the productions that are being made. Those of a group come
+  // after those of the rule around it. They are members, because Visual Studio
+  // takes a reference to a local variable of another call of lower() for the
+  // variable of the same name in this one.
+  int parts[static_cast<std::size_t>(lim::parts)]{};
+  int part_count = 0;
 
-  constexpr void buf_push(rhs_buf &b, int sym) noexcept {
-    if (b.len >= lim::max_rhs_len) {
+  constexpr void add_part(int sym) noexcept {
+    if (part_count >= lim::parts) {
       fail("ctlark: rule alternative too long");
       return;
     }
-    b.ids[b.len++] = sym;
+    parts[part_count++] = sym;
   }
 
-  constexpr void add_prod(int lhs, const rhs_buf &b, int alias_off,
-                          int alias_len) noexcept {
-    if (prod_count >= lim::prods || rhs_count + b.len >= lim::rhs) {
+  /// Makes a production of the parts from `begin` on.
+  constexpr void add_prod(int lhs, int begin, int alias_off = -1,
+                          int alias_len = 0) noexcept {
+    const int len = part_count - begin;
+    if (prod_count >= lim::prods || rhs_count + len >= lim::rhs) {
       fail("ctlark: grammar too large (productions)");
       return;
     }
     const int off = rhs_count;
-    for (int i = 0; i < b.len; ++i) {
-      rhs_pool[rhs_count++] = b.ids[i];
+    for (int i = begin; i < part_count; ++i) {
+      rhs_pool[rhs_count++] = parts[i];
     }
     rhs_pool[rhs_count++] = ~prod_count;
-    prods[prod_count++] = cprod{lhs, off, b.len, alias_off, alias_len, 0};
+    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
     if (last_prod[lhs] == 0) {
       first_prod[lhs] = prod_count;
     } else {
@@ -663,8 +667,8 @@ template <std::size_t N> struct grammar_tables {
     return false;
   }
 
-  // lower one expression node into a symbol sequence
-  constexpr void lower_into(rhs_buf &out, int node, int depth) noexcept {
+  /// Adds the parts that one node stands for.
+  constexpr void lower(int node, int depth) noexcept {
     if (!ok) {
       return;
     }
@@ -676,123 +680,75 @@ template <std::size_t N> struct grammar_tables {
     switch (n.kind) {
     case pk::seq:
       for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        lower_into(out, c, depth + 1);
+        lower(c, depth + 1);
       }
       return;
     case pk::rref:
     case pk::tref:
-      buf_push(out, n.a);
-      return;
+      return add_part(n.a);
     case pk::str:
-      buf_push(out, keyword_sym(node, false));
-      return;
+      return add_part(keyword_sym(node, false));
+    case pk::alt:
+    case pk::star:
+    case pk::plus:
+    case pk::opt:
+      return lower_group(node, depth);
+    case pk::rep:
+      return lower_repeat(node, depth);
     case pk::ci:
       if (n.child >= 0 && nodes[n.child].kind == pk::str) {
-        buf_push(out, keyword_sym(n.child, true));
-      } else {
-        buf_push(out, new_anon_pattern(node));
+        return add_part(keyword_sym(n.child, true));
       }
-      return;
-    case pk::rx:
-    case pk::dotall:
-    case pk::plook:
-    case pk::nlook:
-    case pk::range:
-    case pk::any:
-    case pk::chr:
-    case pk::cls:
-    case pk::cw:
-    case pk::cd:
-    case pk::cs:
-    case pk::cnw:
-    case pk::cnd:
-    case pk::cns:
-      buf_push(out, new_anon_pattern(node));
-      return;
-    case pk::alt: {
-      const int h = new_helper();
-      for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        rhs_buf t{};
-        lower_into(t, c, depth + 1);
-        add_prod(h, t, -1, 0);
+      return add_part(new_anon_pattern(node));
+    default:
+      return add_part(new_anon_pattern(node));
+    }
+  }
+
+  /// A group is a rule of its own, whose children go to the rule around it.
+  constexpr void lower_group(int node, int depth) noexcept {
+    const pk kind = nodes[node].kind;
+    const int rule = new_helper();
+    const int begin = part_count;
+    if (kind == pk::star || kind == pk::plus) {
+      add_part(rule); // read it once more
+    }
+    for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
+      lower(c, depth + 1);
+      add_prod(rule, begin);
+      if (kind == pk::plus) {
+        add_prod(rule, begin + 1);
       }
-      buf_push(out, h);
-      return;
+      part_count = begin;
     }
-    case pk::star: {
-      const int h = new_helper();
-      rhs_buf one{};
-      lower_into(one, n.child, depth + 1);
-      rhs_buf rec{};
-      buf_push(rec, h);
-      for (int i = 0; i < one.len; ++i) {
-        buf_push(rec, one.ids[i]);
+    if (kind == pk::star || kind == pk::opt) {
+      add_prod(rule, begin);
+    }
+    add_part(rule);
+  }
+
+  /// x~2..4 becomes x x y y, where y is an x that can be left out.
+  constexpr void lower_repeat(int node, int depth) noexcept {
+    const int low = nodes[node].a;
+    const int high = nodes[node].b;
+    const int begin = part_count;
+    lower(nodes[node].child, depth + 1);
+    const int end = part_count;
+    int maybe = 0;
+    if (high > low) {
+      maybe = new_helper();
+      add_prod(maybe, begin);
+      add_prod(maybe, end);
+    }
+    part_count = begin;
+    for (int copy = 0; copy < low && ok; ++copy) {
+      for (int i = begin; i < end; ++i) {
+        add_part(parts[i]);
       }
-      add_prod(h, rec, -1, 0);
-      const rhs_buf empty{};
-      add_prod(h, empty, -1, 0);
-      buf_push(out, h);
-      return;
     }
-    case pk::plus: {
-      const int h = new_helper();
-      rhs_buf one{};
-      lower_into(one, n.child, depth + 1);
-      rhs_buf rec{};
-      buf_push(rec, h);
-      for (int i = 0; i < one.len; ++i) {
-        buf_push(rec, one.ids[i]);
-      }
-      add_prod(h, rec, -1, 0);
-      add_prod(h, one, -1, 0);
-      buf_push(out, h);
-      return;
+    for (int copy = low; copy < high && ok; ++copy) {
+      add_part(maybe);
     }
-    case pk::opt: {
-      const int h = new_helper();
-      rhs_buf one{};
-      lower_into(one, n.child, depth + 1);
-      add_prod(h, one, -1, 0);
-      const rhs_buf empty{};
-      add_prod(h, empty, -1, 0);
-      buf_push(out, h);
-      return;
-    }
-    case pk::rep: {
-      const int lo = n.a;
-      const int hi = n.b;
-      rhs_buf one{};
-      lower_into(one, n.child, depth + 1);
-      for (int k = 0; k < lo; ++k) {
-        for (int i = 0; i < one.len; ++i) {
-          buf_push(out, one.ids[i]);
-        }
-      }
-      if (hi < 0) {
-        // open repetition: a star helper
-        const int h = new_helper();
-        rhs_buf rec{};
-        buf_push(rec, h);
-        for (int i = 0; i < one.len; ++i) {
-          buf_push(rec, one.ids[i]);
-        }
-        add_prod(h, rec, -1, 0);
-        const rhs_buf empty{};
-        add_prod(h, empty, -1, 0);
-        buf_push(out, h);
-      } else if (hi > lo) {
-        const int h = new_helper();
-        add_prod(h, one, -1, 0);
-        const rhs_buf empty{};
-        add_prod(h, empty, -1, 0);
-        for (int k = lo; k < hi; ++k) {
-          buf_push(out, h);
-        }
-      }
-      return;
-    }
-    }
-    fail("ctlark: unexpected node in a rule body");
   }
 
   // --- %ignore resolution
@@ -1127,9 +1083,9 @@ template <std::size_t N> struct grammar_tables {
     resolve_ignores();
     const int n_alts = alt_count; // helpers do not add alts
     for (int i = 0; i < n_alts && ok; ++i) {
-      rhs_buf b{};
-      lower_into(b, alts[i].root, 0);
-      add_prod(alts[i].sym, b, alts[i].alias_off, alts[i].alias_len);
+      part_count = 0;
+      lower(alts[i].root, 0);
+      add_prod(alts[i].sym, 0, alts[i].alias_off, alts[i].alias_len);
     }
     for (int s = 0; s < sym_count && ok; ++s) {
       if (syms[s].terminal) {

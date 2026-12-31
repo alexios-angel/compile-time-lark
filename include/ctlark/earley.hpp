@@ -82,7 +82,8 @@ struct parser {
     trace_end();
   }
 
-  constexpr void trace_choice(int production, int item) const noexcept {
+  constexpr void trace_choice([[maybe_unused]] int production,
+                              [[maybe_unused]] int item) const noexcept {
     if constexpr (Tracer::enabled) {
       trace->event("derive: production chosen (rule, tokens)",
                    g.name_of(g.prods[production].lhs), production,

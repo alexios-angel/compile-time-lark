@@ -243,6 +243,37 @@ CHECK(ctlark::parse<empty_loop_grammar, "xx">().repr() ==
       "Tree(start, [Token(X, 'x'), Token(X, 'x')])");
 
 // ---------------------------------------------------------------------------
+// groups in groups of the same kind
+// ---------------------------------------------------------------------------
+
+constexpr ctll::fixed_string nested_grammar = R"(
+    start: many | more | maybe | either | twice
+    many: ((A B*)* C)*
+    more: "+" ((A B+)+ C)+
+    maybe: "?" [A [B [C]]]
+    either: "|" (A | (B | (C | "d" A)))
+    twice: "~" ((A ~ 2 B) ~ 1..2 C) ~ 2
+    A: "a"
+    B: "b"
+    C: "c"
+)";
+
+template <ctll::fixed_string Text>
+constexpr bool reads(std::string_view rule, std::size_t tokens) {
+  constexpr auto part =
+      ctlark::parse<nested_grammar, Text>().template child<0>();
+  return part.data() == rule && part.child_count() == tokens;
+}
+CHECK(reads<"abbacac">("many", 7));
+CHECK(reads<"+ababbcabc">("more", 9));
+CHECK(reads<"?ab">("maybe", 2));
+CHECK(reads<"?abc">("maybe", 3));
+CHECK(reads<"|c">("either", 1));
+CHECK(reads<"|da">("either", 1));
+CHECK(reads<"~aabcaabaabc">("twice", 11));
+CHECK(!ctlark::is_valid<nested_grammar, "~aabc">);
+
+// ---------------------------------------------------------------------------
 // long lists and deep nesting
 // ---------------------------------------------------------------------------
 
