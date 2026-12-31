@@ -3,15 +3,15 @@
 
 #include <cstddef>
 
+#include "ctlark/compile.hpp"
+#include "ctlark/diag.hpp"
+#include "ctlark/earley.hpp"
+#include "ctlark/lift.hpp"
+#include "ctlark/text.hpp"
+#include "ctlark/tree.hpp"
 #include "ctll/fixed_string.hpp"
 #include "ctll/list.hpp"
 #include "ctll/utilities.hpp"
-#include "ctlark/text.hpp"
-#include "ctlark/compile.hpp"
-#include "ctlark/earley.hpp"
-#include "ctlark/tree.hpp"
-#include "ctlark/diag.hpp"
-#include "ctlark/lift.hpp"
 
 // ctlark: compile-time Lark. Grammars are data, not code:
 //
@@ -43,63 +43,70 @@ namespace detail {
 // one instantiation per grammar text
 template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
 #if CTLL_CNTTP_COMPILER_CHECK
-	static constexpr auto text = grammar_text;
+  static constexpr auto text = grammar_text;
 #else
-	static constexpr auto & text = grammar_text;
+  static constexpr auto &text = grammar_text;
 #endif
 
-	static constexpr auto make() noexcept {
-		char buf[text.size() + 1]{};
-		for (std::size_t i = 0; i < text.size(); ++i) { buf[i] = static_cast<char>(text[i]); }
-		return compile_tables<text.size()>(std::string_view{buf, text.size()});
-	}
-	static constexpr auto tables = make();
-	static constexpr bool text_ok = tables.text_ok;
-	// where the text stops being a grammar (0 when it is one)
-	static constexpr std::size_t text_error_pos = tables.text_error_at;
+  static constexpr auto make() noexcept {
+    char buf[text.size() + 1]{};
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      buf[i] = static_cast<char>(text[i]);
+    }
+    return compile_tables<text.size()>(std::string_view{buf, text.size()});
+  }
+  static constexpr auto tables = make();
+  static constexpr bool text_ok = tables.text_ok;
+  // where the text stops being a grammar (0 when it is one)
+  static constexpr std::size_t text_error_pos = tables.text_error_at;
 };
 
 // one instantiation per (grammar, input, start): the flat parse
-template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start> struct parse_def {
-	using def = grammar_def<grammar_text>;
+template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
+          CTLARK_STRING_INPUT start>
+struct parse_def {
+  using def = grammar_def<grammar_text>;
 #if CTLL_CNTTP_COMPILER_CHECK
-	static constexpr auto in = input;
-	static constexpr auto start_name = start;
+  static constexpr auto in = input;
+  static constexpr auto start_name = start;
 #else
-	static constexpr auto & in = input;
-	static constexpr auto & start_name = start;
+  static constexpr auto &in = input;
+  static constexpr auto &start_name = start;
 #endif
 
-	static constexpr int find_start() noexcept {
-		char buf[start_name.size() + 1]{};
-		for (std::size_t i = 0; i < start_name.size(); ++i) { buf[i] = static_cast<char>(start_name[i]); }
-		return def::tables.find_rule(std::string_view{buf, start_name.size()});
-	}
-	static constexpr int start_sym = find_start();
+  static constexpr int find_start() noexcept {
+    char buf[start_name.size() + 1]{};
+    for (std::size_t i = 0; i < start_name.size(); ++i) {
+      buf[i] = static_cast<char>(start_name[i]);
+    }
+    return def::tables.find_rule(std::string_view{buf, start_name.size()});
+  }
+  static constexpr int start_sym = find_start();
 
-	static constexpr auto make() noexcept {
-		if constexpr (!def::tables.ok || start_sym < 0) {
-			return parse_result<in.size()>{}; // ok = false
-		} else {
-			return run_parse<def::tables, in, start_sym>();
-		}
-	}
-	static constexpr auto result = make();
+  static constexpr auto make() noexcept {
+    if constexpr (!def::tables.ok || start_sym < 0) {
+      return parse_result<in.size()>{}; // ok = false
+    } else {
+      return run_parse<def::tables, in, start_sym>();
+    }
+  }
+  static constexpr auto result = make();
 };
 
 } // namespace detail
 
 // does the grammar text parse and lower to a usable grammar?
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar> constexpr bool grammar_valid =
-	detail::grammar_def<grammar>::tables.ok;
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
+constexpr bool grammar_valid = detail::grammar_def<grammar>::tables.ok;
 
 // a static description of what is wrong with the grammar ("" when ok)
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar> constexpr std::string_view grammar_error() noexcept {
-	if constexpr (detail::grammar_def<grammar>::tables.ok) {
-		return std::string_view{};
-	} else {
-		return detail::grammar_def<grammar>::tables.error_view();
-	}
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
+constexpr std::string_view grammar_error() noexcept {
+  if constexpr (detail::grammar_def<grammar>::tables.ok) {
+    return std::string_view{};
+  } else {
+    return detail::grammar_def<grammar>::tables.error_view();
+  }
 }
 
 // does the input parse? (false also when the grammar itself is bad -
@@ -114,7 +121,7 @@ constexpr bool is_valid = detail::parse_def<grammar, input, start>::result.ok;
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr error_info_t error_info() noexcept {
-	return detail::error_info_of<detail::parse_def<grammar, input, start>>();
+  return detail::error_info_of<detail::parse_def<grammar, input, start>>();
 }
 
 // the rendered diagnostic - location, source snippet with a caret, and
@@ -128,29 +135,31 @@ constexpr error_info_t error_info() noexcept {
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr std::string_view error_message() noexcept {
-	using pd = detail::parse_def<grammar, input, start>;
-	if constexpr (detail::classify<pd>() == error_kind::none) {
-		return std::string_view{};
-	} else {
-		return detail::message_storage<pd>::view;
-	}
+  using pd = detail::parse_def<grammar, input, start>;
+  if constexpr (detail::classify<pd>() == error_kind::none) {
+    return std::string_view{};
+  } else {
+    return detail::message_storage<pd>::view;
+  }
 }
 
 // like error_info, for the grammar alone: bad_grammar_text failures
 // carry the line and column IN THE GRAMMAR TEXT where its parse stopped
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar> constexpr error_info_t grammar_error_info() noexcept {
-	using gd = detail::grammar_def<grammar>;
-	error_info_t e{};
-	if constexpr (!gd::text_ok) {
-		e.kind = error_kind::bad_grammar_text;
-		e.position = gd::text_error_pos;
-		const source_position at = locate(detail::grammar_text<gd>::view, e.position);
-		e.line = at.line;
-		e.column = at.column;
-	} else if constexpr (!gd::tables.ok) {
-		e.kind = error_kind::bad_grammar;
-	}
-	return e;
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
+constexpr error_info_t grammar_error_info() noexcept {
+  using gd = detail::grammar_def<grammar>;
+  error_info_t e{};
+  if constexpr (!gd::text_ok) {
+    e.kind = error_kind::bad_grammar_text;
+    e.position = gd::text_error_pos;
+    const source_position at =
+        locate(detail::grammar_text<gd>::view, e.position);
+    e.line = at.line;
+    e.column = at.column;
+  } else if constexpr (!gd::tables.ok) {
+    e.kind = error_kind::bad_grammar;
+  }
+  return e;
 }
 
 #ifdef CTLARK_VERBOSE_ERRORS
@@ -158,11 +167,13 @@ namespace detail {
 
 // instantiated on a failed parse<>() so the compiler's backtrace shows
 // the error kind, line and column as template arguments
-template <error_kind Kind, std::size_t Line, std::size_t Column> struct parse_failed_at {
-	static_assert(Kind == error_kind::none,
-	              "ctlark: the parse failed - the error kind, line and column are the "
-	              "template arguments of parse_failed_at<...> in this diagnostic");
-	static constexpr bool instantiated = true;
+template <error_kind Kind, std::size_t Line, std::size_t Column>
+struct parse_failed_at {
+  static_assert(
+      Kind == error_kind::none,
+      "ctlark: the parse failed - the error kind, line and column are the "
+      "template arguments of parse_failed_at<...> in this diagnostic");
+  static constexpr bool instantiated = true;
 };
 
 #if CTLL_CNTTP_COMPILER_CHECK
@@ -171,23 +182,28 @@ inline constexpr std::size_t verbose_headline_len = 72;
 // a char-array NTTP prints as a readable string literal in compiler
 // backtraces (a fixed_string would print as char32_t code points)
 struct diag_text {
-	char data[verbose_headline_len + 1]{};
+  char data[verbose_headline_len + 1]{};
 };
 
 // the first line of the rendered error
 template <typename PD> constexpr diag_text verbose_headline() noexcept {
-	diag_text t{};
-	const std::string_view m = message_storage<PD>::view;
-	for (std::size_t i = 0; i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) { t.data[i] = m[i]; }
-	return t;
+  diag_text t{};
+  const std::string_view m = message_storage<PD>::view;
+  for (std::size_t i = 0;
+       i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) {
+    t.data[i] = m[i];
+  }
+  return t;
 }
 
 // the C++20 spelling also carries the headline text itself
-template <diag_text Msg, error_kind Kind, std::size_t Line, std::size_t Column> struct parse_failed {
-	static_assert(Kind == error_kind::none,
-	              "ctlark: the parse failed - the message, error kind, line and column are "
-	              "the template arguments of parse_failed<...> in this diagnostic");
-	static constexpr bool instantiated = true;
+template <diag_text Msg, error_kind Kind, std::size_t Line, std::size_t Column>
+struct parse_failed {
+  static_assert(
+      Kind == error_kind::none,
+      "ctlark: the parse failed - the message, error kind, line and column are "
+      "the template arguments of parse_failed<...> in this diagnostic");
+  static constexpr bool instantiated = true;
 };
 #endif
 
@@ -200,16 +216,18 @@ template <diag_text Msg, error_kind Kind, std::size_t Line, std::size_t Column> 
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr bool verbose_report() noexcept {
-	using pd = detail::parse_def<grammar, input, start>;
-	if constexpr (detail::classify<pd>() != error_kind::none) {
-		constexpr error_info_t vei = error_info<grammar, input, start>();
+  using pd = detail::parse_def<grammar, input, start>;
+  if constexpr (detail::classify<pd>() != error_kind::none) {
+    constexpr error_info_t vei = error_info<grammar, input, start>();
 #if CTLL_CNTTP_COMPILER_CHECK
-		static_assert(detail::parse_failed<detail::verbose_headline<pd>(), vei.kind, vei.line, vei.column>::instantiated);
+    static_assert(detail::parse_failed<detail::verbose_headline<pd>(), vei.kind,
+                                       vei.line, vei.column>::instantiated);
 #else
-		static_assert(detail::parse_failed_at<vei.kind, vei.line, vei.column>::instantiated);
+    static_assert(
+        detail::parse_failed_at<vei.kind, vei.line, vei.column>::instantiated);
 #endif
-	}
-	return true;
+  }
+  return true;
 }
 #endif
 
@@ -220,52 +238,65 @@ constexpr bool verbose_report() noexcept {
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr auto parse() noexcept {
-	using pd = detail::parse_def<grammar, input, start>;
-	static_assert(pd::def::text_ok,
-	              "ctlark: the grammar text is not valid Lark - print "
-	              "ctlark::grammar_error_info<grammar>() for the line and column "
-	              "(see the README for the supported subset)");
-	static_assert(!pd::def::text_ok || pd::def::tables.ok,
-	              "ctlark: the grammar is not usable - print ctlark::grammar_error<grammar>() for the reason");
-	static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
-	              "ctlark: the start rule is not defined in the grammar");
-	static_assert(pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::lex,
-	              "ctlark: lexical error - no expected terminal matches the input; print "
-	              "ctlark::error_message<grammar, input>() for the location and the expected terminals");
-	static_assert(pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::parse,
-	              "ctlark: syntax error - the input does not match the grammar; print "
-	              "ctlark::error_message<grammar, input>() for the location and the expected terminals");
-	static_assert(pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::overflow,
-	              "ctlark: an internal pool overflowed - the input is too large for the compiled "
-	              "limits (see the README section on constexpr budgets)");
-	static_assert(pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::depth,
-	              "ctlark: the derivation recursion limit was hit (deeply nested input or "
-	              "cyclic nullable rules)");
+  using pd = detail::parse_def<grammar, input, start>;
+  static_assert(pd::def::text_ok,
+                "ctlark: the grammar text is not valid Lark - print "
+                "ctlark::grammar_error_info<grammar>() for the line and column "
+                "(see the README for the supported subset)");
+  static_assert(!pd::def::text_ok || pd::def::tables.ok,
+                "ctlark: the grammar is not usable - print "
+                "ctlark::grammar_error<grammar>() for the reason");
+  static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
+                "ctlark: the start rule is not defined in the grammar");
+  static_assert(
+      pd::start_sym < 0 || pd::result.ok || pd::result.err != detail::perr::lex,
+      "ctlark: lexical error - no expected terminal matches the input; print "
+      "ctlark::error_message<grammar, input>() for the location and the "
+      "expected terminals");
+  static_assert(
+      pd::start_sym < 0 || pd::result.ok ||
+          pd::result.err != detail::perr::parse,
+      "ctlark: syntax error - the input does not match the grammar; print "
+      "ctlark::error_message<grammar, input>() for the location and the "
+      "expected terminals");
+  static_assert(pd::start_sym < 0 || pd::result.ok ||
+                    pd::result.err != detail::perr::overflow,
+                "ctlark: an internal pool overflowed - the input is too large "
+                "for the compiled "
+                "limits (see the README section on constexpr budgets)");
+  static_assert(
+      pd::start_sym < 0 || pd::result.ok ||
+          pd::result.err != detail::perr::depth,
+      "ctlark: the derivation recursion limit was hit (deeply nested input or "
+      "cyclic nullable rules)");
 #ifdef CTLARK_VERBOSE_ERRORS
-	(void)verbose_report<grammar, input, start>();
+  (void)verbose_report<grammar, input, start>();
 #endif
-	if constexpr (pd::result.ok) {
-		return typename detail::lift_node<pd::def::tables, pd::in, pd::result, pd::result.root>::type{};
-	} else {
-		return tree<text<>>{}; // unreachable: the static_asserts fired
-	}
+  if constexpr (pd::result.ok) {
+    return typename detail::lift_node<pd::def::tables, pd::in, pd::result,
+                                      pd::result.root>::type{};
+  } else {
+    return tree<text<>>{}; // unreachable: the static_asserts fired
+  }
 }
 
 // the Python-flavoured spelling: ctlark::lark<grammar>::parse<input>()
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
-	static constexpr bool valid = grammar_valid<grammar_text>;
+  static constexpr bool valid = grammar_valid<grammar_text>;
 
-	static constexpr std::string_view error() noexcept {
-		return grammar_error<grammar_text>();
-	}
+  static constexpr std::string_view error() noexcept {
+    return grammar_error<grammar_text>();
+  }
 
-	template <CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start = default_start_rule>
-	static constexpr auto parse() noexcept {
-		return ctlark::parse<grammar_text, input, start>();
-	}
+  template <CTLARK_STRING_INPUT input,
+            CTLARK_STRING_INPUT start = default_start_rule>
+  static constexpr auto parse() noexcept {
+    return ctlark::parse<grammar_text, input, start>();
+  }
 
-	template <CTLARK_STRING_INPUT input, CTLARK_STRING_INPUT start = default_start_rule>
-	static constexpr bool matches = ctlark::is_valid<grammar_text, input, start>;
+  template <CTLARK_STRING_INPUT input,
+            CTLARK_STRING_INPUT start = default_start_rule>
+  static constexpr bool matches = ctlark::is_valid<grammar_text, input, start>;
 };
 
 } // namespace ctlark

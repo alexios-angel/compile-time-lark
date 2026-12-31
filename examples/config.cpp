@@ -44,41 +44,46 @@ static_assert(config.get<"server">().child<0>().value() == "\"web-1\"");
 
 // a compile-time query: the port of the first tls-enabled server
 template <typename Setting> constexpr bool is_tls_on(Setting) {
-	return Setting::template contains<"on">()
-	    && Setting::template child<0>().value() == std::string_view{"tls"};
+  return Setting::template contains<"on">() &&
+         Setting::template child<0>().value() == std::string_view{"tls"};
 }
 constexpr int first_tls_port = [] {
-	int port = -1;
-	ctlark::for_each_child(config, [&](auto server) {
-		bool tls = false;
-		int this_port = -1;
-		ctlark::for_each_child(server, [&](auto item) {
-			if constexpr (decltype(item)::node_kind == ctlark::kind::tree) {
-				if constexpr (decltype(item)::data() == std::string_view{"setting"}) {
-					if (is_tls_on(item)) { tls = true; }
-					if constexpr (decltype(item)::template contains<"number">()) {
-						if (item.template child<0>().value() == std::string_view{"port"}) {
-							int v = 0;
-							for (const char c : item.template get<"number">().template child<0>().value()) {
-								v = v * 10 + (c - '0');
-							}
-							this_port = v;
-						}
-					}
-				}
-			}
-		});
-		if (tls && port < 0) { port = this_port; }
-	});
-	return port;
+  int port = -1;
+  ctlark::for_each_child(config, [&](auto server) {
+    bool tls = false;
+    int this_port = -1;
+    ctlark::for_each_child(server, [&](auto item) {
+      if constexpr (decltype(item)::node_kind == ctlark::kind::tree) {
+        if constexpr (decltype(item)::data() == std::string_view{"setting"}) {
+          if (is_tls_on(item)) {
+            tls = true;
+          }
+          if constexpr (decltype(item)::template contains<"number">()) {
+            if (item.template child<0>().value() == std::string_view{"port"}) {
+              int v = 0;
+              for (const char c :
+                   item.template get<"number">().template child<0>().value()) {
+                v = v * 10 + (c - '0');
+              }
+              this_port = v;
+            }
+          }
+        }
+      }
+    });
+    if (tls && port < 0) {
+      port = this_port;
+    }
+  });
+  return port;
 }();
 static_assert(first_tls_port == 8080);
 
 int main() {
-	std::cout << "first tls port: " << first_tls_port << "\n\nservers:\n";
-	ctlark::for_each_child(config, [](auto server) {
-		std::cout << "  " << server.template child<0>().value()
-		          << " (" << server.child_count() - 1 << " settings)\n";
-	});
-	std::cout << "\n" << config.pretty();
+  std::cout << "first tls port: " << first_tls_port << "\n\nservers:\n";
+  ctlark::for_each_child(config, [](auto server) {
+    std::cout << "  " << server.template child<0>().value() << " ("
+              << server.child_count() - 1 << " settings)\n";
+  });
+  std::cout << "\n" << config.pretty();
 }

@@ -20,17 +20,20 @@ namespace ctlark::detail {
 
 // not constexpr, on purpose: reaching this call during constant
 // evaluation is what produces the compiler error
-[[noreturn]] inline void constexpr_assert_failed(const char * /*msg*/) noexcept {
-	std::abort();
+[[noreturn]] inline void
+constexpr_assert_failed(const char * /*msg*/) noexcept {
+  std::abort();
 }
 
 } // namespace ctlark::detail
 
 #ifdef CTLARK_DEBUG
-#define CTLARK_CONSTEXPR_ASSERT(cond, msg) \
-	do { \
-		if (!(cond)) { ::ctlark::detail::constexpr_assert_failed(msg); } \
-	} while (false)
+#define CTLARK_CONSTEXPR_ASSERT(cond, msg)                                     \
+  do {                                                                         \
+    if (!(cond)) {                                                             \
+      ::ctlark::detail::constexpr_assert_failed(msg);                          \
+    }                                                                          \
+  } while (false)
 #else
 #define CTLARK_CONSTEXPR_ASSERT(cond, msg) ((void)0)
 #endif
