@@ -1,0 +1,79 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  CTLARK_OPTIONS: -G Ninja -DCTLARK_STRICT=ON -DCTLARK_PCH=OFF
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx:
+          - g++-9
+          - g++-10
+          - g++-11
+          - g++-12
+          - g++-13
+          - g++-14
+          - clang++-14
+          - clang++-15
+          - clang++-16
+          - clang++-17
+          - clang++-18
+          - clang++-19
+          - clang++-20
+          - clang++-20 -stdlib=libc++
+    name: ${{ matrix.cxx }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          compiler=${CXX%% *} version=${compiler##*-}
+          case $CXX in
+          g++*) packages=$compiler ;;
+          *libc++) packages="clang-$version libc++-$version-dev libc++abi-$version-dev" ;;
+          *) packages=clang-$version ;;
+          esac
+          sudo apt-get update -q && sudo apt-get install -q --yes ninja-build $packages
+      # GCC 9 can't take text as a template argument, so it gets C++17 only.
+      - run: &both-standards |
+          for standard in 17 $([ "$CXX" = g++-9 ] || echo 20); do
+            cmake -B build/$standard $CTLARK_OPTIONS -DCTLARK_CXX_STANDARD=$standard -DCMAKE_CXX_STANDARD=$standard
+            cmake --build build/$standard -- -k 0
+            ctest --test-dir build/$standard --output-on-failure --timeout 60
+          done
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: command -v ninja || brew install ninja
+      - run: *both-standards
+
+  msvc:
+    strategy:
+      fail-fast: false
+      matrix:
+        toolset: ["14.29", "14.4"]
+    name: MSVC ${{ matrix.toolset }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=${{ matrix.toolset }}
+          cmake -B build %CTLARK_OPTIONS% -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_COMPILER=cl && cmake --build build -- -k 0 && ctest --test-dir build --output-on-failure --timeout 60
