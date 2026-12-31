@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.14...4.3)
+cmake_minimum_required(VERSION 3.16...4.3)
 
 if(NOT CMAKE_EXPERIMENTAL_CXX_STD AND NOT CMAKE_CXX_MODULE_STD)
     if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.30" AND CMAKE_VERSION VERSION_LESS_EQUAL "4.0")
@@ -47,6 +47,7 @@ option(CTLARK_MODULE "build C++ module (experimental)" OFF)
 # do not have to know the flags
 option(CTLARK_CONSTEXPR_LIMITS "Raise constexpr evaluation limits on the interface" ON)
 option(CTLARK_PCH "Precompile ctlark.hpp for tests and examples" ON)
+option(CTLARK_STRICT "Treat the warnings of the tests as errors" OFF)
 
 set(CTLARK_CONSTEXPR_OPTIONS
   $<$<CXX_COMPILER_ID:Clang,AppleClang>:-fconstexpr-steps=500000000;-fconstexpr-depth=1024>
@@ -55,16 +56,15 @@ set(CTLARK_CONSTEXPR_OPTIONS
 
 set(CTLARK_HEADERS
 	include/ctlark.hpp
-	include/ctlark/actions.hpp
 	include/ctlark/assert.hpp
-	include/ctlark/ast.hpp
 	include/ctlark/common.hpp
 	include/ctlark/compile.hpp
 	include/ctlark/debug.hpp
 	include/ctlark/diag.hpp
 	include/ctlark/earley.hpp
-	include/ctlark/lark.hpp
 	include/ctlark/lift.hpp
+	include/ctlark/node.hpp
+	include/ctlark/reader.hpp
 	include/ctlark/text.hpp
 	include/ctlark/tree.hpp
 	include/ctll.hpp
@@ -155,7 +155,8 @@ if(CTLARK_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 
-if(CTLARK_BUILD_EXAMPLES)
+# the examples write their grammars as literals, which needs C++20
+if(CTLARK_BUILD_EXAMPLES AND NOT CTLARK_CXX_STANDARD LESS 20)
   add_subdirectory(examples)
 endif()
 

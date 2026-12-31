@@ -1,16 +1,16 @@
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
-#include "ast.hpp"
 #include "assert.hpp"
-#include "common.hpp"
+#include "node.hpp"
+#include "reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #endif
 
-// Lowering the type-level grammar AST into constexpr tables:
+// Lowering the nodes of a grammar (reader.hpp) into constexpr tables:
 //
 //   * symbols (rules and terminals) interned by name; string literals
 //     in rule bodies become keyword terminals (merged with an existing
@@ -30,8 +30,6 @@
 
 namespace ctlark::detail {
 
-using ast::pk;
-
 // capacities, derived from the grammar text length
 template <std::size_t N> struct climits {
 	static constexpr int nodes = static_cast<int>(4 * N + 320);
@@ -45,14 +43,6 @@ template <std::size_t N> struct climits {
 	static constexpr int ignores = 64;
 	static constexpr int max_rhs_len = 128;
 	static constexpr int max_depth = 64;
-};
-
-struct cnode {
-	pk kind;
-	int a;
-	int b;
-	int child;
-	int sib;
 };
 
 struct csym {
@@ -206,6 +196,8 @@ template <std::size_t N> struct grammar_tables {
 
 	bool ok = true;
 	char error[128]{};
+	bool text_ok = true;           // is the text a grammar at all?
+	std::size_t text_error_at = 0; // if not: where it stops being one
 
 	cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
 	int node_count = 0;
@@ -276,6 +268,13 @@ template <std::size_t N> struct grammar_tables {
 		for (const char c : s) { pool[static_cast<std::size_t>(pool_count++)] = c; }
 		return off;
 	}
+	constexpr void pool_push(char c) noexcept {
+		if (pool_count >= lim::pool) {
+			fail("ctlark: grammar too large (string pool)");
+			return;
+		}
+		pool[pool_count++] = c;
+	}
 	constexpr std::string_view pool_view(int off, int len) const noexcept {
 		return std::string_view{pool + off, static_cast<std::size_t>(len)};
 	}
@@ -283,7 +282,7 @@ template <std::size_t N> struct grammar_tables {
 		return pool_view(syms[sym].name_off, syms[sym].name_len);
 	}
 
-	// --- AST emission interface (called by ast::* nodes)
+	// --- what the reader calls
 
 	constexpr int add(pk kind, int a = 0, int b = 0) noexcept {
 		if (node_count >= lim::nodes) {
@@ -301,16 +300,6 @@ template <std::size_t N> struct grammar_tables {
 			nodes[last].sib = child;
 		}
 		return child;
-	}
-	constexpr int add_str(std::string_view s, bool ci) noexcept {
-		const int off = pool_add(s);
-		const int n = add(pk::str, off, static_cast<int>(s.size()));
-		if (ci) {
-			const int w = add(pk::ci);
-			if (ok) { nodes[w].child = n; }
-			return w;
-		}
-		return n;
 	}
 	constexpr int intern(std::string_view name, bool terminal) noexcept {
 		for (int i = 0; i < sym_count; ++i) {
@@ -387,16 +376,7 @@ template <std::size_t N> struct grammar_tables {
 		}
 		ignore_roots[ignore_count++] = root;
 	}
-	constexpr void import_builtin(const std::string_view * segs, std::size_t n, std::string_view alias) noexcept {
-		if (n != 2 || segs[0] != "common") {
-			fail("ctlark: %import supports only common.<NAME>");
-			return;
-		}
-		const int root = emit_common(segs[1], *this);
-		if (root < 0) {
-			fail("ctlark: %import: not a supported common.* terminal", segs[1]);
-			return;
-		}
+	constexpr void def_import(std::string_view alias, int root) noexcept {
 		const int s = intern(alias, true);
 		if (syms[s].defined) {
 			fail("ctlark: duplicate terminal definition (%import)", alias);
@@ -1005,11 +985,18 @@ template <std::size_t N> struct grammar_tables {
 	}
 };
 
-// build the tables from a type-level grammar AST
-template <typename Ast, std::size_t N> constexpr auto compile_tables() noexcept {
+// build the tables from the text of a grammar
+template <std::size_t N> constexpr auto compile_tables(std::string_view text) noexcept {
 	grammar_tables<N> g{};
-	Ast::collect(g);
-	g.finish();
+	reader<grammar_tables<N>> r{text, g};
+	if (r.file()) {
+		g.finish();
+	} else {
+		g.fail("ctlark: the grammar text is not valid Lark");
+		g.ok = false;
+		g.text_ok = false;
+		g.text_error_at = r.error_at;
+	}
 	return g;
 }
 

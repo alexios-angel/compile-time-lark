@@ -66,16 +66,11 @@ static_assert(e.child<0>().data() == "sub");
 
 Four layers, each feeding the next, all during compilation:
 
-1. **Your grammar text is parsed** by CTLL (the compile-time LL(1)
-   parser from CTRE), driven by a parse table
-   ([`lark.hpp`](include/ctlark/lark.hpp)) that
-   [Tablewright](https://github.com/alexios-angel/Tablewright)
-   generates from [`lark.gram`](include/ctlark/lark.gram) — a grammar
-   *of the Lark grammar language*, the compile-time analogue of lark's
-   own `lark.lark`. Semantic actions build a type-level AST of your
-   grammar.
+1. **Your grammar text is read**
+   ([`reader.hpp`](include/ctlark/reader.hpp)) by an ordinary
+   recursive-descent parser that happens to run while you compile.
 
-2. **The AST is lowered to `constexpr` tables**
+2. **The grammar is lowered to `constexpr` tables**
    ([`compile.hpp`](include/ctlark/compile.hpp)):
    - quantifiers, groups and alternations desugar into synthetic spliced rules (a plain CFG)
    - string literals become keyword terminals (merged with a terminal defined as the same literal, so `"let"` and `LET: "let"` are one token)
@@ -333,8 +328,7 @@ TGZ/ZIP archives (plus DEB/RPM where the tooling exists), and
 **No build system:** add `include/` to your include path (plus the
 constexpr flags above), or copy the amalgamated
 [`single-header/ctlark.hpp`](single-header/ctlark.hpp) (regenerate
-with `make single-header`, which needs the
-[quom](https://pypi.org/project/quom/) tool).
+with `tools/single_header.py`).
 
 Requires C++17 (C++20 for the string-literal API). Runnable demos live
 in [`examples/`](examples/).
@@ -347,9 +341,6 @@ make CXX=clang++ CXX_STANDARD=17
 # or through CMake/CTest:
 cmake -B build && cmake --build build && ctest --test-dir build
 ```
-
-After editing [`lark.gram`](include/ctlark/lark.gram), regenerate the
-parse table with `make regrammar` (needs Tablewright).
 
 ## License
 

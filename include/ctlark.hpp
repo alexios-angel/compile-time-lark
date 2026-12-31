@@ -3,11 +3,10 @@
 
 #include <cstddef>
 
-#include "ctll/parser.hpp"
-#include "ctlark/lark.hpp"
+#include "ctll/fixed_string.hpp"
+#include "ctll/list.hpp"
+#include "ctll/utilities.hpp"
 #include "ctlark/text.hpp"
-#include "ctlark/ast.hpp"
-#include "ctlark/actions.hpp"
 #include "ctlark/compile.hpp"
 #include "ctlark/earley.hpp"
 #include "ctlark/tree.hpp"
@@ -26,9 +25,8 @@
 //   static_assert(t.repr() ==
 //       "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
 //
-// The grammar TEXT is parsed while your code compiles (by CTLL, the
-// compile-time LL(1) parser from CTRE, driven by a table generated
-// from lark.gram), lowered to constexpr tables, and the input is
+// The grammar TEXT is read while your code compiles, lowered to
+// constexpr tables, and the input is
 // parsed by a constexpr Earley parser - so the full class of
 // context-free grammars works, left recursion and all. The resulting
 // tree is a TYPE shaped exactly like lark's: Tree nodes with data and
@@ -49,40 +47,23 @@ inline constexpr ctll::fixed_string default_start_rule = "start";
 
 namespace detail {
 
-template <typename... Acc> constexpr auto reverse_items(ctll::list<>, ast::grammar<Acc...> g) noexcept {
-	return g;
-}
-template <typename H, typename... Ts, typename... Acc>
-constexpr auto reverse_items(ctll::list<H, Ts...>, ast::grammar<Acc...>) noexcept {
-	return reverse_items(ctll::list<Ts...>{}, ast::grammar<H, Acc...>{});
-}
-
-// one instantiation per grammar text: parse the text with CTLL, lower
-// the AST to constexpr tables
+// one instantiation per grammar text
 template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
 #if CTLL_CNTTP_COMPILER_CHECK
 	static constexpr auto text = grammar_text;
 #else
 	static constexpr auto & text = grammar_text;
 #endif
-	using parser_type = ctll::parser<lark_grammar, text, lark_actions>;
-	static constexpr bool text_ok = parser_type::template correct_with<context<>>;
-	// where the LL(1) grammar-text parse stopped (0 when it succeeded)
-	static constexpr std::size_t text_error_pos =
-		text_ok ? 0 : parser_type::template output<context<>>::position;
 
 	static constexpr auto make() noexcept {
-		if constexpr (text_ok) {
-			using stack = typename parser_type::template output<context<>>::output_type::stack_type;
-			using ast_type = decltype(reverse_items(stack{}, ast::grammar<>{}));
-			return compile_tables<ast_type, text.size()>();
-		} else {
-			grammar_tables<1> g{};
-			g.fail("ctlark: the grammar text is not valid Lark");
-			return g;
-		}
+		char buf[text.size() + 1]{};
+		for (std::size_t i = 0; i < text.size(); ++i) { buf[i] = static_cast<char>(text[i]); }
+		return compile_tables<text.size()>(std::string_view{buf, text.size()});
 	}
 	static constexpr auto tables = make();
+	static constexpr bool text_ok = tables.text_ok;
+	// where the text stops being a grammar (0 when it is one)
+	static constexpr std::size_t text_error_pos = tables.text_error_at;
 };
 
 // one instantiation per (grammar, input, start): the flat parse
