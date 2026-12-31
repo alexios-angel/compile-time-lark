@@ -1,0 +1,43 @@
+# Instructions for AI assistants
+
+- Run `./check` before you say that something works. CI runs the same script.
+- A wrong tree is the worst fault that ctlark can have. Mend it before anything else, and keep the
+  grammar and the text as a test. Right is what Python's lark says: add the case to `tests/lark.toml`
+  and run `tools/ask_lark.py`, which writes lark's answers to `tests/lark.cpp`. Where ctlark differs
+  on purpose, the README says so.
+- The work has to grow with the length of a grammar and of a text, never with a power of it. No
+  grammar may take all of a computer's time or memory while it compiles.
+- The headers have to compile as C++17 with GCC 9 and later, clang 14 and later, and Visual Studio
+  2019 and later. There a text is a `const auto &` to a constexpr variable. Templates that take one
+  say `CTLARK_STRING_INPUT`.
+- Tests run with GoogleTest. A `CHECK(...)` has to hold while compiling, and once more when it runs.
+  What can only run is a `TEST` like any other. A program in `tests/refused/` must not compile, and
+  its first line has what the compiler has to say.
+- Break new code on purpose, and see that a test notices.
+- Change the README when what a user sees changes.
+- `include/ctll/` comes from CTRE by Hana Dusíková. The language of grammars and the shape of trees
+  are lark's, by Erez Shinan. The credit to both stays in `NOTICE` and in the README.
+
+## Where things are
+
+- `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
+- `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `node.hpp`, and
+  `common.hpp` has the terminals that `%import common.NAME` brings.
+- `include/ctlark/compile.hpp` makes tables of these nodes, and `earley.hpp` parses with them.
+- `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
+- `include/ctlark/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
+- compile-time-json, -json5, -xml, -yaml and -python have this repository as a submodule at
+  `external/compile-time-lark`. After a push, `tools/sync-vendor.sh` moves them to the new commit.
+  Build and test each before you commit that there, and never edit the submodule itself.
+
+## Commits
+
+- Hooks check each commit. When one is refused, read every line of the list, mend the message or
+  the code, and commit again. Never use `--no-verify`.
+- Write `area: do x` as the subject, at most 75 characters. Then say why the change is made, and
+  after that what it does, wrapped at 72.
+- Write for a reader who has this repository and nothing else. Name no step of a plan, no file that
+  git does not track, and nothing that was said in a conversation.
+- One logical change to a commit. Do not add a `Signed-off-by` line.
+- End with `Co-Authored-By: <your model and version> <noreply@your-maker>`. Name the model, not the
+  tool that runs it.

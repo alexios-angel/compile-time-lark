@@ -1,0 +1,31 @@
+# Git hooks, run by pre-commit (https://pre-commit.com). Install them once in a clone:
+#
+#   pre-commit install
+#
+# They check the format of the C++, that single-header/ is up to date, and each commit against the
+# style of the Linux kernel: the code that it adds, and its message. The message also has to name the AI model that
+# helped to write it. For a commit that was made without one: SKIP=ai-coauthor git commit.
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/alexios-angel/kernel-style-hooks
+    rev: v1.1.0
+    hooks:
+      - id: kernel-commit-msg
+      - id: kernel-code-style
+  - repo: https://github.com/alexios-angel/ai-coauthor-hook
+    rev: v1.0.0
+    hooks:
+      - id: ai-coauthor
+  - repo: local
+    hooks:
+      - id: format
+        name: format of the C++
+        entry: uvx clang-format@23.1.8 --dry-run --Werror
+        language: system
+        types: [c++]
+      - id: single-header
+        name: single header up to date
+        entry: tools/single_header.py --check
+        language: system
+        files: ^(include|single-header|tools)/
+        pass_filenames: false
