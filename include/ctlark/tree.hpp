@@ -65,7 +65,7 @@ constexpr bool text_matches() noexcept {
 }
 
 template <typename Sink, typename Type, typename Value>
-constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
+constexpr void put_repr(Sink &out, token<Type, Value>) {
   out.put("Token(");
   put_quoted(out, Type::view());
   out.put(", ");
@@ -74,7 +74,7 @@ constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
 }
 
 template <typename Sink, typename Data, typename... Children>
-constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
+constexpr void put_repr(Sink &out, tree<Data, Children...>) {
   out.put("Tree(");
   put_quoted(out, Data::view());
   out.put(", [");
@@ -84,8 +84,7 @@ constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
 }
 
 template <typename Sink, typename Type, typename Value>
-constexpr void put_pretty(Sink &out, token<Type, Value>,
-                          std::size_t level) noexcept {
+constexpr void put_pretty(Sink &out, token<Type, Value>, std::size_t level) {
   put_times(out, "  ", level);
   out.put(Value::view());
   out.put("\n");
@@ -93,7 +92,7 @@ constexpr void put_pretty(Sink &out, token<Type, Value>,
 
 template <typename Sink, typename Data, typename... Children>
 constexpr void put_pretty(Sink &out, tree<Data, Children...>,
-                          std::size_t level) noexcept {
+                          std::size_t level) {
   put_times(out, "  ", level);
   out.put(Data::view());
   if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
@@ -107,12 +106,12 @@ constexpr void put_pretty(Sink &out, tree<Data, Children...>,
 }
 
 template <typename Node> struct repr_writer {
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     put_repr(out, Node{});
   }
 };
 template <typename Node> struct pretty_writer {
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     put_pretty(out, Node{}, 0);
   }
 };

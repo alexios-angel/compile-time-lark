@@ -94,8 +94,7 @@ inline constexpr std::size_t snippet_width = 72;
 inline constexpr std::size_t snippet_caret_max = 60;
 
 template <typename Sink>
-constexpr void render_snippet(Sink &s, std::string_view text,
-                              std::size_t pos) noexcept {
+constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
   if (pos > text.size()) {
     pos = text.size();
   }
@@ -138,7 +137,7 @@ constexpr void render_snippet(Sink &s, std::string_view text,
 
 template <typename Sink>
 constexpr void render_expected(Sink &s, const grammar_view &g,
-                               const parse_failure &failure) noexcept {
+                               const parse_failure &failure) {
   for (int i = 0; i < failure.expected_count; ++i) {
     s.put(i == 0 ? "\nexpected: " : ", ");
     const int symbol = failure.expected[i];
@@ -189,7 +188,7 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
                             std::string_view text, std::size_t pos,
                             const parse_failure &failure,
                             std::string_view start_rule,
-                            std::string_view grammar_problem) noexcept {
+                            std::string_view grammar_problem) {
   if (kind == error_kind::none) {
     return;
   }
@@ -311,7 +310,7 @@ template <typename PD> struct message_writer {
                                                 : PD::def::made.error_view();
   }
 
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     render_error(out, PD::def::view, kind, text(), pos(), PD::result.failure,
                  bytes_of<PD::start_name>::view, grammar_problem());
   }

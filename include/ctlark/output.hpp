@@ -32,7 +32,7 @@ struct copy_sink {
 };
 
 template <typename Sink>
-constexpr void put_number(Sink &out, std::int64_t number) noexcept {
+constexpr void put_number(Sink &out, std::int64_t number) {
   char digits[20]{};
   std::size_t at = 20;
   const bool is_negative = number < 0;
@@ -46,15 +46,14 @@ constexpr void put_number(Sink &out, std::int64_t number) noexcept {
 }
 
 template <typename Sink>
-constexpr void put_times(Sink &out, std::string_view text,
-                         std::size_t times) noexcept {
+constexpr void put_times(Sink &out, std::string_view text, std::size_t times) {
   for (std::size_t i = 0; i < times; ++i) {
     out.put(text);
   }
 }
 
 template <typename Sink>
-constexpr void put_escaped(Sink &out, char c, char quote) noexcept {
+constexpr void put_escaped(Sink &out, char c, char quote) {
   const auto code = static_cast<unsigned char>(c);
   const std::string_view hex = "0123456789abcdef";
   if (c == '\n') {
@@ -76,7 +75,7 @@ constexpr void put_escaped(Sink &out, char c, char quote) noexcept {
 /// Writes a text as Python's repr() does, but leaves all characters beyond
 /// ASCII as they are.
 template <typename Sink>
-constexpr void put_quoted(Sink &out, std::string_view text) noexcept {
+constexpr void put_quoted(Sink &out, std::string_view text) {
   const bool is_double = text.find('\'') != std::string_view::npos &&
                          text.find('"') == std::string_view::npos;
   const char quote = is_double ? '"' : '\'';

@@ -252,7 +252,7 @@ namespace detail {
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
 template <typename PD> struct tokens_writer {
-  template <typename Sink> static constexpr void write(Sink &s) noexcept {
+  template <typename Sink> static constexpr void write(Sink &s) {
     const grammar_view &g = PD::def::view;
     const std::string_view in = bytes_of<PD::in>::view;
     parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
@@ -302,7 +302,7 @@ constexpr std::string_view dump_tokens() noexcept {
 namespace detail {
 
 template <typename GD> struct grammar_writer {
-  template <typename Sink> static constexpr void write(Sink &s) noexcept {
+  template <typename Sink> static constexpr void write(Sink &s) {
     const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {

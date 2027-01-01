@@ -2226,7 +2226,7 @@ struct copy_sink {
 };
 
 template <typename Sink>
-constexpr void put_number(Sink &out, std::int64_t number) noexcept {
+constexpr void put_number(Sink &out, std::int64_t number) {
   char digits[20]{};
   std::size_t at = 20;
   const bool is_negative = number < 0;
@@ -2240,15 +2240,14 @@ constexpr void put_number(Sink &out, std::int64_t number) noexcept {
 }
 
 template <typename Sink>
-constexpr void put_times(Sink &out, std::string_view text,
-                         std::size_t times) noexcept {
+constexpr void put_times(Sink &out, std::string_view text, std::size_t times) {
   for (std::size_t i = 0; i < times; ++i) {
     out.put(text);
   }
 }
 
 template <typename Sink>
-constexpr void put_escaped(Sink &out, char c, char quote) noexcept {
+constexpr void put_escaped(Sink &out, char c, char quote) {
   const auto code = static_cast<unsigned char>(c);
   const std::string_view hex = "0123456789abcdef";
   if (c == '\n') {
@@ -2270,7 +2269,7 @@ constexpr void put_escaped(Sink &out, char c, char quote) noexcept {
 /// Writes a text as Python's repr() does, but leaves all characters beyond
 /// ASCII as they are.
 template <typename Sink>
-constexpr void put_quoted(Sink &out, std::string_view text) noexcept {
+constexpr void put_quoted(Sink &out, std::string_view text) {
   const bool is_double = text.find('\'') != std::string_view::npos &&
                          text.find('"') == std::string_view::npos;
   const char quote = is_double ? '"' : '\'';
@@ -3340,7 +3339,7 @@ constexpr bool text_matches() noexcept {
 }
 
 template <typename Sink, typename Type, typename Value>
-constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
+constexpr void put_repr(Sink &out, token<Type, Value>) {
   out.put("Token(");
   put_quoted(out, Type::view());
   out.put(", ");
@@ -3349,7 +3348,7 @@ constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
 }
 
 template <typename Sink, typename Data, typename... Children>
-constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
+constexpr void put_repr(Sink &out, tree<Data, Children...>) {
   out.put("Tree(");
   put_quoted(out, Data::view());
   out.put(", [");
@@ -3359,8 +3358,7 @@ constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
 }
 
 template <typename Sink, typename Type, typename Value>
-constexpr void put_pretty(Sink &out, token<Type, Value>,
-                          std::size_t level) noexcept {
+constexpr void put_pretty(Sink &out, token<Type, Value>, std::size_t level) {
   put_times(out, "  ", level);
   out.put(Value::view());
   out.put("\n");
@@ -3368,7 +3366,7 @@ constexpr void put_pretty(Sink &out, token<Type, Value>,
 
 template <typename Sink, typename Data, typename... Children>
 constexpr void put_pretty(Sink &out, tree<Data, Children...>,
-                          std::size_t level) noexcept {
+                          std::size_t level) {
   put_times(out, "  ", level);
   out.put(Data::view());
   if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
@@ -3382,12 +3380,12 @@ constexpr void put_pretty(Sink &out, tree<Data, Children...>,
 }
 
 template <typename Node> struct repr_writer {
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     put_repr(out, Node{});
   }
 };
 template <typename Node> struct pretty_writer {
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     put_pretty(out, Node{}, 0);
   }
 };
@@ -3592,8 +3590,7 @@ inline constexpr std::size_t snippet_width = 72;
 inline constexpr std::size_t snippet_caret_max = 60;
 
 template <typename Sink>
-constexpr void render_snippet(Sink &s, std::string_view text,
-                              std::size_t pos) noexcept {
+constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
   if (pos > text.size()) {
     pos = text.size();
   }
@@ -3636,7 +3633,7 @@ constexpr void render_snippet(Sink &s, std::string_view text,
 
 template <typename Sink>
 constexpr void render_expected(Sink &s, const grammar_view &g,
-                               const parse_failure &failure) noexcept {
+                               const parse_failure &failure) {
   for (int i = 0; i < failure.expected_count; ++i) {
     s.put(i == 0 ? "\nexpected: " : ", ");
     const int symbol = failure.expected[i];
@@ -3687,7 +3684,7 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
                             std::string_view text, std::size_t pos,
                             const parse_failure &failure,
                             std::string_view start_rule,
-                            std::string_view grammar_problem) noexcept {
+                            std::string_view grammar_problem) {
   if (kind == error_kind::none) {
     return;
   }
@@ -3809,7 +3806,7 @@ template <typename PD> struct message_writer {
                                                 : PD::def::made.error_view();
   }
 
-  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+  template <typename Sink> static constexpr void write(Sink &out) {
     render_error(out, PD::def::view, kind, text(), pos(), PD::result.failure,
                  bytes_of<PD::start_name>::view, grammar_problem());
   }
@@ -7182,7 +7179,7 @@ namespace detail {
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
 template <typename PD> struct tokens_writer {
-  template <typename Sink> static constexpr void write(Sink &s) noexcept {
+  template <typename Sink> static constexpr void write(Sink &s) {
     const grammar_view &g = PD::def::view;
     const std::string_view in = bytes_of<PD::in>::view;
     parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
@@ -7232,7 +7229,7 @@ constexpr std::string_view dump_tokens() noexcept {
 namespace detail {
 
 template <typename GD> struct grammar_writer {
-  template <typename Sink> static constexpr void write(Sink &s) noexcept {
+  template <typename Sink> static constexpr void write(Sink &s) {
     const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {
