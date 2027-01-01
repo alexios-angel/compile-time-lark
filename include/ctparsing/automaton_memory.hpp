@@ -65,7 +65,7 @@ constexpr automaton_sizes sizes_of(const grammar_view &g, int level) noexcept {
   sizes.states = 2 * width * times;
   sizes.edges = 6 * width * times;
   sizes.links = 16 * width * times;
-  sizes.set_words = 2 * sizes.edges * (g.sym_count / 64 + 1);
+  sizes.set_words = 3 * sizes.edges * (g.sym_count / 64 + 1);
   sizes.places = places_of(g) + 1;
   sizes.ways = (4 * sizes.places + 64) * times;
   sizes.lexer_states = (2 * sizes.places + 32) * times;
@@ -109,11 +109,14 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
   int expected[many(Sizes.symbols)]{};
   bool can_be_empty[many(Sizes.symbols)]{};
   int marks[many(Sizes.symbols)]{};
+  int first_tail[many(Sizes.productions)]{};
+  bool is_asked[many(Sizes.productions)]{};
   std::uint64_t sets[many(Sizes.set_words)]{};
-  int first_link[many(Sizes.edges)]{};
+  int first_link[3 * many(Sizes.edges)]{};
   lr_link links[many(Sizes.links)]{};
-  int waiting_set[many(Sizes.edges)]{};
-  bool waits[many(Sizes.edges)]{};
+  int depth[3 * many(Sizes.edges)]{};
+  int asks[3 * many(Sizes.edges)]{};
+  int pending[3 * many(Sizes.edges)]{};
 
   int first_member[many(Sizes.lexer_states) + 1]{};
   int older_row[many(Sizes.lexer_states) + 1]{};
@@ -124,6 +127,7 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
   lex_edge lexer_edges[many(Sizes.lexer_edges)]{};
   std::uint32_t cell_to[many(Sizes.lexer_states)]{};
   int edge_of[many(Sizes.states * (Sizes.symbols + 1))]{};
+  std::uint64_t wanted[many(Sizes.symbols) / 64 + 1]{};
   int seen_part[many(Sizes.parts)]{};
   int waiting[4 * many(Sizes.parts)]{};
   lex_place places[many(Sizes.places)]{};
@@ -152,11 +156,14 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
             expected,
             can_be_empty,
             marks,
+            first_tail,
+            is_asked,
             sets,
             first_link,
             links,
-            waiting_set,
-            waits,
+            depth,
+            asks,
+            pending,
             edge_of,
             Sizes.edges,
             Sizes.links};
@@ -244,6 +251,7 @@ constexpr automaton_room room_of(automaton_memory<Sizes> &memory,
           made.first_gap,
           made.gaps,
           made.column_of,
+          memory.wanted,
           Sizes.states * (Sizes.symbols + 1)};
 }
 

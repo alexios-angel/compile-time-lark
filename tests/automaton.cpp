@@ -306,7 +306,7 @@ CHECK(problem_of<one_by_one> == automaton_problem::hard);
 constexpr std::size_t longest = 400;
 constexpr automaton_sizes sizes{
     700,    1400, 400,  2000, 8000, 2000,  12000,  30000,
-    0xFFFF, 1000, 8000, 2000, 8000, 30000, 0xFFFF,
+    150000, 1000, 8000, 2000, 8000, 30000, 0xFFFF,
 };
 constexpr automaton_counts most = most_of(sizes);
 

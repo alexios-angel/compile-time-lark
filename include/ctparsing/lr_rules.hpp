@@ -103,6 +103,13 @@ struct lr_rules : lr_rules_room {
   constexpr bool is_rule(int symbol) const noexcept {
     return symbol > end_of_text;
   }
+  /// Whether nobody knows where the parts of a production begin before the next
+  /// token is there.
+  constexpr bool waits(const lr_production &one) const noexcept {
+    return one.length == 0 || one.rule == 0 ||
+           (one.gap_count != 0 &&
+            gaps[one.first_gap + one.gap_count - 1].at == one.length);
+  }
 
 private:
   /// More productions than this don't come out of one. The groups that are left

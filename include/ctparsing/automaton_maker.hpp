@@ -39,7 +39,8 @@ struct automaton_room {
   int *first_gap;
   lr_gap *gaps;
   unsigned char *column_of;
-  int most_cells; ///< in the rows of the parser
+  std::uint64_t *wanted; ///< the tokens that a state can go on with
+  int most_cells;        ///< in the rows of the parser
 };
 
 enum class automaton_problem : std::uint8_t {
@@ -105,13 +106,13 @@ struct automaton_maker {
 
   constexpr automaton_counts counts() const noexcept {
     return {lexer.states.count * lexer.width,
-            parser.states.count * parser.columns(),
+            parser.states.count * parser.columns,
             lexer.run_count,
             rules.production_count,
             gap_count,
             rules.symbol_count + 1,
             lexer.width,
-            parser.columns(),
+            parser.columns,
             rules.end_of_text};
   }
 
@@ -173,14 +174,6 @@ private:
     room.gaps[gap_count++] = gap;
   }
 
-  /// The production that is all that a state can do, or none.
-  constexpr int only_end(int state) const noexcept {
-    const int first = parser.first_end[state];
-    return parser.first_edge[state] == parser.first_edge[state + 1] &&
-                   parser.first_end[state + 1] == first + 1
-               ? parser.ends[first].production
-               : none;
-  }
   /// Whether nobody sees that a production has been read.
   constexpr bool changes_nothing(int production) const noexcept {
     const lr_production &one = rules.productions[production];
@@ -217,11 +210,11 @@ private:
   constexpr void take_shortcuts() noexcept {
     for (int i = 0; i < parser.edge_count; ++i) {
       lr_edge &edge = parser.edges[i];
-      int end = only_end(edge.to);
+      int end = parser.only_end(edge.to);
       for (int n = rules.production_count;
            n > 0 && end != none && changes_nothing(end); --n) {
         edge.to = behind(edge.from, end);
-        end = only_end(edge.to);
+        end = parser.only_end(edge.to);
       }
     }
   }
@@ -233,48 +226,33 @@ private:
 
   // Rows of the parser
 
-  /// Writes what comes with each symbol, but not yet what comes after that.
+  /// Writes what the parser does before each token that it doesn't read at
+  /// once.
   constexpr void write_row(int state) noexcept {
-    parser_cell *const row = room.rows + state * parser.columns();
-    if ((state + 1) * parser.columns() > room.most_cells) {
+    parser_cell *const row = room.rows + state * parser.columns;
+    if ((state + 1) * parser.columns > room.most_cells) {
       problem = automaton_problem::overflow;
       return;
     }
-    for (int i = parser.first_edge[state]; i < parser.first_edge[state + 1];
-         ++i) {
-      row[parser.edges[i].symbol].to = 1;
+    if (!parser.waits(state)) {
+      row[0].then = ~parser.only_end(state) * (wrap_mask + 1);
+      return;
+    }
+    for (int i = 0; i < parser.words; ++i) {
+      room.wanted[i] = 0;
+    }
+    const int last = parser.first_edge[state + 1];
+    for (int i = parser.first_edge[state]; i < last; ++i) {
+      const int symbol = parser.edges[i].symbol;
+      if (!rules.is_rule(symbol)) {
+        room.wanted[symbol / 64] |= std::uint64_t{1} << (symbol % 64);
+      }
     }
     for (int i = parser.first_end[state]; i < parser.first_end[state + 1];
          ++i) {
       write_end(row, i);
     }
-    const int end = only_end(state);
-    row[0].then = end != none && !waits(rules.productions[end])
-                      ? ~end * (wrap_mask + 1)
-                      : lexer_state(row) * (wrap_mask + 1);
-  }
-
-  constexpr void write_edge(const lr_edge &edge) noexcept {
-    parser_cell &cell = room.rows[edge.from * parser.columns() + edge.symbol];
-    if (is_open(cell)) {
-      return;
-    }
-    int to = edge.to;
-    const int end = rules.is_rule(edge.symbol) ? none : only_end(to);
-    const bool is_tree = end != none && wraps(end);
-    if (is_tree) {
-      to = behind(edge.from, end);
-    }
-    cell = {to * parser.columns() * 2 + (edge.keeps ? 1 : 0),
-            room.rows[to * parser.columns()].then + (is_tree ? end : 0)};
-  }
-
-  /// Whether nobody knows where the parts of a production begin before the next
-  /// token is there.
-  constexpr bool waits(const lr_production &one) const noexcept {
-    return one.length == 0 || one.rule == 0 ||
-           (one.gap_count != 0 &&
-            rules.gaps[one.first_gap + one.gap_count - 1].at == one.length);
+    row[0].then = lexer_state() * (wrap_mask + 1);
   }
 
   /// A cell with two things to do. The parser gives up there, as with a token
@@ -283,39 +261,55 @@ private:
   static constexpr bool is_open(const parser_cell &cell) noexcept {
     return cell.to == 0 && cell.then != 0;
   }
-  static constexpr bool is_wanted(const parser_cell &cell) noexcept {
-    return cell.to != 0 || cell.then != 0;
+
+  constexpr void write_end(parser_cell *row, int end) noexcept {
+    const parser_cell here{~parser.ends[end].production, 0};
+    const std::uint64_t *const set = parser.set_after(end);
+    for (int i = 0; i < parser.words; ++i) {
+      const std::uint64_t open = set[i] & room.wanted[i];
+      for (std::uint64_t left = set[i]; left != 0; left &= left - 1) {
+        const int bit = lowest_bit(left);
+        row[i * 64 + bit] = (open >> bit & 1U) != 0 ? open_choice : here;
+      }
+      has_choice = has_choice || open != 0;
+      room.wanted[i] |= set[i];
+    }
   }
 
-  constexpr void end_with(parser_cell &cell, int production) noexcept {
-    const bool is_free = !is_wanted(cell);
-    cell = is_free ? parser_cell{~production, 0} : open_choice;
-    has_choice = has_choice || !is_free;
-  }
-  constexpr void write_end(parser_cell *row, int end) noexcept {
-    const int production = parser.ends[end].production;
-    if (production == 0) {
-      end_with(row[rules.end_of_text], 0);
+  /// Writes where the parser goes from a state with a symbol.
+  constexpr void write_edge(const lr_edge &edge) noexcept {
+    parser_cell &cell = room.rows[edge.from * parser.columns + edge.symbol];
+    if (is_open(cell)) {
       return;
     }
-    for (int symbol = 1; symbol <= rules.end_of_text; ++symbol) {
-      if (parser.can_follow(end, symbol)) {
-        end_with(row[symbol], production);
-      }
+    int to = edge.to;
+    const int end = rules.is_rule(edge.symbol) ? none : parser.only_end(to);
+    const bool is_tree = end != none && wraps(end);
+    if (is_tree) {
+      to = behind(edge.from, end);
     }
+    const int row = to * parser.columns;
+    cell = {row * 2 + (edge.keeps ? 1 : 0),
+            room.rows[row].then + (is_tree ? end : 0)};
   }
 
-  /// The state of the lexer that finds all tokens which a row has.
-  constexpr int lexer_state(const parser_cell *row) noexcept {
-    lexer.begin_state();
-    for (int symbol = 1; symbol < rules.end_of_text; ++symbol) {
-      if (is_wanted(row[symbol])) {
+  constexpr void add_wanted(int word) noexcept {
+    for (std::uint64_t left = room.wanted[word]; left != 0; left &= left - 1) {
+      const int symbol = word * 64 + lowest_bit(left);
+      if (symbol != rules.end_of_text) {
         add_terminal(rules.original[symbol], true);
       }
     }
+  }
+  /// The state of the lexer that finds all tokens which the parser wants.
+  constexpr int lexer_state() noexcept {
+    lexer.begin_state();
+    for (int i = 0; i < parser.words; ++i) {
+      add_wanted(i);
+    }
     for (int i = 0; i < g.ignored_count; ++i) {
-      const int symbol = rules.number[g.ignored[i]];
-      if (symbol == 0 || !is_wanted(row[symbol])) {
+      const int symbol = rules.number[g.ignored[i]]; // or 0, which no set has
+      if ((room.wanted[symbol / 64] >> (symbol % 64) & 1U) == 0) {
         add_terminal(g.ignored[i], false);
       }
     }
