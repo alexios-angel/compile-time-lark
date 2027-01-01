@@ -88,7 +88,7 @@ struct parser_room {
   int *token_length;
   // For the tree builder:
   task *tasks;
-  int *kids;
+  stored_node *kids;
 };
 
 /// The memory of a parser while compiling.
@@ -112,7 +112,7 @@ template <const parse_sizes &Sizes> struct parser_memory {
   int token_at[Sizes.tokens]{};
   int token_length[Sizes.tokens]{};
   task tasks[Sizes.nodes]{};
-  int kids[Sizes.nodes]{};
+  stored_node kids[Sizes.nodes]{};
 
   constexpr parser_room room() noexcept {
     return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
@@ -258,11 +258,10 @@ private:
 template <std::size_t Nodes> struct parse_result {
   bool ok = false;
   parse_failure failure{};
-  rnode nodes[Nodes]{};
+  stored_node nodes[Nodes]{};
   int node_count = 0;
-  int children[Nodes]{};
-  int child_count = 0;
-  int root = none;
+
+  constexpr int root() const noexcept { return node_count - 1; }
 };
 
 /// Reads a text and makes its tree.
@@ -278,10 +277,9 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
     return;
   }
   tree_builder<parser<Tracer>> builder{
-      p, {Nodes, room.tasks, room.kids, out.nodes, out.children}};
-  out.root = builder.build(start);
+      p, {Nodes, room.tasks, room.kids, out.nodes}};
+  builder.build();
   out.node_count = builder.node_count;
-  out.child_count = builder.child_count;
   out.ok = !builder.overflow;
   if (builder.overflow) {
     out.failure.kind = perr::overflow;
@@ -312,8 +310,6 @@ template <const auto &Made> constexpr auto exact_result() noexcept {
   to.ok = from.ok;
   to.failure = from.failure;
   to.node_count = copy_all(from.nodes, from.node_count, to.nodes);
-  to.child_count = copy_all(from.children, from.child_count, to.children);
-  to.root = from.root;
   return to;
 }
 

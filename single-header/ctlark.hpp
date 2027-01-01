@@ -1134,6 +1134,12 @@ struct grammar_view {
   constexpr std::string_view name_of(int sym) const noexcept {
     return pool_view(syms[sym].name_off, syms[sym].name_len);
   }
+  /// The name of a tree: the alias of its production, or else its rule.
+  constexpr std::string_view name_of_tree(int production) const noexcept {
+    const cprod &from = prods[production];
+    return from.alias_off >= 0 ? pool_view(from.alias_off, from.alias_len)
+                               : name_of(from.lhs);
+  }
 
   constexpr int find_rule(std::string_view name) const noexcept {
     for (int i = 0; i < sym_count; ++i) {
@@ -4755,15 +4761,15 @@ private:
 
 namespace ctlark::detail {
 
-/// A token, or a tree. Its name lies in the grammar's string pool. For a token
-/// `first` and `count` say where its value is in the text, for a tree where its
-/// children are in the list of children.
-struct rnode {
-  bool is_token;
-  int name_off;
-  int name_len;
-  int first;
-  int count;
+/// A token, or a tree. The children of a tree lie side by side, before the tree
+/// itself, and the root is the last node.
+struct stored_node {
+  int what;   ///< a token's terminal, or ~the production of a tree
+  int first;  ///< where a token begins in the text, or a tree's first child
+  int count;  ///< of bytes, or of children
+  int parent; ///< none for the root
+
+  constexpr bool is_token() const noexcept { return what >= 0; }
 };
 
 enum class work : std::uint8_t {
@@ -4779,11 +4785,10 @@ struct task {
 
 /// The memory of a tree builder.
 struct tree_room {
-  std::size_t size; ///< of each array
-  task *tasks;      ///< what is still to do
-  int *kids;        ///< the nodes that don't have a parent yet
-  rnode *nodes;
-  int *children;
+  std::size_t size;  ///< of each array
+  task *tasks;       ///< what is still to do
+  stored_node *kids; ///< the nodes that don't have a parent yet
+  stored_node *nodes;
 };
 
 /// Does without recursion: a text can nest deeper than a compiler wants to
@@ -4794,13 +4799,11 @@ template <typename Parser> struct tree_builder : tree_room {
   int task_count = 0;
   int kid_count = 0;
   int node_count = 0;
-  int child_count = 0;
 
   constexpr tree_builder(const Parser &parsed, const tree_room &room) noexcept
       : tree_room{room}, p{parsed} {}
 
-  /// Gives the root of the tree, which is the last node.
-  constexpr int build(int start) noexcept {
+  constexpr void build() noexcept {
     push(work::read, p.items.done[0], false);
     while (task_count > 0 && !overflow) {
       const task next = tasks[--task_count];
@@ -4818,12 +4821,19 @@ template <typename Parser> struct tree_builder : tree_room {
     }
     // A start rule that left its children, or none at all, is a tree as well.
     if (kid_count != 1) {
-      add_tree(p.g.syms[start].name_off, p.g.syms[start].name_len, 0);
+      add_tree(production_of(p.items.link[p.items.done[0]]), 0);
     }
-    return overflow ? none : kids[0];
+    if (!overflow) {
+      place(kids[0]);
+    }
   }
 
 private:
+  /// The production of an item that has read all of it.
+  constexpr int production_of(int item) const noexcept {
+    return ~p.g.rhs_pool[p.items.at[item]];
+  }
+
   constexpr void push(work what, int a, int b) noexcept {
     if (task_count == static_cast<int>(size)) {
       overflow = true;
@@ -4836,7 +4846,7 @@ private:
     const auto &items = p.items;
     const auto &g = p.g;
     const int item = items.link[finished];
-    const int production = ~g.rhs_pool[items.at[item]];
+    const int production = production_of(item);
     const csym &rule = g.syms[g.prods[production].lhs];
     p.trace_choice(production, item);
     if (!rule.splice) {
@@ -4858,37 +4868,40 @@ private:
 
   constexpr void close(int production, int first_kid) noexcept {
     const cprod &from = p.g.prods[production];
-    const csym &rule = p.g.syms[from.lhs];
-    if (from.alias_off >= 0) {
-      add_tree(from.alias_off, from.alias_len, first_kid);
-    } else if (!rule.cond || kid_count - first_kid != 1) {
-      add_tree(rule.name_off, rule.name_len, first_kid);
+    if (from.alias_off >= 0 || !p.g.syms[from.lhs].cond ||
+        kid_count - first_kid != 1) {
+      add_tree(production, first_kid);
     }
   }
 
   constexpr void add_token(int token, int terminal) noexcept {
-    const csym &symbol = p.g.syms[terminal];
-    add_node(rnode{true, symbol.name_off, symbol.name_len, p.token_at[token],
-                   p.token_length[token]});
+    add_kid({terminal, p.token_at[token], p.token_length[token], none});
   }
 
   /// The nodes from `first_kid` on become the children of a new one.
-  constexpr void add_tree(int name_off, int name_len, int first_kid) noexcept {
-    const int first = child_count;
+  constexpr void add_tree(int production, int first_kid) noexcept {
+    const int first = node_count;
     for (int i = first_kid; i < kid_count; ++i) {
-      children[child_count++] = kids[i];
+      place(kids[i]);
     }
     kid_count = first_kid;
-    add_node(rnode{false, name_off, name_len, first, child_count - first});
+    add_kid({~production, first, node_count - first, none});
   }
 
-  constexpr void add_node(rnode node) noexcept {
-    if (node_count == static_cast<int>(size)) {
+  /// Gives a node its place, which is what its children need to know.
+  constexpr void place(const stored_node &kid) noexcept {
+    for (int i = 0; !kid.is_token() && i < kid.count; ++i) {
+      nodes[kid.first + i].parent = node_count;
+    }
+    nodes[node_count++] = kid;
+  }
+
+  constexpr void add_kid(const stored_node &kid) noexcept {
+    if (node_count + kid_count == static_cast<int>(size)) {
       overflow = true;
       return;
     }
-    nodes[node_count] = node;
-    kids[kid_count++] = node_count++;
+    kids[kid_count++] = kid;
   }
 };
 
@@ -4979,7 +4992,7 @@ struct parser_room {
   int *token_length;
   // For the tree builder:
   task *tasks;
-  int *kids;
+  stored_node *kids;
 };
 
 /// The memory of a parser while compiling.
@@ -5003,7 +5016,7 @@ template <const parse_sizes &Sizes> struct parser_memory {
   int token_at[Sizes.tokens]{};
   int token_length[Sizes.tokens]{};
   task tasks[Sizes.nodes]{};
-  int kids[Sizes.nodes]{};
+  stored_node kids[Sizes.nodes]{};
 
   constexpr parser_room room() noexcept {
     return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
@@ -5149,11 +5162,10 @@ private:
 template <std::size_t Nodes> struct parse_result {
   bool ok = false;
   parse_failure failure{};
-  rnode nodes[Nodes]{};
+  stored_node nodes[Nodes]{};
   int node_count = 0;
-  int children[Nodes]{};
-  int child_count = 0;
-  int root = none;
+
+  constexpr int root() const noexcept { return node_count - 1; }
 };
 
 /// Reads a text and makes its tree.
@@ -5169,10 +5181,9 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
     return;
   }
   tree_builder<parser<Tracer>> builder{
-      p, {Nodes, room.tasks, room.kids, out.nodes, out.children}};
-  out.root = builder.build(start);
+      p, {Nodes, room.tasks, room.kids, out.nodes}};
+  builder.build();
   out.node_count = builder.node_count;
-  out.child_count = builder.child_count;
   out.ok = !builder.overflow;
   if (builder.overflow) {
     out.failure.kind = perr::overflow;
@@ -5203,8 +5214,6 @@ template <const auto &Made> constexpr auto exact_result() noexcept {
   to.ok = from.ok;
   to.failure = from.failure;
   to.node_count = copy_all(from.nodes, from.node_count, to.nodes);
-  to.child_count = copy_all(from.children, from.child_count, to.children);
-  to.root = from.root;
   return to;
 }
 
@@ -6449,21 +6458,25 @@ template <typename PD> struct message_storage {
 
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <string_view>
 #include <utility>
 #endif
 
 // Raising the flat constexpr parse result (earley.hpp) into the
 // tree<>/token<> TYPES (tree.hpp): names come from the grammar's
-// string pool, token values from the input, children by recursion
-// over the node ids.
+// tables, token values from the input, children by recursion.
 
 namespace ctlark::detail {
 
-template <const auto &G, int Off> struct pool_text_of {
+template <const auto &G, int What> struct name_text_of {
+  static constexpr std::string_view name =
+      What < 0 ? G.view().name_of_tree(~What) : G.view().name_of(What);
+
   template <std::size_t... I>
   static constexpr auto make(std::index_sequence<I...>) noexcept {
-    return ctlark::text<G.pool[static_cast<std::size_t>(Off) + I]...>{};
+    return ctlark::text<name[I]...>{};
   }
+  using type = decltype(make(std::make_index_sequence<name.size()>{}));
 };
 
 template <const auto &In, int Off> struct input_text_of {
@@ -6476,28 +6489,24 @@ template <const auto &In, int Off> struct input_text_of {
 
 template <const auto &G, const auto &In, const auto &R, int Id>
 struct lift_node {
-  static constexpr auto name() noexcept {
-    return pool_text_of<G, R.nodes[Id].name_off>::make(
-        std::make_index_sequence<static_cast<std::size_t>(
-            R.nodes[Id].name_len)>{});
-  }
+  static constexpr stored_node node = R.nodes[Id];
+  static constexpr std::make_index_sequence<static_cast<std::size_t>(
+      node.count)>
+      parts{};
+  using name = typename name_text_of<G, node.what>::type;
+
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
-    return ctlark::tree<decltype(name()),
-                        typename lift_node<G, In, R,
-                                           R.children[static_cast<std::size_t>(
-                                                          R.nodes[Id].first) +
-                                                      I]>::type...>{};
+    return ctlark::tree<
+        name, typename lift_node<G, In, R,
+                                 node.first + static_cast<int>(I)>::type...>{};
   }
   static constexpr auto make() noexcept {
-    if constexpr (R.nodes[Id].is_token) {
-      return ctlark::token<decltype(name()),
-                           decltype(input_text_of<In, R.nodes[Id].first>::make(
-                               std::make_index_sequence<static_cast<
-                                   std::size_t>(R.nodes[Id].count)>{}))>{};
+    if constexpr (node.is_token()) {
+      return ctlark::token<name, decltype(input_text_of<In, node.first>::make(
+                                     parts))>{};
     } else {
-      return make_tree(std::make_index_sequence<static_cast<std::size_t>(
-                           R.nodes[Id].count)>{});
+      return make_tree(parts);
     }
   }
   using type = decltype(make());
@@ -6875,7 +6884,7 @@ constexpr auto parse() noexcept {
 #endif
   if constexpr (pd::result.ok) {
     return typename detail::lift_node<pd::def::tables, pd::in, pd::result,
-                                      pd::result.root>::type{};
+                                      pd::result.root()>::type{};
   } else {
     return tree<text<>>{}; // unreachable: the static_asserts fired
   }

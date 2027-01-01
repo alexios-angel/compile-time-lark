@@ -75,6 +75,12 @@ struct grammar_view {
   constexpr std::string_view name_of(int sym) const noexcept {
     return pool_view(syms[sym].name_off, syms[sym].name_len);
   }
+  /// The name of a tree: the alias of its production, or else its rule.
+  constexpr std::string_view name_of_tree(int production) const noexcept {
+    const cprod &from = prods[production];
+    return from.alias_off >= 0 ? pool_view(from.alias_off, from.alias_len)
+                               : name_of(from.lhs);
+  }
 
   constexpr int find_rule(std::string_view name) const noexcept {
     for (int i = 0; i < sym_count; ++i) {

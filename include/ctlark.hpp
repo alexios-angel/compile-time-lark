@@ -291,7 +291,7 @@ constexpr auto parse() noexcept {
 #endif
   if constexpr (pd::result.ok) {
     return typename detail::lift_node<pd::def::tables, pd::in, pd::result,
-                                      pd::result.root>::type{};
+                                      pd::result.root()>::type{};
   } else {
     return tree<text<>>{}; // unreachable: the static_asserts fired
   }

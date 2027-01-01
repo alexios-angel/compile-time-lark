@@ -5,21 +5,25 @@
 #include "tree.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <string_view>
 #include <utility>
 #endif
 
 // Raising the flat constexpr parse result (earley.hpp) into the
 // tree<>/token<> TYPES (tree.hpp): names come from the grammar's
-// string pool, token values from the input, children by recursion
-// over the node ids.
+// tables, token values from the input, children by recursion.
 
 namespace ctlark::detail {
 
-template <const auto &G, int Off> struct pool_text_of {
+template <const auto &G, int What> struct name_text_of {
+  static constexpr std::string_view name =
+      What < 0 ? G.view().name_of_tree(~What) : G.view().name_of(What);
+
   template <std::size_t... I>
   static constexpr auto make(std::index_sequence<I...>) noexcept {
-    return ctlark::text<G.pool[static_cast<std::size_t>(Off) + I]...>{};
+    return ctlark::text<name[I]...>{};
   }
+  using type = decltype(make(std::make_index_sequence<name.size()>{}));
 };
 
 template <const auto &In, int Off> struct input_text_of {
@@ -32,28 +36,24 @@ template <const auto &In, int Off> struct input_text_of {
 
 template <const auto &G, const auto &In, const auto &R, int Id>
 struct lift_node {
-  static constexpr auto name() noexcept {
-    return pool_text_of<G, R.nodes[Id].name_off>::make(
-        std::make_index_sequence<static_cast<std::size_t>(
-            R.nodes[Id].name_len)>{});
-  }
+  static constexpr stored_node node = R.nodes[Id];
+  static constexpr std::make_index_sequence<static_cast<std::size_t>(
+      node.count)>
+      parts{};
+  using name = typename name_text_of<G, node.what>::type;
+
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
-    return ctlark::tree<decltype(name()),
-                        typename lift_node<G, In, R,
-                                           R.children[static_cast<std::size_t>(
-                                                          R.nodes[Id].first) +
-                                                      I]>::type...>{};
+    return ctlark::tree<
+        name, typename lift_node<G, In, R,
+                                 node.first + static_cast<int>(I)>::type...>{};
   }
   static constexpr auto make() noexcept {
-    if constexpr (R.nodes[Id].is_token) {
-      return ctlark::token<decltype(name()),
-                           decltype(input_text_of<In, R.nodes[Id].first>::make(
-                               std::make_index_sequence<static_cast<
-                                   std::size_t>(R.nodes[Id].count)>{}))>{};
+    if constexpr (node.is_token()) {
+      return ctlark::token<name, decltype(input_text_of<In, node.first>::make(
+                                     parts))>{};
     } else {
-      return make_tree(std::make_index_sequence<static_cast<std::size_t>(
-                           R.nodes[Id].count)>{});
+      return make_tree(parts);
     }
   }
   using type = decltype(make());
