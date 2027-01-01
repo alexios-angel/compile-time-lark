@@ -14,8 +14,9 @@ WORD: /\w+/
 constexpr auto tree = ctlark::parse<grammar, "Hello, World!">();
 
 // the exact shape lark would print
-static_assert(tree.repr() ==
-              "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+static_assert(
+    tree.repr() ==
+    "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])");
 static_assert(tree.data() == "start");
 static_assert(tree.child<0>().value() == "Hello");
 static_assert(tree.child<1>().value() == "World");

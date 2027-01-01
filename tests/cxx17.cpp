@@ -15,7 +15,7 @@ static constexpr auto hello_input = ctll::fixed_string{"Hello, World!"};
 constexpr auto hello = ctlark::parse<hello_grammar, hello_input>();
 CHECK(hello.repr() ==
       std::string_view{
-          "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])"});
+          "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])"});
 CHECK(hello.data() == std::string_view{"start"});
 CHECK(hello.child_count() == 2);
 CHECK(hello.child<0>().value() == std::string_view{"Hello"});

@@ -728,3 +728,16 @@ start: A
 A: b "a"
 b: "b"
 '''
+
+[[trees]]
+about = "how repr() and pretty() print"
+grammar = '''
+start: one | pair | none | ANY
+one: WORD
+pair: one one "."
+none: "#"
+WORD: /[\w'"\\\n\t\x01\x7f]+/
+ANY: /=.*/
+%ignore " "
+'''
+texts = ["a b .", "#", "it's", "say\"x", "both'\"", "b\\c", "tab\tline\nx", "\u0001\u007f", "=é?"]

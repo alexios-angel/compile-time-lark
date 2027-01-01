@@ -72,21 +72,6 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
       }
     }
   }
-  constexpr void put_num(std::int64_t v) noexcept {
-    if (v < 0) {
-      put("-");
-      v = -v;
-    }
-    char d[20]{};
-    std::size_t n = 0;
-    do {
-      d[n++] = static_cast<char>('0' + v % 10);
-      v /= 10;
-    } while (v > 0);
-    while (n > 0) {
-      put(std::string_view{&d[--n], 1});
-    }
-  }
   constexpr void event(std::string_view stage, std::string_view what = {},
                        std::int64_t a = no_value,
                        std::int64_t b = no_value) noexcept {
@@ -99,11 +84,11 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
     }
     if (a != no_value) {
       put(" ");
-      put_num(a);
+      ctlark::detail::put_number(*this, a);
     }
     if (b != no_value) {
       put(" ");
-      put_num(b);
+      ctlark::detail::put_number(*this, b);
     }
     put("\n");
 #ifdef CTLARK_DEBUG_STDERR
@@ -150,16 +135,8 @@ constexpr traced_result<Cap> traced_parse() noexcept {
                                                             &r.log);
     r.ok = pr.ok;
     if (!pr.ok) {
-      // rebuild the input characters locally so this path also
-      // works when the whole call runs at runtime
-      char buf[pd::in.size() + 1]{};
-      for (std::size_t i = 0; i < pd::in.size(); ++i) {
-        buf[i] = static_cast<char>(pd::in[i]);
-      }
       r.error = detail::info_of(pd::def::view, pr.failure,
-                                std::string_view{buf, pd::in.size()});
-      // the string_views in error.expected point into the static
-      // grammar tables, never into buf, so returning them is fine
+                                detail::bytes_of<pd::in>::view);
     }
   }
   return r;
@@ -274,10 +251,10 @@ namespace detail {
 
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
-template <typename PD> struct tokens_storage {
-  template <typename Sink> static constexpr void render(Sink &s) noexcept {
+template <typename PD> struct tokens_writer {
+  template <typename Sink> static constexpr void write(Sink &s) noexcept {
     const grammar_view &g = PD::def::view;
-    const std::string_view in = input_text<PD>::view;
+    const std::string_view in = bytes_of<PD::in>::view;
     parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
         memory{};
     parser<> p{g, in, memory.room()};
@@ -287,40 +264,22 @@ template <typename PD> struct tokens_storage {
       const auto offset = static_cast<std::size_t>(p.token_at[i]);
       const auto size = static_cast<std::size_t>(p.token_length[i]);
       s.put(g.name_of(p.token_symbol[i]));
-      s.put(" '");
-      s.put_escaped(in.substr(offset, size));
-      s.put("' @");
-      put_uint(s, offset);
+      s.put(" ");
+      put_quoted(s, in.substr(offset, size));
+      s.put(" @");
+      put_number(s, p.token_at[i]);
       s.put("..");
-      put_uint(s, offset + size);
+      put_number(s, p.token_at[i] + p.token_length[i]);
       s.put("\n");
     }
     if (p.failure.kind != perr::nothing) {
       s.put("! ");
       s.put(to_string(kind_of(p.failure.kind)));
       s.put(" at offset ");
-      put_uint(s, static_cast<std::size_t>(p.failure.at));
+      put_number(s, p.failure.at);
       s.put("\n");
     }
   }
-
-  static constexpr std::size_t measure() noexcept {
-    count_sink s{};
-    render(s);
-    return s.at;
-  }
-  static constexpr std::size_t length = measure();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    render(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -334,7 +293,7 @@ constexpr std::string_view dump_tokens() noexcept {
   } else if constexpr (pd::start_sym < 0) {
     return "ctlark: the start rule is not defined in the grammar";
   } else {
-    return detail::tokens_storage<pd>::view;
+    return detail::written<detail::tokens_writer<pd>>::view;
   }
 }
 
@@ -342,8 +301,8 @@ constexpr std::string_view dump_tokens() noexcept {
 
 namespace detail {
 
-template <typename GD> struct grammar_storage {
-  template <typename Sink> static constexpr void render(Sink &s) noexcept {
+template <typename GD> struct grammar_writer {
+  template <typename Sink> static constexpr void write(Sink &s) noexcept {
     const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {
@@ -352,17 +311,12 @@ template <typename GD> struct grammar_storage {
       s.put("terminal ");
       s.put(g.name_of(t));
       if (term_is_literal(g, t)) {
-        s.put(" '");
-        s.put_escaped(g.pool_view(g.syms[t].lit_off, g.syms[t].lit_len));
-        s.put("'");
+        s.put(" ");
+        put_quoted(s, g.pool_view(g.syms[t].lit_off, g.syms[t].lit_len));
       }
       if (g.syms[t].prio != 0) {
         s.put(" .");
-        const int prio = g.syms[t].prio;
-        if (prio < 0) {
-          s.put("-");
-        }
-        put_uint(s, static_cast<std::size_t>(prio < 0 ? -prio : prio));
+        put_number(s, g.syms[t].prio);
       }
       if (g.syms[t].ignored) {
         s.put(" %ignore");
@@ -384,24 +338,6 @@ template <typename GD> struct grammar_storage {
       s.put("\n");
     }
   }
-
-  static constexpr std::size_t measure() noexcept {
-    count_sink s{};
-    render(s);
-    return s.at;
-  }
-  static constexpr std::size_t length = measure();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    render(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -412,7 +348,7 @@ constexpr std::string_view dump_grammar() noexcept {
   if constexpr (!gd::ok) {
     return ctlark::grammar_error<grammar>();
   } else {
-    return detail::grammar_storage<gd>::view;
+    return detail::written<detail::grammar_writer<gd>>::view;
   }
 }
 

@@ -3,6 +3,7 @@
 
 #include "chart.hpp"
 #include "lexer.hpp"
+#include "output.hpp"
 #include "tree_builder.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -290,16 +291,12 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
 template <typename Grammar, const auto &In, const parse_sizes &Sizes,
           typename Tracer = null_tracer>
 constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
-  // the input is a ctll::fixed_string (char32_t units holding bytes)
-  char bytes[In.size() + 1]{};
-  for (std::size_t i = 0; i < In.size(); ++i) {
-    bytes[i] = static_cast<char>(In[i]);
-  }
-  const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+  // GCC 9 would copy a constant for each element that it reads of it.
+  const auto text = bytes_of<In>::made;
+  const auto tables = Grammar::tables;
   parser_memory<Sizes> memory{};
   parse_result<Sizes.nodes> made{};
-  parse_into(made, tables.view(), std::string_view{bytes, In.size()}, start,
-             memory.room(), trace);
+  parse_into(made, tables.view(), text.view(), start, memory.room(), trace);
   return made;
 }
 

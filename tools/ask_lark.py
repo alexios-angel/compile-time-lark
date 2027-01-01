@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from lark import Lark, Token
+from lark import Lark, Token, Tree
 from lark.exceptions import LarkError
 from lark.load_grammar import load_grammar
 
@@ -89,12 +89,12 @@ def refused(number: int, group: dict) -> str:
     return test
 
 
-def shown(node: object) -> str:
-    """A tree as ctlark's repr() writes it."""
-    if isinstance(node, Token):
-        value = node.replace("\\", "\\\\").replace("'", "\\'")
-        return f"Token({node.type}, '{value}')"
-    return f"Tree({node.data}, [{', '.join(map(shown, node.children))}])"
+def shown(tree: Tree | Token) -> str:
+    """repr() of a tree. lark has Token('RULE', 'start') for the name of a rule, which is equal to 'start'."""
+    if isinstance(tree, Tree):
+        for part in tree.iter_subtrees():
+            part.data = str(part.data)
+    return repr(tree)
 
 
 def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
@@ -111,11 +111,11 @@ def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
     return [earley]
 
 
-def parsed(parsers: list[Lark], text: str) -> str | None:
+def parsed(parsers: list[Lark], text: str) -> Tree | Token | None:
     """The tree of the first parser that makes one."""
     for parser in parsers:
         try:
-            return shown(parser.parse(text))
+            return parser.parse(text)
         except LarkError:
             pass
     return None
@@ -127,7 +127,10 @@ def answered(parsers: list[Lark], text: str, name: str, arguments: str) -> str:
     found = parsed(parsers, text)
     if found is None:
         return test + f"CHECK(!ctlark::is_valid<{arguments}>);\n"
-    return test + f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(found)});\n"
+    test += f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
+    if isinstance(found, Tree):
+        test += f"CHECK(ctlark::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"
+    return test
 
 
 def tree(number: int, question: dict) -> str:

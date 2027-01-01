@@ -4742,6 +4742,141 @@ private:
 } // namespace ctlark::detail
 
 #endif
+#ifndef CTLARK__OUTPUT__HPP
+#define CTLARK__OUTPUT__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// Code that writes text hands it to a sink, which is anything with a function
+// put(). So the same code can count characters, fill an array with them, or
+// compare them with what they should be.
+
+namespace ctlark::detail {
+
+struct count_sink {
+  std::size_t size = 0;
+
+  constexpr void put(std::string_view text) noexcept { size += text.size(); }
+};
+
+struct copy_sink {
+  char *to;
+
+  constexpr void put(std::string_view text) noexcept {
+    for (const char c : text) {
+      *to++ = c;
+    }
+  }
+};
+
+template <typename Sink>
+constexpr void put_number(Sink &out, std::int64_t number) noexcept {
+  char digits[20]{};
+  std::size_t at = 20;
+  const bool is_negative = number < 0;
+  do {
+    const auto digit = static_cast<int>(number % 10);
+    digits[--at] = static_cast<char>('0' + (is_negative ? -digit : digit));
+    number /= 10;
+  } while (number != 0);
+  out.put(is_negative ? "-" : "");
+  out.put(std::string_view{digits + at, 20 - at});
+}
+
+template <typename Sink>
+constexpr void put_times(Sink &out, std::string_view text,
+                         std::size_t times) noexcept {
+  for (std::size_t i = 0; i < times; ++i) {
+    out.put(text);
+  }
+}
+
+template <typename Sink>
+constexpr void put_escaped(Sink &out, char c, char quote) noexcept {
+  const auto code = static_cast<unsigned char>(c);
+  const std::string_view hex = "0123456789abcdef";
+  if (c == '\n') {
+    out.put("\\n");
+  } else if (c == '\r') {
+    out.put("\\r");
+  } else if (c == '\t') {
+    out.put("\\t");
+  } else if (code < 0x20 || code == 0x7F) {
+    out.put("\\x");
+    out.put(hex.substr(code / 16, 1));
+    out.put(hex.substr(code % 16, 1));
+  } else {
+    out.put(c == quote || c == '\\' ? "\\" : "");
+    out.put(std::string_view{&c, 1});
+  }
+}
+
+/// Writes a text as Python's repr() does, but leaves all characters beyond
+/// ASCII as they are.
+template <typename Sink>
+constexpr void put_quoted(Sink &out, std::string_view text) noexcept {
+  const bool is_double = text.find('\'') != std::string_view::npos &&
+                         text.find('"') == std::string_view::npos;
+  const char quote = is_double ? '"' : '\'';
+  out.put(std::string_view{&quote, 1});
+  for (const char c : text) {
+    put_escaped(out, c, quote);
+  }
+  out.put(std::string_view{&quote, 1});
+}
+
+/// The text that Writer::write(sink) writes, as a constant.
+template <typename Writer> struct written {
+  static constexpr std::size_t measure() noexcept {
+    count_sink out{};
+    Writer::write(out);
+    return out.size;
+  }
+  static constexpr std::size_t size = measure();
+
+  struct array {
+    char content[size + 1]{};
+  };
+  static constexpr array make() noexcept {
+    array filled{};
+    copy_sink out{filled.content};
+    Writer::write(out);
+    return filled;
+  }
+  static constexpr array made = make();
+  static constexpr std::string_view view{made.content, size};
+};
+
+/// The bytes of a ctll::fixed_string, which has each of them in a char32_t.
+template <const auto &Text> struct bytes_of {
+  static constexpr std::size_t size = Text.size();
+
+  struct array {
+    char content[size + 1]{};
+
+    constexpr std::string_view view() const noexcept {
+      return std::string_view{content, size};
+    }
+  };
+  static constexpr array make() noexcept {
+    const auto from = Text; // GCC 9 would copy it for each element
+    array filled{};
+    for (std::size_t i = 0; i < size; ++i) {
+      filled.content[i] = static_cast<char>(from[i]);
+    }
+    return filled;
+  }
+  static constexpr array made = make();
+  static constexpr std::string_view view = made.view();
+};
+
+} // namespace ctlark::detail
+
+#endif
 #ifndef CTLARK__TREE_BUILDER__HPP
 #define CTLARK__TREE_BUILDER__HPP
 
@@ -5194,16 +5329,12 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
 template <typename Grammar, const auto &In, const parse_sizes &Sizes,
           typename Tracer = null_tracer>
 constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
-  // the input is a ctll::fixed_string (char32_t units holding bytes)
-  char bytes[In.size() + 1]{};
-  for (std::size_t i = 0; i < In.size(); ++i) {
-    bytes[i] = static_cast<char>(In[i]);
-  }
-  const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+  // GCC 9 would copy a constant for each element that it reads of it.
+  const auto text = bytes_of<In>::made;
+  const auto tables = Grammar::tables;
   parser_memory<Sizes> memory{};
   parse_result<Sizes.nodes> made{};
-  parse_into(made, tables.view(), std::string_view{bytes, In.size()}, start,
-             memory.room(), trace);
+  parse_into(made, tables.view(), text.view(), start, memory.room(), trace);
   return made;
 }
 
@@ -5708,11 +5839,11 @@ template <auto... Chars> struct text {
 // level is encoded in template parameters - so the objects are empty
 // and every accessor is constexpr and static.
 //
-// repr() renders lark's textual form:
+// repr() and pretty() write what Python's repr(tree) and tree.pretty() do:
 //
-//   Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+//   Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
 //
-// and pretty() the indented form. Both live in static storage.
+// Both are constants.
 
 // Texts are template arguments. C++17 can't take a text itself, only a
 // reference to a constexpr ctll::fixed_string that is a global variable.
@@ -5755,159 +5886,57 @@ constexpr bool text_matches() noexcept {
   return true;
 }
 
-// --- repr rendering (a size pass, then a fill pass in static storage)
-
-constexpr std::size_t repr_escaped_size(std::string_view v) noexcept {
-  std::size_t n = 0;
-  for (const char c : v) {
-    n += (c == '\'' || c == '\\') ? 2 : 1;
-  }
-  return n;
+template <typename Sink, typename Type, typename Value>
+constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
+  out.put("Token(");
+  put_quoted(out, Type::view());
+  out.put(", ");
+  put_quoted(out, Value::view());
+  out.put(")");
 }
 
-struct repr_sink {
-  char *out;
-  std::size_t at = 0;
-  constexpr void put(std::string_view s) noexcept {
-    for (const char c : s) {
-      out[at++] = c;
-    }
-  }
-  constexpr void put_escaped(std::string_view s) noexcept {
-    for (const char c : s) {
-      if (c == '\'' || c == '\\') {
-        out[at++] = '\\';
-      }
-      out[at++] = c;
-    }
-  }
-};
-
-template <typename Node> struct repr_size;
-template <typename Type, typename Value> struct repr_size<token<Type, Value>> {
-  // Token(TYPE, 'value')
-  static constexpr std::size_t value =
-      6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
-};
-template <typename Data, typename... Children>
-struct repr_size<tree<Data, Children...>> {
-  // Tree(data, [c1, c2])
-  static constexpr std::size_t value =
-      5 + Data::size() + 3 + (repr_size<Children>::value + ... + 0) +
-      (sizeof...(Children) > 1 ? (sizeof...(Children) - 1) * 2 : 0) + 2;
-};
-
-template <typename Node> constexpr void repr_render(repr_sink &s) noexcept;
-
-template <typename Type, typename Value, typename Sink = repr_sink>
-constexpr void repr_render_token(repr_sink &s) noexcept {
-  s.put("Token(");
-  s.put(Type::view());
-  s.put(", '");
-  s.put_escaped(Value::view());
-  s.put("')");
+template <typename Sink, typename Data, typename... Children>
+constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
+  out.put("Tree(");
+  put_quoted(out, Data::view());
+  out.put(", [");
+  [[maybe_unused]] std::string_view between;
+  ((out.put(between), put_repr(out, Children{}), between = ", "), ...);
+  out.put("])");
 }
 
-template <typename Data, typename... Children>
-constexpr void repr_render_tree(repr_sink &s) noexcept {
-  s.put("Tree(");
-  s.put(Data::view());
-  s.put(", [");
-  [[maybe_unused]] bool first = true;
-  ((first ? (void)(first = false) : s.put(", "), repr_render<Children>(s)),
-   ...);
-  s.put("])");
+template <typename Sink, typename Type, typename Value>
+constexpr void put_pretty(Sink &out, token<Type, Value>,
+                          std::size_t level) noexcept {
+  put_times(out, "  ", level);
+  out.put(Value::view());
+  out.put("\n");
 }
 
-template <typename Node> struct repr_dispatch;
-template <typename Type, typename Value>
-struct repr_dispatch<token<Type, Value>> {
-  static constexpr void render(repr_sink &s) noexcept {
-    repr_render_token<Type, Value>(s);
+template <typename Sink, typename Data, typename... Children>
+constexpr void put_pretty(Sink &out, tree<Data, Children...>,
+                          std::size_t level) noexcept {
+  put_times(out, "  ", level);
+  out.put(Data::view());
+  if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
+    out.put("\t");
+    (out.put(Children::value()), ...);
+    out.put("\n");
+  } else {
+    out.put("\n");
+    (put_pretty(out, Children{}, level + 1), ...);
   }
-};
-template <typename Data, typename... Children>
-struct repr_dispatch<tree<Data, Children...>> {
-  static constexpr void render(repr_sink &s) noexcept {
-    repr_render_tree<Data, Children...>(s);
-  }
-};
-template <typename Node> constexpr void repr_render(repr_sink &s) noexcept {
-  repr_dispatch<Node>::render(s);
 }
 
-template <typename Node> struct repr_storage {
-  static constexpr std::size_t length = repr_size<Node>::value;
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    repr_render<Node>(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
-};
-
-// --- pretty rendering: data per line, children indented two spaces
-
-template <typename Node> struct pretty_size;
-template <typename Type, typename Value>
-struct pretty_size<token<Type, Value>> {
-  static constexpr std::size_t at(std::size_t indent) noexcept {
-    return indent + Value::size() + 1;
+template <typename Node> struct repr_writer {
+  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+    put_repr(out, Node{});
   }
 };
-template <typename Data, typename... Children>
-struct pretty_size<tree<Data, Children...>> {
-  static constexpr std::size_t at(std::size_t indent) noexcept {
-    return indent + Data::size() + 1 +
-           (pretty_size<Children>::at(indent + 2) + ... + 0);
+template <typename Node> struct pretty_writer {
+  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+    put_pretty(out, Node{}, 0);
   }
-};
-
-template <typename Node> struct pretty_dispatch;
-template <typename Node>
-constexpr void pretty_render(repr_sink &s, std::size_t indent) noexcept {
-  pretty_dispatch<Node>::render(s, indent);
-}
-template <typename Type, typename Value>
-struct pretty_dispatch<token<Type, Value>> {
-  static constexpr void render(repr_sink &s, std::size_t indent) noexcept {
-    for (std::size_t i = 0; i < indent; ++i) {
-      s.put(" ");
-    }
-    s.put(Value::view());
-    s.put("\n");
-  }
-};
-template <typename Data, typename... Children>
-struct pretty_dispatch<tree<Data, Children...>> {
-  static constexpr void render(repr_sink &s, std::size_t indent) noexcept {
-    for (std::size_t i = 0; i < indent; ++i) {
-      s.put(" ");
-    }
-    s.put(Data::view());
-    s.put("\n");
-    (pretty_render<Children>(s, indent + 2), ...);
-  }
-};
-
-template <typename Node> struct pretty_storage {
-  static constexpr std::size_t length = pretty_size<Node>::at(0);
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    pretty_render<Node>(s, 0);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -5924,9 +5953,9 @@ template <typename Type, typename Value> struct token {
   static constexpr std::string_view type() noexcept { return Type::view(); }
   static constexpr std::string_view value() noexcept { return Value::view(); }
   static constexpr std::size_t size() noexcept { return Value::size(); }
-  // Token(WORD, 'Hello')
+  // Token('WORD', 'Hello')
   static constexpr std::string_view repr() noexcept {
-    return detail::repr_storage<token>::view;
+    return detail::written<detail::repr_writer<token>>::view;
   }
 
   constexpr operator std::string_view() const noexcept { return value(); }
@@ -5984,13 +6013,13 @@ template <typename Data, typename... Children> struct tree {
     return find_child<Name, Children...>();
   }
 
-  // Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+  // Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
   static constexpr std::string_view repr() noexcept {
-    return detail::repr_storage<tree>::view;
+    return detail::written<detail::repr_writer<tree>>::view;
   }
-  // the indented multi-line form, like lark's Tree.pretty()
+  // a line for each node, with its children below it, further to the right
   static constexpr std::string_view pretty() noexcept {
-    return detail::pretty_storage<tree>::view;
+    return detail::written<detail::pretty_writer<tree>>::view;
   }
 
 private:
@@ -6038,8 +6067,7 @@ constexpr void for_each_child(tree<Data, Children...>, F &&f) {
 //           ^
 //   expected: SIGNED_NUMBER, ']', ESCAPED_STRING
 //
-// Everything is computed at compile time; the message lives in static
-// storage via the same size-pass/fill-pass idiom as tree repr().
+// Everything is computed at compile time, and the message is a constant.
 
 namespace ctlark {
 
@@ -6131,31 +6159,6 @@ constexpr std::string_view term_display(const grammar_view &g,
   return g.name_of(sym);
 }
 
-// a sink that only measures (the size pass of the render)
-struct count_sink {
-  std::size_t at = 0;
-  constexpr void put(std::string_view s) noexcept { at += s.size(); }
-  constexpr void put_escaped(std::string_view s) noexcept {
-    at += repr_escaped_size(s);
-  }
-};
-
-template <typename Sink>
-constexpr void put_uint(Sink &s, std::size_t v) noexcept {
-  char buf[20]{};
-  std::size_t n = 0;
-  do {
-    buf[n++] = static_cast<char>('0' + v % 10);
-    v /= 10;
-  } while (v > 0);
-  for (std::size_t i = 0; i < n / 2; ++i) {
-    const char t = buf[i];
-    buf[i] = buf[n - 1 - i];
-    buf[n - 1 - i] = t;
-  }
-  s.put(std::string_view{buf, n});
-}
-
 // the line around pos, windowed so the caret is always visible
 inline constexpr std::size_t snippet_width = 72;
 inline constexpr std::size_t snippet_caret_max = 60;
@@ -6201,17 +6204,14 @@ constexpr void render_expected(Sink &s, const grammar_view &g,
     s.put(i == 0 ? "\nexpected: " : ", ");
     const int symbol = failure.expected[i];
     if (term_is_literal(g, symbol)) {
-      s.put("'");
-      s.put_escaped(term_display(g, symbol));
-      s.put("'");
+      put_quoted(s, term_display(g, symbol));
     } else {
       s.put(term_display(g, symbol));
     }
   }
   if (failure.expected_total > failure.expected_count) {
     s.put(", and ");
-    put_uint(s, static_cast<std::size_t>(failure.expected_total -
-                                         failure.expected_count));
+    put_number(s, failure.expected_total - failure.expected_count);
     s.put(" more");
   }
 }
@@ -6244,8 +6244,7 @@ constexpr std::string_view reason_of_error(error_kind kind,
   }
 }
 
-// render the whole diagnostic; runs twice (a size pass with
-// count_sink, then a fill pass with repr_sink into static storage)
+// render the whole diagnostic
 template <typename Sink>
 constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
                             std::string_view text, std::size_t pos,
@@ -6270,9 +6269,9 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
   s.put("ctlark: ");
   s.put(name_of_error(kind));
   s.put(" at line ");
-  put_uint(s, at.line);
+  put_number(s, static_cast<std::int64_t>(at.line));
   s.put(", column ");
-  put_uint(s, at.column);
+  put_number(s, static_cast<std::int64_t>(at.column));
   s.put(": ");
   s.put(kind == error_kind::bad_grammar_text
             ? grammar_problem
@@ -6280,56 +6279,6 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
   render_snippet(s, text, pos);
   render_expected(s, g, failure);
 }
-
-// the characters of a def's fixed_string members, as string_views in
-// static storage (fixed_strings hold char32_t units carrying bytes)
-template <typename PD> struct input_text {
-  static constexpr std::size_t length = PD::in.size();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t make() noexcept {
-    out_t o{};
-    for (std::size_t i = 0; i < length; ++i) {
-      o.content[i] = static_cast<char>(PD::in[i]);
-    }
-    return o;
-  }
-  static constexpr out_t content = make();
-  static constexpr std::string_view view{content.content, length};
-};
-
-template <typename GD> struct grammar_text {
-  static constexpr std::size_t length = GD::text.size();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t make() noexcept {
-    out_t o{};
-    for (std::size_t i = 0; i < length; ++i) {
-      o.content[i] = static_cast<char>(GD::text[i]);
-    }
-    return o;
-  }
-  static constexpr out_t content = make();
-  static constexpr std::string_view view{content.content, length};
-};
-
-template <typename PD> struct start_text {
-  static constexpr std::size_t length = PD::start_name.size();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t make() noexcept {
-    out_t o{};
-    for (std::size_t i = 0; i < length; ++i) {
-      o.content[i] = static_cast<char>(PD::start_name[i]);
-    }
-    return o;
-  }
-  static constexpr out_t content = make();
-  static constexpr std::string_view view{content.content, length};
-};
 
 constexpr error_kind kind_of(perr failure) noexcept {
   switch (failure) {
@@ -6385,7 +6334,7 @@ template <typename PD> constexpr error_info_t error_info_of() noexcept {
     error_info_t e{};
     e.kind = error_kind::bad_grammar_text;
     const source_position place =
-        locate(grammar_text<typename PD::def>::view, PD::def::text_error_pos);
+        locate(bytes_of<PD::def::text>::view, PD::def::text_error_pos);
     e.position = place.offset;
     e.line = place.line;
     e.column = place.column;
@@ -6395,20 +6344,19 @@ template <typename PD> constexpr error_info_t error_info_of() noexcept {
     e.kind = classify<PD>();
     return e;
   } else {
-    return info_of(PD::def::view, PD::result.failure, input_text<PD>::view);
+    return info_of(PD::def::view, PD::result.failure, bytes_of<PD::in>::view);
   }
 }
 
-// the rendered message in static storage (only instantiated on demand,
-// and only for failed parses)
-template <typename PD> struct message_storage {
+// writes the message of a failed parse
+template <typename PD> struct message_writer {
   static constexpr error_kind kind = classify<PD>();
 
   static constexpr std::string_view text() noexcept {
     if constexpr (kind == error_kind::bad_grammar_text) {
-      return grammar_text<typename PD::def>::view;
+      return bytes_of<PD::def::text>::view;
     } else {
-      return input_text<PD>::view;
+      return bytes_of<PD::in>::view;
     }
   }
   static constexpr std::size_t pos() noexcept {
@@ -6424,29 +6372,15 @@ template <typename PD> struct message_storage {
                                                 : PD::def::made.error_view();
   }
 
-  template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    render_error(s, PD::def::view, kind, text(), pos(), PD::result.failure,
-                 start_text<PD>::view, grammar_problem());
+  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+    render_error(out, PD::def::view, kind, text(), pos(), PD::result.failure,
+                 bytes_of<PD::start_name>::view, grammar_problem());
   }
-
-  static constexpr std::size_t measure() noexcept {
-    count_sink s{};
-    render(s);
-    return s.at;
-  }
-  static constexpr std::size_t length = measure();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    render(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
+
+template <typename PD>
+inline constexpr std::string_view message_of =
+    written<message_writer<PD>>::view;
 
 } // namespace detail
 
@@ -6618,7 +6552,7 @@ template <typename T, typename... Ts> constexpr auto remove_item(T, list<Ts...>)
 //
 //   constexpr auto t = ctlark::parse<grammar, "Hello, World!">();
 //   static_assert(t.repr() ==
-//       "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+//       "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])");
 //
 // The grammar TEXT is read while your code compiles, lowered to
 // constexpr tables, and the input is
@@ -6644,11 +6578,8 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
 #endif
 
   static constexpr auto make() noexcept {
-    char buf[text.size() + 1]{};
-    for (std::size_t i = 0; i < text.size(); ++i) {
-      buf[i] = static_cast<char>(text[i]);
-    }
-    return compile_tables<text.size()>(std::string_view{buf, text.size()});
+    const auto bytes = bytes_of<text>::made; // GCC 9 would copy it for each
+    return compile_tables<text.size()>(bytes.view());
   }
   static constexpr auto made = make();
   static constexpr bool ok = made.ok;
@@ -6688,14 +6619,8 @@ struct parse_def {
   static constexpr auto &start_name = start;
 #endif
 
-  static constexpr int find_start() noexcept {
-    char buf[start_name.size() + 1]{};
-    for (std::size_t i = 0; i < start_name.size(); ++i) {
-      buf[i] = static_cast<char>(start_name[i]);
-    }
-    return def::view.find_rule(std::string_view{buf, start_name.size()});
-  }
-  static constexpr int start_sym = find_start();
+  static constexpr int start_sym =
+      def::view.find_rule(bytes_of<start_name>::view);
 
   static constexpr auto make() noexcept {
     if constexpr (!def::ok || start_sym < 0) {
@@ -6720,8 +6645,8 @@ constexpr std::string_view grammar_error() noexcept {
   if constexpr (detail::grammar_def<grammar>::ok) {
     return std::string_view{};
   } else { // so nothing gets parsed here
-    return detail::message_storage<detail::parse_def<
-        grammar, default_start_rule, default_start_rule>>::view;
+    return detail::message_of<
+        detail::parse_def<grammar, default_start_rule, default_start_rule>>;
   }
 }
 
@@ -6755,7 +6680,7 @@ constexpr std::string_view error_message() noexcept {
   if constexpr (detail::classify<pd>() == error_kind::none) {
     return std::string_view{};
   } else {
-    return detail::message_storage<pd>::view;
+    return detail::message_of<pd>;
   }
 }
 
@@ -6769,7 +6694,7 @@ constexpr error_info_t grammar_error_info() noexcept {
     e.kind = error_kind::bad_grammar_text;
     e.position = gd::text_error_pos;
     const source_position at =
-        locate(detail::grammar_text<gd>::view, e.position);
+        locate(detail::bytes_of<gd::text>::view, e.position);
     e.line = at.line;
     e.column = at.column;
   } else if constexpr (!gd::ok) {
@@ -6804,7 +6729,7 @@ struct diag_text {
 // the first line of the rendered error
 template <typename PD> constexpr diag_text verbose_headline() noexcept {
   diag_text t{};
-  const std::string_view m = message_storage<PD>::view;
+  const std::string_view m = message_of<PD>;
   for (std::size_t i = 0;
        i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) {
     t.data[i] = m[i];
@@ -6985,21 +6910,6 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
       }
     }
   }
-  constexpr void put_num(std::int64_t v) noexcept {
-    if (v < 0) {
-      put("-");
-      v = -v;
-    }
-    char d[20]{};
-    std::size_t n = 0;
-    do {
-      d[n++] = static_cast<char>('0' + v % 10);
-      v /= 10;
-    } while (v > 0);
-    while (n > 0) {
-      put(std::string_view{&d[--n], 1});
-    }
-  }
   constexpr void event(std::string_view stage, std::string_view what = {},
                        std::int64_t a = no_value,
                        std::int64_t b = no_value) noexcept {
@@ -7012,11 +6922,11 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
     }
     if (a != no_value) {
       put(" ");
-      put_num(a);
+      ctlark::detail::put_number(*this, a);
     }
     if (b != no_value) {
       put(" ");
-      put_num(b);
+      ctlark::detail::put_number(*this, b);
     }
     put("\n");
 #ifdef CTLARK_DEBUG_STDERR
@@ -7063,16 +6973,8 @@ constexpr traced_result<Cap> traced_parse() noexcept {
                                                             &r.log);
     r.ok = pr.ok;
     if (!pr.ok) {
-      // rebuild the input characters locally so this path also
-      // works when the whole call runs at runtime
-      char buf[pd::in.size() + 1]{};
-      for (std::size_t i = 0; i < pd::in.size(); ++i) {
-        buf[i] = static_cast<char>(pd::in[i]);
-      }
       r.error = detail::info_of(pd::def::view, pr.failure,
-                                std::string_view{buf, pd::in.size()});
-      // the string_views in error.expected point into the static
-      // grammar tables, never into buf, so returning them is fine
+                                detail::bytes_of<pd::in>::view);
     }
   }
   return r;
@@ -7187,10 +7089,10 @@ namespace detail {
 
 // lex the input without extracting a tree (its own instantiation, so
 // asking for a token dump does not disturb the cached parse)
-template <typename PD> struct tokens_storage {
-  template <typename Sink> static constexpr void render(Sink &s) noexcept {
+template <typename PD> struct tokens_writer {
+  template <typename Sink> static constexpr void write(Sink &s) noexcept {
     const grammar_view &g = PD::def::view;
-    const std::string_view in = input_text<PD>::view;
+    const std::string_view in = bytes_of<PD::in>::view;
     parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
         memory{};
     parser<> p{g, in, memory.room()};
@@ -7200,40 +7102,22 @@ template <typename PD> struct tokens_storage {
       const auto offset = static_cast<std::size_t>(p.token_at[i]);
       const auto size = static_cast<std::size_t>(p.token_length[i]);
       s.put(g.name_of(p.token_symbol[i]));
-      s.put(" '");
-      s.put_escaped(in.substr(offset, size));
-      s.put("' @");
-      put_uint(s, offset);
+      s.put(" ");
+      put_quoted(s, in.substr(offset, size));
+      s.put(" @");
+      put_number(s, p.token_at[i]);
       s.put("..");
-      put_uint(s, offset + size);
+      put_number(s, p.token_at[i] + p.token_length[i]);
       s.put("\n");
     }
     if (p.failure.kind != perr::nothing) {
       s.put("! ");
       s.put(to_string(kind_of(p.failure.kind)));
       s.put(" at offset ");
-      put_uint(s, static_cast<std::size_t>(p.failure.at));
+      put_number(s, p.failure.at);
       s.put("\n");
     }
   }
-
-  static constexpr std::size_t measure() noexcept {
-    count_sink s{};
-    render(s);
-    return s.at;
-  }
-  static constexpr std::size_t length = measure();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    render(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -7247,7 +7131,7 @@ constexpr std::string_view dump_tokens() noexcept {
   } else if constexpr (pd::start_sym < 0) {
     return "ctlark: the start rule is not defined in the grammar";
   } else {
-    return detail::tokens_storage<pd>::view;
+    return detail::written<detail::tokens_writer<pd>>::view;
   }
 }
 
@@ -7255,8 +7139,8 @@ constexpr std::string_view dump_tokens() noexcept {
 
 namespace detail {
 
-template <typename GD> struct grammar_storage {
-  template <typename Sink> static constexpr void render(Sink &s) noexcept {
+template <typename GD> struct grammar_writer {
+  template <typename Sink> static constexpr void write(Sink &s) noexcept {
     const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {
@@ -7265,17 +7149,12 @@ template <typename GD> struct grammar_storage {
       s.put("terminal ");
       s.put(g.name_of(t));
       if (term_is_literal(g, t)) {
-        s.put(" '");
-        s.put_escaped(g.pool_view(g.syms[t].lit_off, g.syms[t].lit_len));
-        s.put("'");
+        s.put(" ");
+        put_quoted(s, g.pool_view(g.syms[t].lit_off, g.syms[t].lit_len));
       }
       if (g.syms[t].prio != 0) {
         s.put(" .");
-        const int prio = g.syms[t].prio;
-        if (prio < 0) {
-          s.put("-");
-        }
-        put_uint(s, static_cast<std::size_t>(prio < 0 ? -prio : prio));
+        put_number(s, g.syms[t].prio);
       }
       if (g.syms[t].ignored) {
         s.put(" %ignore");
@@ -7297,24 +7176,6 @@ template <typename GD> struct grammar_storage {
       s.put("\n");
     }
   }
-
-  static constexpr std::size_t measure() noexcept {
-    count_sink s{};
-    render(s);
-    return s.at;
-  }
-  static constexpr std::size_t length = measure();
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    render(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -7325,7 +7186,7 @@ constexpr std::string_view dump_grammar() noexcept {
   if constexpr (!gd::ok) {
     return ctlark::grammar_error<grammar>();
   } else {
-    return detail::grammar_storage<gd>::view;
+    return detail::written<detail::grammar_writer<gd>>::view;
   }
 }
 

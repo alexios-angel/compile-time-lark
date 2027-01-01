@@ -3,6 +3,7 @@
 
 #include "../ctll/fixed_string.hpp"
 #include "../ctll/utilities.hpp"
+#include "output.hpp"
 #include "text.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -16,11 +17,11 @@
 // level is encoded in template parameters - so the objects are empty
 // and every accessor is constexpr and static.
 //
-// repr() renders lark's textual form:
+// repr() and pretty() write what Python's repr(tree) and tree.pretty() do:
 //
-//   Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+//   Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
 //
-// and pretty() the indented form. Both live in static storage.
+// Both are constants.
 
 // Texts are template arguments. C++17 can't take a text itself, only a
 // reference to a constexpr ctll::fixed_string that is a global variable.
@@ -63,159 +64,57 @@ constexpr bool text_matches() noexcept {
   return true;
 }
 
-// --- repr rendering (a size pass, then a fill pass in static storage)
-
-constexpr std::size_t repr_escaped_size(std::string_view v) noexcept {
-  std::size_t n = 0;
-  for (const char c : v) {
-    n += (c == '\'' || c == '\\') ? 2 : 1;
-  }
-  return n;
+template <typename Sink, typename Type, typename Value>
+constexpr void put_repr(Sink &out, token<Type, Value>) noexcept {
+  out.put("Token(");
+  put_quoted(out, Type::view());
+  out.put(", ");
+  put_quoted(out, Value::view());
+  out.put(")");
 }
 
-struct repr_sink {
-  char *out;
-  std::size_t at = 0;
-  constexpr void put(std::string_view s) noexcept {
-    for (const char c : s) {
-      out[at++] = c;
-    }
-  }
-  constexpr void put_escaped(std::string_view s) noexcept {
-    for (const char c : s) {
-      if (c == '\'' || c == '\\') {
-        out[at++] = '\\';
-      }
-      out[at++] = c;
-    }
-  }
-};
-
-template <typename Node> struct repr_size;
-template <typename Type, typename Value> struct repr_size<token<Type, Value>> {
-  // Token(TYPE, 'value')
-  static constexpr std::size_t value =
-      6 + Type::size() + 3 + repr_escaped_size(Value::view()) + 2;
-};
-template <typename Data, typename... Children>
-struct repr_size<tree<Data, Children...>> {
-  // Tree(data, [c1, c2])
-  static constexpr std::size_t value =
-      5 + Data::size() + 3 + (repr_size<Children>::value + ... + 0) +
-      (sizeof...(Children) > 1 ? (sizeof...(Children) - 1) * 2 : 0) + 2;
-};
-
-template <typename Node> constexpr void repr_render(repr_sink &s) noexcept;
-
-template <typename Type, typename Value, typename Sink = repr_sink>
-constexpr void repr_render_token(repr_sink &s) noexcept {
-  s.put("Token(");
-  s.put(Type::view());
-  s.put(", '");
-  s.put_escaped(Value::view());
-  s.put("')");
+template <typename Sink, typename Data, typename... Children>
+constexpr void put_repr(Sink &out, tree<Data, Children...>) noexcept {
+  out.put("Tree(");
+  put_quoted(out, Data::view());
+  out.put(", [");
+  [[maybe_unused]] std::string_view between;
+  ((out.put(between), put_repr(out, Children{}), between = ", "), ...);
+  out.put("])");
 }
 
-template <typename Data, typename... Children>
-constexpr void repr_render_tree(repr_sink &s) noexcept {
-  s.put("Tree(");
-  s.put(Data::view());
-  s.put(", [");
-  [[maybe_unused]] bool first = true;
-  ((first ? (void)(first = false) : s.put(", "), repr_render<Children>(s)),
-   ...);
-  s.put("])");
+template <typename Sink, typename Type, typename Value>
+constexpr void put_pretty(Sink &out, token<Type, Value>,
+                          std::size_t level) noexcept {
+  put_times(out, "  ", level);
+  out.put(Value::view());
+  out.put("\n");
 }
 
-template <typename Node> struct repr_dispatch;
-template <typename Type, typename Value>
-struct repr_dispatch<token<Type, Value>> {
-  static constexpr void render(repr_sink &s) noexcept {
-    repr_render_token<Type, Value>(s);
+template <typename Sink, typename Data, typename... Children>
+constexpr void put_pretty(Sink &out, tree<Data, Children...>,
+                          std::size_t level) noexcept {
+  put_times(out, "  ", level);
+  out.put(Data::view());
+  if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
+    out.put("\t");
+    (out.put(Children::value()), ...);
+    out.put("\n");
+  } else {
+    out.put("\n");
+    (put_pretty(out, Children{}, level + 1), ...);
   }
-};
-template <typename Data, typename... Children>
-struct repr_dispatch<tree<Data, Children...>> {
-  static constexpr void render(repr_sink &s) noexcept {
-    repr_render_tree<Data, Children...>(s);
-  }
-};
-template <typename Node> constexpr void repr_render(repr_sink &s) noexcept {
-  repr_dispatch<Node>::render(s);
 }
 
-template <typename Node> struct repr_storage {
-  static constexpr std::size_t length = repr_size<Node>::value;
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    repr_render<Node>(s);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
-};
-
-// --- pretty rendering: data per line, children indented two spaces
-
-template <typename Node> struct pretty_size;
-template <typename Type, typename Value>
-struct pretty_size<token<Type, Value>> {
-  static constexpr std::size_t at(std::size_t indent) noexcept {
-    return indent + Value::size() + 1;
+template <typename Node> struct repr_writer {
+  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+    put_repr(out, Node{});
   }
 };
-template <typename Data, typename... Children>
-struct pretty_size<tree<Data, Children...>> {
-  static constexpr std::size_t at(std::size_t indent) noexcept {
-    return indent + Data::size() + 1 +
-           (pretty_size<Children>::at(indent + 2) + ... + 0);
+template <typename Node> struct pretty_writer {
+  template <typename Sink> static constexpr void write(Sink &out) noexcept {
+    put_pretty(out, Node{}, 0);
   }
-};
-
-template <typename Node> struct pretty_dispatch;
-template <typename Node>
-constexpr void pretty_render(repr_sink &s, std::size_t indent) noexcept {
-  pretty_dispatch<Node>::render(s, indent);
-}
-template <typename Type, typename Value>
-struct pretty_dispatch<token<Type, Value>> {
-  static constexpr void render(repr_sink &s, std::size_t indent) noexcept {
-    for (std::size_t i = 0; i < indent; ++i) {
-      s.put(" ");
-    }
-    s.put(Value::view());
-    s.put("\n");
-  }
-};
-template <typename Data, typename... Children>
-struct pretty_dispatch<tree<Data, Children...>> {
-  static constexpr void render(repr_sink &s, std::size_t indent) noexcept {
-    for (std::size_t i = 0; i < indent; ++i) {
-      s.put(" ");
-    }
-    s.put(Data::view());
-    s.put("\n");
-    (pretty_render<Children>(s, indent + 2), ...);
-  }
-};
-
-template <typename Node> struct pretty_storage {
-  static constexpr std::size_t length = pretty_size<Node>::at(0);
-  struct out_t {
-    char content[length + 1]{};
-  };
-  static constexpr out_t compute() noexcept {
-    out_t o{};
-    repr_sink s{o.content};
-    pretty_render<Node>(s, 0);
-    return o;
-  }
-  static constexpr out_t content = compute();
-  static constexpr std::string_view view{content.content, length};
 };
 
 } // namespace detail
@@ -232,9 +131,9 @@ template <typename Type, typename Value> struct token {
   static constexpr std::string_view type() noexcept { return Type::view(); }
   static constexpr std::string_view value() noexcept { return Value::view(); }
   static constexpr std::size_t size() noexcept { return Value::size(); }
-  // Token(WORD, 'Hello')
+  // Token('WORD', 'Hello')
   static constexpr std::string_view repr() noexcept {
-    return detail::repr_storage<token>::view;
+    return detail::written<detail::repr_writer<token>>::view;
   }
 
   constexpr operator std::string_view() const noexcept { return value(); }
@@ -292,13 +191,13 @@ template <typename Data, typename... Children> struct tree {
     return find_child<Name, Children...>();
   }
 
-  // Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+  // Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
   static constexpr std::string_view repr() noexcept {
-    return detail::repr_storage<tree>::view;
+    return detail::written<detail::repr_writer<tree>>::view;
   }
-  // the indented multi-line form, like lark's Tree.pretty()
+  // a line for each node, with its children below it, further to the right
   static constexpr std::string_view pretty() noexcept {
-    return detail::pretty_storage<tree>::view;
+    return detail::written<detail::pretty_writer<tree>>::view;
   }
 
 private:

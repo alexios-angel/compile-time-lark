@@ -6,7 +6,7 @@ proved.
 
 | Example | Shows |
 |---------|-------|
-| [`hello.cpp`](hello.cpp) | lark's first example: `Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])`, `repr()`, `pretty()`, rejection as `static_assert` |
+| [`hello.cpp`](hello.cpp) | lark's first example: `Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])`, `repr()`, `pretty()`, rejection as `static_assert` |
 | [`calc.cpp`](calc.cpp) | a **left-recursive** expression grammar (Earley handles what LL/PEG cannot), `->` aliases and `?` inlining, and a recursive `if constexpr` visitor evaluating the typed tree at compile time |
 | [`config.cpp`](config.cpp) | an invented configuration language: custom keywords, nesting, `%import common.*`, `%ignore` comments, and compile-time queries over the document |
 

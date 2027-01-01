@@ -32,6 +32,7 @@
 - `include/ctlark/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
+- `include/ctlark/output.hpp` has the sinks that all printed text goes to, and Python's way to quote.
 - `include/ctlark/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
 - compile-time-json, -json5, -xml, -yaml and -python have this repository as a submodule at
   `external/compile-time-lark`. After a push, `tools/sync-vendor.sh` moves them to the new commit.

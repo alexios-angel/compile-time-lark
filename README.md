@@ -30,7 +30,7 @@ WORD: /\w+/
 constexpr auto tree = ctlark::parse<grammar, "Hello, World!">();
 
 static_assert(tree.repr() ==
-    "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+    "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])");
 static_assert(tree.child<0>().value() == "Hello");
 static_assert(!ctlark::is_valid<grammar, "Hello World!">);
 ```
@@ -180,7 +180,7 @@ with their own type. `repr()` and `pretty()` return
 `std::string_view`s into static storage, formatted like lark's:
 
 ```
-Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
+Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
 ```
 
 ## Debugging

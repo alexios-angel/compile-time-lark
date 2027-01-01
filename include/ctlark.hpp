@@ -25,7 +25,7 @@
 //
 //   constexpr auto t = ctlark::parse<grammar, "Hello, World!">();
 //   static_assert(t.repr() ==
-//       "Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])");
+//       "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])");
 //
 // The grammar TEXT is read while your code compiles, lowered to
 // constexpr tables, and the input is
@@ -51,11 +51,8 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
 #endif
 
   static constexpr auto make() noexcept {
-    char buf[text.size() + 1]{};
-    for (std::size_t i = 0; i < text.size(); ++i) {
-      buf[i] = static_cast<char>(text[i]);
-    }
-    return compile_tables<text.size()>(std::string_view{buf, text.size()});
+    const auto bytes = bytes_of<text>::made; // GCC 9 would copy it for each
+    return compile_tables<text.size()>(bytes.view());
   }
   static constexpr auto made = make();
   static constexpr bool ok = made.ok;
@@ -95,14 +92,8 @@ struct parse_def {
   static constexpr auto &start_name = start;
 #endif
 
-  static constexpr int find_start() noexcept {
-    char buf[start_name.size() + 1]{};
-    for (std::size_t i = 0; i < start_name.size(); ++i) {
-      buf[i] = static_cast<char>(start_name[i]);
-    }
-    return def::view.find_rule(std::string_view{buf, start_name.size()});
-  }
-  static constexpr int start_sym = find_start();
+  static constexpr int start_sym =
+      def::view.find_rule(bytes_of<start_name>::view);
 
   static constexpr auto make() noexcept {
     if constexpr (!def::ok || start_sym < 0) {
@@ -127,8 +118,8 @@ constexpr std::string_view grammar_error() noexcept {
   if constexpr (detail::grammar_def<grammar>::ok) {
     return std::string_view{};
   } else { // so nothing gets parsed here
-    return detail::message_storage<detail::parse_def<
-        grammar, default_start_rule, default_start_rule>>::view;
+    return detail::message_of<
+        detail::parse_def<grammar, default_start_rule, default_start_rule>>;
   }
 }
 
@@ -162,7 +153,7 @@ constexpr std::string_view error_message() noexcept {
   if constexpr (detail::classify<pd>() == error_kind::none) {
     return std::string_view{};
   } else {
-    return detail::message_storage<pd>::view;
+    return detail::message_of<pd>;
   }
 }
 
@@ -176,7 +167,7 @@ constexpr error_info_t grammar_error_info() noexcept {
     e.kind = error_kind::bad_grammar_text;
     e.position = gd::text_error_pos;
     const source_position at =
-        locate(detail::grammar_text<gd>::view, e.position);
+        locate(detail::bytes_of<gd::text>::view, e.position);
     e.line = at.line;
     e.column = at.column;
   } else if constexpr (!gd::ok) {
@@ -211,7 +202,7 @@ struct diag_text {
 // the first line of the rendered error
 template <typename PD> constexpr diag_text verbose_headline() noexcept {
   diag_text t{};
-  const std::string_view m = message_storage<PD>::view;
+  const std::string_view m = message_of<PD>;
   for (std::size_t i = 0;
        i < m.size() && i < verbose_headline_len && m[i] != '\n'; ++i) {
     t.data[i] = m[i];
