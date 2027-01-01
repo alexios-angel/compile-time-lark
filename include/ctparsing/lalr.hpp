@@ -125,10 +125,12 @@ struct lalr_maker : lalr_room {
                ? ends[first].production
                : none;
   }
-  /// Whether a state has to know the next token before it does something.
+  /// Whether a state has to know the next token before it does something. What
+  /// is empty begins where that token does, but such a production is never all
+  /// that a state can do.
   constexpr bool waits(int state) const noexcept {
     const int end = only_end(state);
-    return end == none || r.waits(r.productions[end]);
+    return end == none || r.productions[end].rule == 0;
   }
   /// The tokens that can come after the production of an end. Only for states
   /// that wait for one.

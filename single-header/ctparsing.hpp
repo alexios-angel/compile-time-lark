@@ -10283,13 +10283,6 @@ struct lr_rules : lr_rules_room {
   constexpr bool is_rule(int symbol) const noexcept {
     return symbol > end_of_text;
   }
-  /// Whether nobody knows where the parts of a production begin before the next
-  /// token is there.
-  constexpr bool waits(const lr_production &one) const noexcept {
-    return one.length == 0 || one.rule == 0 ||
-           (one.gap_count != 0 &&
-            gaps[one.first_gap + one.gap_count - 1].at == one.length);
-  }
 
 private:
   /// More productions than this don't come out of one. The groups that are left
@@ -10676,12 +10669,8 @@ struct lexer_maker : dfa_room {
   /// Adds a terminal that can match here. Some are only here to be ignored.
   constexpr void add_terminal(int terminal, bool is_wanted) noexcept {
     const int list = first_list[terminal];
-    bool goes_on = true;
-    for (int i = first_way[list]; goes_on && i < first_way[list + 1]; ++i) {
-      goes_on = ways[i].to != match_end; // nothing that is empty is a token
-      if (goes_on) {
-        add_place(ways[i].to, is_wanted);
-      }
+    for (int i = first_way[list]; i < first_way[list + 1]; ++i) {
+      add_place(ways[i].to, is_wanted); // No token is empty, so it is a place.
     }
   }
   /// Gives where its row begins in the table.
@@ -10965,12 +10954,7 @@ private:
       add_way(match_end);
       return arrived;
     case op::loop:
-      // A round that began in this walk has taken nothing, and is the last one.
-      if (me.b == 1 || was_here(i)) {
-        return me.next;
-      }
-      mark(i);
-      return one_or_other(me, me.first, me.next);
+      return me.b == 1 ? me.next : one_or_other(me, me.first, me.next);
     case op::branch:
       return g.code[me.a].next;
     default:
@@ -11335,10 +11319,12 @@ struct lalr_maker : lalr_room {
                ? ends[first].production
                : none;
   }
-  /// Whether a state has to know the next token before it does something.
+  /// Whether a state has to know the next token before it does something. What
+  /// is empty begins where that token does, but such a production is never all
+  /// that a state can do.
   constexpr bool waits(int state) const noexcept {
     const int end = only_end(state);
-    return end == none || r.waits(r.productions[end]);
+    return end == none || r.productions[end].rule == 0;
   }
   /// The tokens that can come after the production of an end. Only for states
   /// that wait for one.
@@ -11883,11 +11869,10 @@ private:
   /// Whether a production makes a tree of one token.
   constexpr bool wraps(int production) const noexcept {
     const lr_production &one = rules.productions[production];
-    const lr_symbol &symbol = rules.symbols[one.first];
-    const leaves what = room.reductions[production].what;
     return production <= wrap_mask && one.rule != 0 && one.length == 1 &&
-           !has_gaps(production) && !rules.is_rule(symbol.number) &&
-           (what == leaves::tree || (what == leaves::one && symbol.is_dropped));
+           !has_gaps(production) &&
+           !rules.is_rule(rules.symbols[one.first].number) &&
+           room.reductions[production].what == leaves::tree;
   }
   /// Whether a symbol leaves one node in the tree, whatever it reads.
   constexpr bool leaves_one(const lr_symbol &symbol) const noexcept {

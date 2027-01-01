@@ -195,11 +195,10 @@ private:
   /// Whether a production makes a tree of one token.
   constexpr bool wraps(int production) const noexcept {
     const lr_production &one = rules.productions[production];
-    const lr_symbol &symbol = rules.symbols[one.first];
-    const leaves what = room.reductions[production].what;
     return production <= wrap_mask && one.rule != 0 && one.length == 1 &&
-           !has_gaps(production) && !rules.is_rule(symbol.number) &&
-           (what == leaves::tree || (what == leaves::one && symbol.is_dropped));
+           !has_gaps(production) &&
+           !rules.is_rule(rules.symbols[one.first].number) &&
+           room.reductions[production].what == leaves::tree;
   }
   /// Whether a symbol leaves one node in the tree, whatever it reads.
   constexpr bool leaves_one(const lr_symbol &symbol) const noexcept {

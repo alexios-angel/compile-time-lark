@@ -119,12 +119,8 @@ struct lexer_maker : dfa_room {
   /// Adds a terminal that can match here. Some are only here to be ignored.
   constexpr void add_terminal(int terminal, bool is_wanted) noexcept {
     const int list = first_list[terminal];
-    bool goes_on = true;
-    for (int i = first_way[list]; goes_on && i < first_way[list + 1]; ++i) {
-      goes_on = ways[i].to != match_end; // nothing that is empty is a token
-      if (goes_on) {
-        add_place(ways[i].to, is_wanted);
-      }
+    for (int i = first_way[list]; i < first_way[list + 1]; ++i) {
+      add_place(ways[i].to, is_wanted); // No token is empty, so it is a place.
     }
   }
   /// Gives where its row begins in the table.
@@ -408,12 +404,7 @@ private:
       add_way(match_end);
       return arrived;
     case op::loop:
-      // A round that began in this walk has taken nothing, and is the last one.
-      if (me.b == 1 || was_here(i)) {
-        return me.next;
-      }
-      mark(i);
-      return one_or_other(me, me.first, me.next);
+      return me.b == 1 ? me.next : one_or_other(me, me.first, me.next);
     case op::branch:
       return g.code[me.a].next;
     default:
