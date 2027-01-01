@@ -3,6 +3,7 @@
 
 #include "../ctll/utilities.hpp"
 #include "earley.hpp"
+#include "line_marks.hpp"
 #include "node.hpp"
 #include "parse_memory.hpp"
 #ifndef CTPARSING_IN_A_MODULE
@@ -41,26 +42,13 @@ template <std::size_t Length> struct array_memory {
 // What uses a std::vector is a template, so that nobody pays for it who doesn't
 // use it.
 
-/// A mark for each `mark_distance` bytes of a text.
-template <typename Position>
-CTPARSING_CONSTEXPR_VECTOR std::vector<Position>
-marks_of(std::string_view text) {
-  std::vector<Position> marks(text.size() / mark_distance + 1);
-  Position at{};
-  for (std::size_t i = 0; i < marks.size(); ++i) {
-    at = locate(text, i * mark_distance, at);
-    marks[i] = at;
-  }
-  return marks;
-}
-
 /// A tree with its text, both on the heap.
 template <typename Node> struct basic_heap_tree {
   const grammar_view *grammar = nullptr;
   int id = none;
   std::vector<Node> nodes{};
   std::vector<char> text{};
-  std::vector<source_position> marks{};
+  line_marks marks{};
 
   CTPARSING_CONSTEXPR_VECTOR basic_heap_tree() noexcept = default;
   /// A copy of a tree, with all that lies before its root. That is more than
@@ -68,12 +56,10 @@ template <typename Node> struct basic_heap_tree {
   CTPARSING_CONSTEXPR_VECTOR explicit basic_heap_tree(const place &root)
       : grammar(root.grammar), id(root.id),
         nodes(root.nodes, root.nodes + id + 1),
-        text(root.text, root.text + root.nodes[id].end),
-        marks(marks_of<source_position>(
-            std::string_view{text.data(), text.size()})) {}
+        text(root.text, root.text + root.nodes[id].end), marks(text.size()) {}
 
   CTPARSING_CONSTEXPR_VECTOR place where() const noexcept {
-    return {grammar, text.data(), nodes.data(), marks.data(), id};
+    return {grammar, text.data(), nodes.data(), &marks, id};
   }
   CTPARSING_CONSTEXPR_VECTOR basic_heap_tree rooted(int other) && noexcept {
     id = other;
@@ -154,7 +140,7 @@ CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree,
                                                    int start) {
   tree.grammar = &Grammar::view;
   tree.text.assign(text.begin(), text.end());
-  tree.marks = marks_of<source_position>(text);
+  tree.marks = line_marks{text.size()};
   if (start == none) {
     return no_start;
   }

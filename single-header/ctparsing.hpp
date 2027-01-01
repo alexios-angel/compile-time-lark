@@ -8159,6 +8159,121 @@ template <typename Error> [[noreturn]] void fail([[maybe_unused]] Error error) {
 #ifndef CTPARSING__PLACE__HPP
 #define CTPARSING__PLACE__HPP
 
+#ifndef CTPARSING__LINE_MARKS__HPP
+#define CTPARSING__LINE_MARKS__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <new>
+#include <string_view>
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <atomic>
+#endif
+#endif
+
+// The lines and columns of a long text. Counting them from its begin for each
+// node would take the square of its length, and most programs never ask for
+// one. So the first one who asks makes marks for all of the text.
+
+namespace ctparsing::detail {
+
+/// The position of each `mark_distance`-th byte of a text. Several threads may
+/// ask at once.
+class line_marks {
+public:
+  constexpr line_marks() noexcept = default;
+  explicit constexpr line_marks(std::size_t length) noexcept
+      : length_(length) {}
+  /// A copy makes its own ones when somebody asks it.
+  constexpr line_marks(const line_marks &other) noexcept
+      : length_(other.length_) {}
+  CTPARSING_CONSTEXPR_VECTOR line_marks &
+  operator=(const line_marks &other) noexcept {
+    forget();
+    length_ = other.length_;
+    return *this;
+  }
+  CTPARSING_CONSTEXPR_VECTOR ~line_marks() { forget(); }
+
+  /// The line and the column of a byte of the text. In a constant, and without
+  /// memory for marks, this counts all that comes before it.
+  CTPARSING_CONSTEXPR_VECTOR source_position
+  locate(const char *text, std::size_t at) const noexcept {
+    source_position from{};
+    if (!is_constant_evaluated() && at >= mark_distance && at <= length_) {
+      const source_position *const known = load();
+      const source_position *const all = known != nullptr ? known : make(text);
+      from = all != nullptr ? all[at / mark_distance] : from;
+    }
+    return ctparsing::locate(std::string_view{text, at}, at, from);
+  }
+
+private:
+  static constexpr std::size_t mark_distance = 256;
+  std::size_t length_ = 0;
+
+  /// Gives nullptr if there is no memory.
+  const source_position *make(const char *text) const noexcept {
+    const std::size_t count = length_ / mark_distance + 1;
+    source_position *const all = new (std::nothrow) source_position[count];
+    for (std::size_t i = 1; all != nullptr && i < count; ++i) {
+      const std::size_t at = i * mark_distance;
+      all[i] = ctparsing::locate(std::string_view{text, at}, at, all[i - 1]);
+    }
+    const source_position *const first = keep(all);
+    if (first != all) {
+      delete[] all; // another thread was quicker
+    }
+    return first;
+  }
+
+  CTPARSING_CONSTEXPR_VECTOR void forget() noexcept {
+    if (!is_constant_evaluated()) {
+      delete[] load();
+      store(nullptr);
+    }
+  }
+
+#if defined(_MSC_VER) && !defined(__clang__)
+  // The others have builtins for this, and read <atomic> for a long time.
+  mutable std::atomic<const source_position *> marks_{nullptr};
+
+  const source_position *load() const noexcept {
+    return marks_.load(std::memory_order_acquire);
+  }
+  void store(const source_position *marks) const noexcept {
+    marks_.store(marks, std::memory_order_release);
+  }
+  const source_position *keep(const source_position *marks) const noexcept {
+    const source_position *first = nullptr;
+    return marks_.compare_exchange_strong(first, marks,
+                                          std::memory_order_acq_rel)
+               ? marks
+               : first;
+  }
+#else
+  mutable const source_position *marks_ = nullptr;
+
+  const source_position *load() const noexcept {
+    return __atomic_load_n(&marks_, __ATOMIC_ACQUIRE);
+  }
+  void store(const source_position *marks) const noexcept {
+    __atomic_store_n(&marks_, marks, __ATOMIC_RELEASE);
+  }
+  /// Keeps these marks if there are none yet. Gives those that are kept.
+  const source_position *keep(const source_position *marks) const noexcept {
+    const source_position *first = nullptr;
+    return __atomic_compare_exchange_n(&marks_, &first, marks, false,
+                                       __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)
+               ? marks
+               : first;
+  }
+#endif
+};
+
+} // namespace ctparsing::detail
+
+#endif
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
@@ -8169,16 +8284,12 @@ template <typename Error> [[noreturn]] void fail([[maybe_unused]] Error error) {
 
 namespace ctparsing::detail {
 
-/// How many bytes lie between two marks. Each mark knows its line and column,
-/// so that nobody has to count them from the begin of a long text.
-inline constexpr std::size_t mark_distance = 256;
-
 /// A node of a tree, and what it takes to tell all about it.
 struct place {
   const grammar_view *grammar;
   const char *text;
   const stored_node *nodes;
-  const source_position *marks; ///< of the text, or none
+  const line_marks *marks; ///< of the text, or none
   int id;
 
   constexpr const place &where() const noexcept { return *this; }
@@ -8219,9 +8330,8 @@ struct place {
   /// The line and the column of a byte of the text.
   constexpr source_position locate(int byte) const noexcept {
     const auto at = static_cast<std::size_t>(byte);
-    return ctparsing::locate(std::string_view{text, at}, at,
-                             marks == nullptr ? source_position{}
-                                              : marks[at / mark_distance]);
+    return marks == nullptr ? ctparsing::locate(std::string_view{text, at}, at)
+                            : marks->locate(text, at);
   }
 };
 
@@ -9030,26 +9140,13 @@ template <std::size_t Length> struct array_memory {
 // What uses a std::vector is a template, so that nobody pays for it who doesn't
 // use it.
 
-/// A mark for each `mark_distance` bytes of a text.
-template <typename Position>
-CTPARSING_CONSTEXPR_VECTOR std::vector<Position>
-marks_of(std::string_view text) {
-  std::vector<Position> marks(text.size() / mark_distance + 1);
-  Position at{};
-  for (std::size_t i = 0; i < marks.size(); ++i) {
-    at = locate(text, i * mark_distance, at);
-    marks[i] = at;
-  }
-  return marks;
-}
-
 /// A tree with its text, both on the heap.
 template <typename Node> struct basic_heap_tree {
   const grammar_view *grammar = nullptr;
   int id = none;
   std::vector<Node> nodes{};
   std::vector<char> text{};
-  std::vector<source_position> marks{};
+  line_marks marks{};
 
   CTPARSING_CONSTEXPR_VECTOR basic_heap_tree() noexcept = default;
   /// A copy of a tree, with all that lies before its root. That is more than
@@ -9057,12 +9154,10 @@ template <typename Node> struct basic_heap_tree {
   CTPARSING_CONSTEXPR_VECTOR explicit basic_heap_tree(const place &root)
       : grammar(root.grammar), id(root.id),
         nodes(root.nodes, root.nodes + id + 1),
-        text(root.text, root.text + root.nodes[id].end),
-        marks(marks_of<source_position>(
-            std::string_view{text.data(), text.size()})) {}
+        text(root.text, root.text + root.nodes[id].end), marks(text.size()) {}
 
   CTPARSING_CONSTEXPR_VECTOR place where() const noexcept {
-    return {grammar, text.data(), nodes.data(), marks.data(), id};
+    return {grammar, text.data(), nodes.data(), &marks, id};
   }
   CTPARSING_CONSTEXPR_VECTOR basic_heap_tree rooted(int other) && noexcept {
     id = other;
@@ -9143,7 +9238,7 @@ CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree,
                                                    int start) {
   tree.grammar = &Grammar::view;
   tree.text.assign(text.begin(), text.end());
-  tree.marks = marks_of<source_position>(text);
+  tree.marks = line_marks{text.size()};
   if (start == none) {
     return no_start;
   }

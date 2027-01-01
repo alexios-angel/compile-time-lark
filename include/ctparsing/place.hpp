@@ -1,6 +1,7 @@
 #ifndef CTPARSING__PLACE__HPP
 #define CTPARSING__PLACE__HPP
 
+#include "line_marks.hpp"
 #include "output.hpp"
 #include "position.hpp"
 #include "tree_builder.hpp"
@@ -14,16 +15,12 @@
 
 namespace ctparsing::detail {
 
-/// How many bytes lie between two marks. Each mark knows its line and column,
-/// so that nobody has to count them from the begin of a long text.
-inline constexpr std::size_t mark_distance = 256;
-
 /// A node of a tree, and what it takes to tell all about it.
 struct place {
   const grammar_view *grammar;
   const char *text;
   const stored_node *nodes;
-  const source_position *marks; ///< of the text, or none
+  const line_marks *marks; ///< of the text, or none
   int id;
 
   constexpr const place &where() const noexcept { return *this; }
@@ -64,9 +61,8 @@ struct place {
   /// The line and the column of a byte of the text.
   constexpr source_position locate(int byte) const noexcept {
     const auto at = static_cast<std::size_t>(byte);
-    return ctparsing::locate(std::string_view{text, at}, at,
-                             marks == nullptr ? source_position{}
-                                              : marks[at / mark_distance]);
+    return marks == nullptr ? ctparsing::locate(std::string_view{text, at}, at)
+                            : marks->locate(text, at);
   }
 };
 

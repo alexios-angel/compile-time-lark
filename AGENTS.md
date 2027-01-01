@@ -22,9 +22,10 @@
 
 - `include/ctparsing.hpp`: what users call. Everything under `ctparsing::detail` may change.
 - `include/ctparsing/lark.hpp`: the parser as an object. `node.hpp` has the trees that it gives, and
-  `place.hpp` walks through their nodes, without recursion and without memory. `parse_tree.hpp` has
-  those that own their text, and `unexpected.hpp` what becomes of a wrong one. The names are those of
-  Python's lark, and what has a name there does the same here.
+  `place.hpp` walks through their nodes, without recursion and without memory. `line_marks.hpp` knows
+  the lines of a long text. `parse_tree.hpp` has the trees that own their text, and `unexpected.hpp`
+  what becomes of a wrong one. The names are those of Python's lark, and what has a name there does
+  the same here.
 - `include/ctparsing/transformer.hpp` makes something else of a tree, and `numbers.hpp` numbers of texts.
 - `include/ctparsing/static_parse.hpp` makes the tables of a grammar and the tree of a text, each once.
 - `include/ctparsing/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and
