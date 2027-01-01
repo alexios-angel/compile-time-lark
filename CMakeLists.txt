@@ -6,7 +6,7 @@ endif()
 project(
   ctparsing
   VERSION 0.1.0
-  DESCRIPTION "Lark grammars that the compiler reads, checks and parses text with"
+  DESCRIPTION "Turns your grammar into a parser while your program compiles"
   HOMEPAGE_URL "https://github.com/alexios-angel/compile-time-parsing"
   LANGUAGES CXX)
 

@@ -10,7 +10,7 @@ class CtparsingConan(ConanFile):
     url = "https://github.com/alexios-angel/compile-time-parsing"
     homepage = "https://github.com/alexios-angel/compile-time-parsing"
     author = "Alexios Angel"
-    description = "Lark grammars that the compiler reads, checks and parses text with"
+    description = "Turns your grammar into a parser while your program compiles"
     topics = ("parser", "lark", "earley", "constexpr", "compile-time", "header-only")
     package_type = "header-library"
     exports_sources = "include/*", "LICENSE", "NOTICE"
