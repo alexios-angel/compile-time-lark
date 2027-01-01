@@ -39,6 +39,9 @@ Checks:
   - '-readability-use-anyofallof'
   - '-readability-use-std-min-max'
 
+  # clang-format puts no comma behind the last element.
+  - '-readability-trailing-comma'
+
   # A syntax tree is a tree, and a function that walks through a tree calls itself.
   - '-misc-no-recursion'
 
@@ -67,3 +70,4 @@ CheckOptions:
   readability-identifier-naming.DefaultCase: lower_case
   readability-identifier-naming.TemplateParameterCase: aNy_CasE
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.PrivateMemberSuffix: '_'
