@@ -21,7 +21,7 @@
 ## Where things are
 
 - `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
-- `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `node.hpp`, and
+- `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and
   `regex_reader.hpp` its regexes. `common.hpp` has the terminals that `%import common.NAME` brings.
 - `include/ctlark/compile.hpp` makes the tables of `grammar.hpp` from these nodes, with a name from
   `names.hpp` for each terminal that has none, and `program_maker.hpp` a program (`program.hpp`) of

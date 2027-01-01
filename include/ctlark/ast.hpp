@@ -1,5 +1,5 @@
-#ifndef CTLARK__NODE__HPP
-#define CTLARK__NODE__HPP
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
 
 #include "program.hpp"
 #ifndef CTLARK_IN_A_MODULE

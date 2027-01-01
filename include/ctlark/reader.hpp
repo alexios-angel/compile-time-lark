@@ -1,9 +1,9 @@
 #ifndef CTLARK__READER__HPP
 #define CTLARK__READER__HPP
 
+#include "ast.hpp"
 #include "common.hpp"
 #include "cursor.hpp"
-#include "node.hpp"
 #include "regex_reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>

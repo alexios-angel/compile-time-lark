@@ -1,9 +1,9 @@
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
+#include "ast.hpp"
 #include "grammar.hpp"
 #include "names.hpp"
-#include "node.hpp"
 #include "program_maker.hpp"
 #include "reader.hpp"
 #ifndef CTLARK_IN_A_MODULE

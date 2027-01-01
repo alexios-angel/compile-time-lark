@@ -1,8 +1,8 @@
 #ifndef CTLARK__PROGRAM_MAKER__HPP
 #define CTLARK__PROGRAM_MAKER__HPP
 
+#include "ast.hpp"
 #include "grammar.hpp"
-#include "node.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <string_view>

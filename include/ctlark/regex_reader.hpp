@@ -1,11 +1,11 @@
 #ifndef CTLARK__REGEX_READER__HPP
 #define CTLARK__REGEX_READER__HPP
 
+#include "ast.hpp"
 #include "cursor.hpp"
-#include "node.hpp"
 #include "program.hpp"
 
-// Reads a regex of a grammar into the nodes of node.hpp. The syntax is that of
+// Reads a regex of a grammar into the nodes of ast.hpp. The syntax is that of
 // Python's re, because lark gives its regexes to that. The text is what is left
 // once lark has evaluated \n, \x41 and their like. An ordinary
 // recursive-descent parser:
