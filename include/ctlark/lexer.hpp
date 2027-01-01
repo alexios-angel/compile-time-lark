@@ -13,9 +13,9 @@
 // a key has to come and a keyword where a value has to, as with lark's
 // contextual lexer.
 //
-// It tries them one after the other. The longest match wins, and among equal
-// ones the one that the rules want, then the one with the highest priority,
-// then a text before a regex, then the one that was defined first.
+// It tries them one after the other. The one with the highest priority wins,
+// then the longest match. Among equal ones it is the one that the rules want,
+// then a text before a regex, then the one that the grammar names first.
 
 namespace ctlark::detail {
 
@@ -45,29 +45,33 @@ template <typename GT, std::size_t M> struct lexer {
   }
 
 private:
-  /// Tries a terminal if it can begin with this byte.
+  /// Tries a terminal if it can begin with this byte and isn't behind already.
   template <typename Chart>
   constexpr void match(const Chart &chart, int terminal, int at,
                        int byte) noexcept {
     const csym &symbol = g.syms[terminal];
-    if (!symbol.can_begin(byte)) {
+    if (!symbol.can_begin(byte) ||
+        (best != none && symbol.prio < g.syms[best].prio)) {
       return;
     }
     const int read = matcher.match(symbol.program, at) - at;
-    if (read > length ||
-        (read > 0 && read == length && is_preferred(chart, terminal, best))) {
+    if (read > 0 && is_better(chart, terminal, read)) {
       best = terminal;
       length = read;
     }
   }
 
   template <typename Chart>
-  constexpr bool is_preferred(const Chart &chart, int a, int b) const noexcept {
+  constexpr bool is_better(const Chart &chart, int a, int read) const noexcept {
+    const int b = best;
+    if (b == none || g.syms[a].prio != g.syms[b].prio) {
+      return true; // it would not have been tried with a lower priority
+    }
+    if (read != length) {
+      return read > length;
+    }
     if (chart.is_wanted(a) != chart.is_wanted(b)) {
       return chart.is_wanted(a);
-    }
-    if (g.syms[a].prio != g.syms[b].prio) {
-      return g.syms[a].prio > g.syms[b].prio;
     }
     const bool a_is_text = g.syms[a].lit_off >= 0;
     if (a_is_text != (g.syms[b].lit_off >= 0)) {

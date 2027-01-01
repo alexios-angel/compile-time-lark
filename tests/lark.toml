@@ -182,6 +182,7 @@ about = "ranges and looks that can't be"
 define = ['''/[b-a]/''', '''/[\w-a]/''', '''/[a-\w]/''', '''"b".."a"''', '''"ab".."c"''', '''"a"i.."c"''', '''/(?<=a+)b/''', '''/(?<=ab|c)b/''', '''/(?<!a?)b/''', '''"a"~3..2''', '''""''', '''//''']
 
 # What tree does lark make of each text, if any? `start` is the start rule, which is "start" if it isn't given.
+# With `lexer = "dynamic"` it is the tree of lark's default parser, which tries all terminals that match.
 
 [[trees]]
 about = "a literal is dropped, the same terminal by its name is kept"
@@ -349,6 +350,27 @@ HEX.2: /[a-f]{2}/
 WORD: /[a-z]{2}/
 '''
 texts = ["ab", "zz", "abzzcd"]
+
+[[trees]]
+about = "a priority counts more than the length"
+grammar = '''
+start: (NAME | LET | B | AB)+
+LET.2: "let"
+NAME: /[a-z]+/
+B.1: /B/
+AB: /BA/
+'''
+texts = ["lets", "slet", "BA", "BB"]
+
+[[trees]]
+about = "the priority of what is ignored"
+grammar = '''
+start: WORD*
+WORD: /[a-z#]+/
+COMMENT.2: /#[a-z]*/
+%ignore COMMENT
+'''
+texts = ["#ab", "a#b", "#a#b"]
 
 [[trees]]
 about = "a negative priority"
@@ -604,6 +626,15 @@ start: INT WORD
 %import common.INT -> INT
 '''
 texts = ["1a"]
+
+[[trees]]
+about = "what a rule wants is not ignored, as with lark's default parser"
+lexer = "dynamic"
+grammar = '''
+!start: "a" /[ x]/ "b"
+%ignore " "
+'''
+texts = ["a b", "a  b", "axb", "ab"]
 
 # Grammars that lark refuses. They have no texts.
 

@@ -97,12 +97,14 @@ def shown(node: object) -> str:
     return f"Tree({node.data}, [{', '.join(map(shown, node.children))}])"
 
 
-def parsers_of(grammar: str, start: str) -> list[Lark]:
+def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
     """The lexer of ctlark knows what the parser expects, which only LALR has in lark. Earley reads what LALR can't."""
     options = {"start": start, "maybe_placeholders": False}
+    if lexer == "dynamic":
+        return [Lark(grammar, parser="earley", lexer=lexer, **options)]
     earley = Lark(grammar, parser="earley", lexer="basic", **options)
     try:
-        return [Lark(grammar, parser="lalr", lexer="contextual", **options), earley]
+        return [Lark(grammar, parser="lalr", lexer=lexer, **options), earley]
     except LarkError as error:
         if "collision" not in str(error):
             raise
@@ -134,7 +136,7 @@ def tree(number: int, question: dict) -> str:
     name = f"grammar_{number}"
     test = f"\n// {about}\n{declared(name, grammar)}"
     try:
-        parsers = parsers_of(grammar, start)
+        parsers = parsers_of(grammar, start, question.get("lexer", "contextual"))
     except LarkError as error:
         if "texts" in question:
             sys.exit(f"lark refuses this grammar: {about}\n{error}")

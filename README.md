@@ -78,8 +78,8 @@ Four layers, each feeding the next, all during compilation:
 
 3. **The input is lexed and parsed as values**
    ([`earley.hpp`](include/ctlark/earley.hpp)): of the terminals that
-   can come next, the longest match wins, `%ignore`d terminals are dropped,
-   and an Earley parser with the Aycock-Horspool nullable fix
+   can come next, the one with the highest priority wins, then the
+   longest match. `%ignore`d terminals are dropped, and an Earley parser with the Aycock-Horspool nullable fix
    recognizes the token stream — every CFG, left recursion included.
    One derivation is extracted deterministically and shaped by lark's
    rules.
@@ -136,7 +136,7 @@ above a million.
 - ambiguous grammars yield one deterministic derivation (first-listed alternative, longest-first splits) instead of a forest
 - `[x]` is plain `x?` (no `maybe_placeholders`)
 - rule priorities are parsed but not used
-- of the terminals that can come next, the longest match wins; lark takes the first that matches, in an order that it makes of their priorities and lengths
+- of the terminals that can come next, the one with the highest priority wins, then the longest match, then a literal, then the one that the grammar names first. lark's LALR parser takes the first that matches, in an order that it makes of their priorities and lengths. Its Earley parser tries them all
 - lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctlark refuses that and asks for `/(?:a|b)/ "c"`
 - a regex can ask for a group by its number, which lark's own numbering breaks in Python
 

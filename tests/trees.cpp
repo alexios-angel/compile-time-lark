@@ -259,127 +259,158 @@ CHECK(ctlark::parse<grammar_17, text_17_1>().repr() == "Tree(start, [Token(WORD,
 static constexpr ctll::fixed_string text_17_2 = "abzzcd";
 CHECK(ctlark::parse<grammar_17, text_17_2>().repr() == "Tree(start, [Token(HEX, 'ab'), Token(WORD, 'zz'), Token(HEX, 'cd')])");
 
-// a negative priority
+// a priority counts more than the length
 static constexpr ctll::fixed_string grammar_18 =
+    "start: (NAME | LET | B | AB)+\n"
+    "LET.2: \"let\"\n"
+    "NAME: /[a-z]+/\n"
+    "B.1: /B/\n"
+    "AB: /BA/\n";
+CHECK(ctlark::grammar_valid<grammar_18>);
+static constexpr ctll::fixed_string text_18_0 = "lets";
+CHECK(ctlark::parse<grammar_18, text_18_0>().repr() == "Tree(start, [Token(LET, 'let'), Token(NAME, 's')])");
+static constexpr ctll::fixed_string text_18_1 = "slet";
+CHECK(ctlark::parse<grammar_18, text_18_1>().repr() == "Tree(start, [Token(NAME, 'slet')])");
+static constexpr ctll::fixed_string text_18_2 = "BA";
+CHECK(!ctlark::is_valid<grammar_18, text_18_2>);
+static constexpr ctll::fixed_string text_18_3 = "BB";
+CHECK(ctlark::parse<grammar_18, text_18_3>().repr() == "Tree(start, [Token(B, 'B'), Token(B, 'B')])");
+
+// the priority of what is ignored
+static constexpr ctll::fixed_string grammar_19 =
+    "start: WORD*\n"
+    "WORD: /[a-z#]+/\n"
+    "COMMENT.2: /#[a-z]*/\n"
+    "%ignore COMMENT\n";
+CHECK(ctlark::grammar_valid<grammar_19>);
+static constexpr ctll::fixed_string text_19_0 = "#ab";
+CHECK(ctlark::parse<grammar_19, text_19_0>().repr() == "Tree(start, [])");
+static constexpr ctll::fixed_string text_19_1 = "a#b";
+CHECK(ctlark::parse<grammar_19, text_19_1>().repr() == "Tree(start, [Token(WORD, 'a#b')])");
+static constexpr ctll::fixed_string text_19_2 = "#a#b";
+CHECK(ctlark::parse<grammar_19, text_19_2>().repr() == "Tree(start, [])");
+
+// a negative priority
+static constexpr ctll::fixed_string grammar_20 =
     "start: (ANY | X)+\n"
     "ANY.-1: /./\n"
     "X: /x/\n";
-CHECK(ctlark::grammar_valid<grammar_18>);
-static constexpr ctll::fixed_string text_18_0 = "xax";
-CHECK(ctlark::parse<grammar_18, text_18_0>().repr() == "Tree(start, [Token(X, 'x'), Token(ANY, 'a'), Token(X, 'x')])");
+CHECK(ctlark::grammar_valid<grammar_20>);
+static constexpr ctll::fixed_string text_20_0 = "xax";
+CHECK(ctlark::parse<grammar_20, text_20_0>().repr() == "Tree(start, [Token(X, 'x'), Token(ANY, 'a'), Token(X, 'x')])");
 
 // the lexer knows what the parser expects
-static constexpr ctll::fixed_string grammar_19 =
+static constexpr ctll::fixed_string grammar_21 =
     "start: pair (\",\" pair)*\n"
     "pair: KEY \"=\" VALUE\n"
     "KEY: /[a-z]+/\n"
     "VALUE: /[a-z0-9]+/\n"
     "%ignore /\\s+/\n";
-CHECK(ctlark::grammar_valid<grammar_19>);
-static constexpr ctll::fixed_string text_19_0 = "a=b";
-CHECK(ctlark::parse<grammar_19, text_19_0>().repr() == "Tree(start, [Tree(pair, [Token(KEY, 'a'), Token(VALUE, 'b')])])");
-static constexpr ctll::fixed_string text_19_1 = "a=1, bc = d2";
-CHECK(ctlark::parse<grammar_19, text_19_1>().repr() == "Tree(start, [Tree(pair, [Token(KEY, 'a'), Token(VALUE, '1')]), Tree(pair, [Token(KEY, 'bc'), Token(VALUE, 'd2')])])");
-static constexpr ctll::fixed_string text_19_2 = "1=a";
-CHECK(!ctlark::is_valid<grammar_19, text_19_2>);
-static constexpr ctll::fixed_string text_19_3 = "a=b,";
-CHECK(!ctlark::is_valid<grammar_19, text_19_3>);
+CHECK(ctlark::grammar_valid<grammar_21>);
+static constexpr ctll::fixed_string text_21_0 = "a=b";
+CHECK(ctlark::parse<grammar_21, text_21_0>().repr() == "Tree(start, [Tree(pair, [Token(KEY, 'a'), Token(VALUE, 'b')])])");
+static constexpr ctll::fixed_string text_21_1 = "a=1, bc = d2";
+CHECK(ctlark::parse<grammar_21, text_21_1>().repr() == "Tree(start, [Tree(pair, [Token(KEY, 'a'), Token(VALUE, '1')]), Tree(pair, [Token(KEY, 'bc'), Token(VALUE, 'd2')])])");
+static constexpr ctll::fixed_string text_21_2 = "1=a";
+CHECK(!ctlark::is_valid<grammar_21, text_21_2>);
+static constexpr ctll::fixed_string text_21_3 = "a=b,";
+CHECK(!ctlark::is_valid<grammar_21, text_21_3>);
 
 // flags of literals and regexes
-static constexpr ctll::fixed_string grammar_20 =
+static constexpr ctll::fixed_string grammar_22 =
     "start: A B C D\n"
     "A: \"sel\"i\n"
     "B: /[a-c]x/i\n"
     "C: /./s\n"
     "D: /[^q]/i\n";
-CHECK(ctlark::grammar_valid<grammar_20>);
-static constexpr ctll::fixed_string text_20_0 = "SeLbX\nr";
-CHECK(ctlark::parse<grammar_20, text_20_0>().repr() == "Tree(start, [Token(A, 'SeL'), Token(B, 'bX'), Token(C, '\n'), Token(D, 'r')])");
-static constexpr ctll::fixed_string text_20_1 = "selAx.R";
-CHECK(ctlark::parse<grammar_20, text_20_1>().repr() == "Tree(start, [Token(A, 'sel'), Token(B, 'Ax'), Token(C, '.'), Token(D, 'R')])");
-static constexpr ctll::fixed_string text_20_2 = "selaxzQ";
-CHECK(!ctlark::is_valid<grammar_20, text_20_2>);
-static constexpr ctll::fixed_string text_20_3 = "selaxzq";
-CHECK(!ctlark::is_valid<grammar_20, text_20_3>);
+CHECK(ctlark::grammar_valid<grammar_22>);
+static constexpr ctll::fixed_string text_22_0 = "SeLbX\nr";
+CHECK(ctlark::parse<grammar_22, text_22_0>().repr() == "Tree(start, [Token(A, 'SeL'), Token(B, 'bX'), Token(C, '\n'), Token(D, 'r')])");
+static constexpr ctll::fixed_string text_22_1 = "selAx.R";
+CHECK(ctlark::parse<grammar_22, text_22_1>().repr() == "Tree(start, [Token(A, 'sel'), Token(B, 'Ax'), Token(C, '.'), Token(D, 'R')])");
+static constexpr ctll::fixed_string text_22_2 = "selaxzQ";
+CHECK(!ctlark::is_valid<grammar_22, text_22_2>);
+static constexpr ctll::fixed_string text_22_3 = "selaxzq";
+CHECK(!ctlark::is_valid<grammar_22, text_22_3>);
 
 // classes, escapes and counts in regexes
-static constexpr ctll::fixed_string grammar_21 =
+static constexpr ctll::fixed_string grammar_23 =
     "start: A B C D E\n"
     "A: /[\\w-]{2}/\n"
     "B: /[^\\s\\]a-c]/\n"
     "C: /[]x]/\n"
     "D: /\\x41\\.\\//\n"
     "E: /(\?:0|[1-9]\\d*){1,}/\n";
-CHECK(ctlark::grammar_valid<grammar_21>);
-static constexpr ctll::fixed_string text_21_0 = "a-d]A./10";
-CHECK(ctlark::parse<grammar_21, text_21_0>().repr() == "Tree(start, [Token(A, 'a-'), Token(B, 'd'), Token(C, ']'), Token(D, 'A./'), Token(E, '10')])");
-static constexpr ctll::fixed_string text_21_1 = "_9d]A./0";
-CHECK(ctlark::parse<grammar_21, text_21_1>().repr() == "Tree(start, [Token(A, '_9'), Token(B, 'd'), Token(C, ']'), Token(D, 'A./'), Token(E, '0')])");
-static constexpr ctll::fixed_string text_21_2 = "a-a]A./1";
-CHECK(!ctlark::is_valid<grammar_21, text_21_2>);
-static constexpr ctll::fixed_string text_21_3 = "a-dxA./";
-CHECK(!ctlark::is_valid<grammar_21, text_21_3>);
+CHECK(ctlark::grammar_valid<grammar_23>);
+static constexpr ctll::fixed_string text_23_0 = "a-d]A./10";
+CHECK(ctlark::parse<grammar_23, text_23_0>().repr() == "Tree(start, [Token(A, 'a-'), Token(B, 'd'), Token(C, ']'), Token(D, 'A./'), Token(E, '10')])");
+static constexpr ctll::fixed_string text_23_1 = "_9d]A./0";
+CHECK(ctlark::parse<grammar_23, text_23_1>().repr() == "Tree(start, [Token(A, '_9'), Token(B, 'd'), Token(C, ']'), Token(D, 'A./'), Token(E, '0')])");
+static constexpr ctll::fixed_string text_23_2 = "a-a]A./1";
+CHECK(!ctlark::is_valid<grammar_23, text_23_2>);
+static constexpr ctll::fixed_string text_23_3 = "a-dxA./";
+CHECK(!ctlark::is_valid<grammar_23, text_23_3>);
 
 // lookahead in a regex
-static constexpr ctll::fixed_string grammar_22 =
+static constexpr ctll::fixed_string grammar_24 =
     "start: (A | B)+\n"
     "A: /a(\?=b)/\n"
     "B: /[ab](\?!b)/\n";
-CHECK(ctlark::grammar_valid<grammar_22>);
-static constexpr ctll::fixed_string text_22_0 = "ab";
-CHECK(ctlark::parse<grammar_22, text_22_0>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
-static constexpr ctll::fixed_string text_22_1 = "aab";
-CHECK(ctlark::parse<grammar_22, text_22_1>().repr() == "Tree(start, [Token(B, 'a'), Token(A, 'a'), Token(B, 'b')])");
-static constexpr ctll::fixed_string text_22_2 = "ba";
-CHECK(ctlark::parse<grammar_22, text_22_2>().repr() == "Tree(start, [Token(B, 'b'), Token(B, 'a')])");
-static constexpr ctll::fixed_string text_22_3 = "bb";
-CHECK(!ctlark::is_valid<grammar_22, text_22_3>);
+CHECK(ctlark::grammar_valid<grammar_24>);
+static constexpr ctll::fixed_string text_24_0 = "ab";
+CHECK(ctlark::parse<grammar_24, text_24_0>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_24_1 = "aab";
+CHECK(ctlark::parse<grammar_24, text_24_1>().repr() == "Tree(start, [Token(B, 'a'), Token(A, 'a'), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_24_2 = "ba";
+CHECK(ctlark::parse<grammar_24, text_24_2>().repr() == "Tree(start, [Token(B, 'b'), Token(B, 'a')])");
+static constexpr ctll::fixed_string text_24_3 = "bb";
+CHECK(!ctlark::is_valid<grammar_24, text_24_3>);
 
 // alternatives of a terminal, and terminals inside terminals
-static constexpr ctll::fixed_string grammar_23 =
+static constexpr ctll::fixed_string grammar_25 =
     "start: NUM+\n"
     "NUM: SIGN\? DIGITS (\".\" DIGITS)\? | \"inf\"\n"
     "SIGN: \"+\" | \"-\"\n"
     "DIGITS: D+\n"
     "D: \"0\"..\"9\"\n"
     "%ignore \" \"\n";
-CHECK(ctlark::grammar_valid<grammar_23>);
-static constexpr ctll::fixed_string text_23_0 = "1 -2.5 inf";
-CHECK(ctlark::parse<grammar_23, text_23_0>().repr() == "Tree(start, [Token(NUM, '1'), Token(NUM, '-2.5'), Token(NUM, 'inf')])");
-static constexpr ctll::fixed_string text_23_1 = "+";
-CHECK(!ctlark::is_valid<grammar_23, text_23_1>);
-static constexpr ctll::fixed_string text_23_2 = "3.";
-CHECK(!ctlark::is_valid<grammar_23, text_23_2>);
+CHECK(ctlark::grammar_valid<grammar_25>);
+static constexpr ctll::fixed_string text_25_0 = "1 -2.5 inf";
+CHECK(ctlark::parse<grammar_25, text_25_0>().repr() == "Tree(start, [Token(NUM, '1'), Token(NUM, '-2.5'), Token(NUM, 'inf')])");
+static constexpr ctll::fixed_string text_25_1 = "+";
+CHECK(!ctlark::is_valid<grammar_25, text_25_1>);
+static constexpr ctll::fixed_string text_25_2 = "3.";
+CHECK(!ctlark::is_valid<grammar_25, text_25_2>);
 
 // the imported terminals
-static constexpr ctll::fixed_string grammar_24 =
+static constexpr ctll::fixed_string grammar_26 =
     "start: (INT \"i\" | SIGNED_FLOAT \"f\" | ESCAPED_STRING | CNAME \";\" | HEXDIGIT \"h\")+\n"
     "%import common (INT, SIGNED_FLOAT, ESCAPED_STRING, CNAME, HEXDIGIT, WS, CPP_COMMENT, C_COMMENT)\n"
     "%ignore WS\n"
     "%ignore CPP_COMMENT\n"
     "%ignore C_COMMENT\n";
-CHECK(ctlark::grammar_valid<grammar_24>);
-static constexpr ctll::fixed_string text_24_0 = "12i -1.5e3f \"a\\\"b\" _x1;";
-CHECK(ctlark::parse<grammar_24, text_24_0>().repr() == "Tree(start, [Token(INT, '12'), Token(SIGNED_FLOAT, '-1.5e3'), Token(ESCAPED_STRING, '\"a\\\\\"b\"'), Token(CNAME, '_x1')])");
-static constexpr ctll::fixed_string text_24_1 = "1i // x\n /* * **/ 2i";
-CHECK(ctlark::parse<grammar_24, text_24_1>().repr() == "Tree(start, [Token(INT, '1'), Token(INT, '2')])");
-static constexpr ctll::fixed_string text_24_2 = "\"a";
-CHECK(!ctlark::is_valid<grammar_24, text_24_2>);
-static constexpr ctll::fixed_string text_24_3 = "1.f";
-CHECK(ctlark::parse<grammar_24, text_24_3>().repr() == "Tree(start, [Token(SIGNED_FLOAT, '1.')])");
+CHECK(ctlark::grammar_valid<grammar_26>);
+static constexpr ctll::fixed_string text_26_0 = "12i -1.5e3f \"a\\\"b\" _x1;";
+CHECK(ctlark::parse<grammar_26, text_26_0>().repr() == "Tree(start, [Token(INT, '12'), Token(SIGNED_FLOAT, '-1.5e3'), Token(ESCAPED_STRING, '\"a\\\\\"b\"'), Token(CNAME, '_x1')])");
+static constexpr ctll::fixed_string text_26_1 = "1i // x\n /* * **/ 2i";
+CHECK(ctlark::parse<grammar_26, text_26_1>().repr() == "Tree(start, [Token(INT, '1'), Token(INT, '2')])");
+static constexpr ctll::fixed_string text_26_2 = "\"a";
+CHECK(!ctlark::is_valid<grammar_26, text_26_2>);
+static constexpr ctll::fixed_string text_26_3 = "1.f";
+CHECK(ctlark::parse<grammar_26, text_26_3>().repr() == "Tree(start, [Token(SIGNED_FLOAT, '1.')])");
 
 // blank space is what lark says it is
-static constexpr ctll::fixed_string grammar_25 =
+static constexpr ctll::fixed_string grammar_27 =
     "start: \"a\" WS \"a\"\n"
     "%import common.WS\n";
-CHECK(ctlark::grammar_valid<grammar_25>);
-static constexpr ctll::fixed_string text_25_0 = "a \011\015\n\014a";
-CHECK(ctlark::parse<grammar_25, text_25_0>().repr() == "Tree(start, [Token(WS, ' \011\015\n\014')])");
-static constexpr ctll::fixed_string text_25_1 = "a\013a";
-CHECK(!ctlark::is_valid<grammar_25, text_25_1>);
+CHECK(ctlark::grammar_valid<grammar_27>);
+static constexpr ctll::fixed_string text_27_0 = "a \011\015\n\014a";
+CHECK(ctlark::parse<grammar_27, text_27_0>().repr() == "Tree(start, [Token(WS, ' \011\015\n\014')])");
+static constexpr ctll::fixed_string text_27_1 = "a\013a";
+CHECK(!ctlark::is_valid<grammar_27, text_27_1>);
 
 // lines, comments and continuations in the grammar
-static constexpr ctll::fixed_string grammar_26 =
+static constexpr ctll::fixed_string grammar_28 =
     "# a comment, as lark also writes it\n"
     "\n"
     "start: A   // the first one\n"
@@ -388,26 +419,26 @@ static constexpr ctll::fixed_string grammar_26 =
     "A: \"a\"\n"
     "B: \"b\"\n"
     "C: \"c\"";
-CHECK(ctlark::grammar_valid<grammar_26>);
-static constexpr ctll::fixed_string text_26_0 = "a";
-CHECK(ctlark::parse<grammar_26, text_26_0>().repr() == "Tree(start, [Token(A, 'a')])");
-static constexpr ctll::fixed_string text_26_1 = "bc";
-CHECK(ctlark::parse<grammar_26, text_26_1>().repr() == "Tree(start, [Token(B, 'b'), Token(C, 'c')])");
+CHECK(ctlark::grammar_valid<grammar_28>);
+static constexpr ctll::fixed_string text_28_0 = "a";
+CHECK(ctlark::parse<grammar_28, text_28_0>().repr() == "Tree(start, [Token(A, 'a')])");
+static constexpr ctll::fixed_string text_28_1 = "bc";
+CHECK(ctlark::parse<grammar_28, text_28_1>().repr() == "Tree(start, [Token(B, 'b'), Token(C, 'c')])");
 
 // an alternative that is empty
-static constexpr ctll::fixed_string grammar_27 =
+static constexpr ctll::fixed_string grammar_29 =
     "start: | A\n"
     "A: \"a\"\n";
-CHECK(ctlark::grammar_valid<grammar_27>);
-static constexpr ctll::fixed_string text_27_0 = "";
-CHECK(ctlark::parse<grammar_27, text_27_0>().repr() == "Tree(start, [])");
-static constexpr ctll::fixed_string text_27_1 = "a";
-CHECK(ctlark::parse<grammar_27, text_27_1>().repr() == "Tree(start, [Token(A, 'a')])");
-static constexpr ctll::fixed_string text_27_2 = "aa";
-CHECK(!ctlark::is_valid<grammar_27, text_27_2>);
+CHECK(ctlark::grammar_valid<grammar_29>);
+static constexpr ctll::fixed_string text_29_0 = "";
+CHECK(ctlark::parse<grammar_29, text_29_0>().repr() == "Tree(start, [])");
+static constexpr ctll::fixed_string text_29_1 = "a";
+CHECK(ctlark::parse<grammar_29, text_29_1>().repr() == "Tree(start, [Token(A, 'a')])");
+static constexpr ctll::fixed_string text_29_2 = "aa";
+CHECK(!ctlark::is_valid<grammar_29, text_29_2>);
 
 // json, as in lark's tutorial
-static constexpr ctll::fixed_string grammar_28 =
+static constexpr ctll::fixed_string grammar_30 =
     "\?value: dict | list | string | SIGNED_NUMBER -> number\n"
     "      | \"true\" -> true | \"false\" -> false | \"null\" -> null\n"
     "list: \"[\" [value (\",\" value)*] \"]\"\n"
@@ -418,149 +449,149 @@ static constexpr ctll::fixed_string grammar_28 =
     "%import common.SIGNED_NUMBER\n"
     "%import common.WS\n"
     "%ignore WS\n";
-CHECK(ctlark::grammar_valid<grammar_28>);
-static constexpr ctll::fixed_string start_28 = "value";
-static constexpr ctll::fixed_string text_28_0 = "{\"key\": [\"item0\", \"item1\", 3.14, true, null, {}]}";
-CHECK(ctlark::parse<grammar_28, text_28_0, start_28>().repr() == "Tree(dict, [Tree(pair, [Tree(string, [Token(ESCAPED_STRING, '\"key\"')]), Tree(list, [Tree(string, [Token(ESCAPED_STRING, '\"item0\"')]), Tree(string, [Token(ESCAPED_STRING, '\"item1\"')]), Tree(number, [Token(SIGNED_NUMBER, '3.14')]), Tree(true, []), Tree(null, []), Tree(dict, [])])])])");
-static constexpr ctll::fixed_string text_28_1 = "[[], [[]]]";
-CHECK(ctlark::parse<grammar_28, text_28_1, start_28>().repr() == "Tree(list, [Tree(list, []), Tree(list, [Tree(list, [])])])");
-static constexpr ctll::fixed_string text_28_2 = "[1, 2";
-CHECK(!ctlark::is_valid<grammar_28, text_28_2, start_28>);
-static constexpr ctll::fixed_string text_28_3 = "{\"a\" 1}";
-CHECK(!ctlark::is_valid<grammar_28, text_28_3, start_28>);
-static constexpr ctll::fixed_string text_28_4 = "-1E+2";
-CHECK(ctlark::parse<grammar_28, text_28_4, start_28>().repr() == "Tree(number, [Token(SIGNED_NUMBER, '-1E+2')])");
+CHECK(ctlark::grammar_valid<grammar_30>);
+static constexpr ctll::fixed_string start_30 = "value";
+static constexpr ctll::fixed_string text_30_0 = "{\"key\": [\"item0\", \"item1\", 3.14, true, null, {}]}";
+CHECK(ctlark::parse<grammar_30, text_30_0, start_30>().repr() == "Tree(dict, [Tree(pair, [Tree(string, [Token(ESCAPED_STRING, '\"key\"')]), Tree(list, [Tree(string, [Token(ESCAPED_STRING, '\"item0\"')]), Tree(string, [Token(ESCAPED_STRING, '\"item1\"')]), Tree(number, [Token(SIGNED_NUMBER, '3.14')]), Tree(true, []), Tree(null, []), Tree(dict, [])])])])");
+static constexpr ctll::fixed_string text_30_1 = "[[], [[]]]";
+CHECK(ctlark::parse<grammar_30, text_30_1, start_30>().repr() == "Tree(list, [Tree(list, []), Tree(list, [Tree(list, [])])])");
+static constexpr ctll::fixed_string text_30_2 = "[1, 2";
+CHECK(!ctlark::is_valid<grammar_30, text_30_2, start_30>);
+static constexpr ctll::fixed_string text_30_3 = "{\"a\" 1}";
+CHECK(!ctlark::is_valid<grammar_30, text_30_3, start_30>);
+static constexpr ctll::fixed_string text_30_4 = "-1E+2";
+CHECK(ctlark::parse<grammar_30, text_30_4, start_30>().repr() == "Tree(number, [Token(SIGNED_NUMBER, '-1E+2')])");
 
 // a named literal wins over a regex that matches the same
-static constexpr ctll::fixed_string grammar_29 =
+static constexpr ctll::fixed_string grammar_31 =
     "start: (NAME | LET)+\n"
     "NAME: /[a-z]+/\n"
     "LET: \"let\"\n"
     "%ignore \" \"\n";
-CHECK(ctlark::grammar_valid<grammar_29>);
-static constexpr ctll::fixed_string text_29_0 = "let lets";
-CHECK(ctlark::parse<grammar_29, text_29_0>().repr() == "Tree(start, [Token(LET, 'let'), Token(NAME, 'lets')])");
-static constexpr ctll::fixed_string text_29_1 = "x let";
-CHECK(ctlark::parse<grammar_29, text_29_1>().repr() == "Tree(start, [Token(NAME, 'x'), Token(LET, 'let')])");
+CHECK(ctlark::grammar_valid<grammar_31>);
+static constexpr ctll::fixed_string text_31_0 = "let lets";
+CHECK(ctlark::parse<grammar_31, text_31_0>().repr() == "Tree(start, [Token(LET, 'let'), Token(NAME, 'lets')])");
+static constexpr ctll::fixed_string text_31_1 = "x let";
+CHECK(ctlark::parse<grammar_31, text_31_1>().repr() == "Tree(start, [Token(NAME, 'x'), Token(LET, 'let')])");
 
 // names of literals
-static constexpr ctll::fixed_string grammar_30 =
+static constexpr ctll::fixed_string grammar_32 =
     "!start: \"_\" \"\\n\" \"\\t\" \" \" \"a_1\" \"1a\" \"=\" \"==\" \"A_1\" \"\\r\\n\"\n";
-CHECK(ctlark::grammar_valid<grammar_30>);
-static constexpr ctll::fixed_string text_30_0 = "_\n\011 a_11a===A_1\015\n";
-CHECK(ctlark::parse<grammar_30, text_30_0>().repr() == "Tree(start, [Token(UNDERSCORE, '_'), Token(NEWLINE, '\n'), Token(TAB, '\011'), Token(SPACE, ' '), Token(A_1, 'a_1'), Token(__ANON_0, '1a'), Token(EQUAL, '='), Token(__ANON_1, '=='), Token(__ANON_2, 'A_1'), Token(CRLF, '\015\n')])");
+CHECK(ctlark::grammar_valid<grammar_32>);
+static constexpr ctll::fixed_string text_32_0 = "_\n\011 a_11a===A_1\015\n";
+CHECK(ctlark::parse<grammar_32, text_32_0>().repr() == "Tree(start, [Token(UNDERSCORE, '_'), Token(NEWLINE, '\n'), Token(TAB, '\011'), Token(SPACE, ' '), Token(A_1, 'a_1'), Token(__ANON_0, '1a'), Token(EQUAL, '='), Token(__ANON_1, '=='), Token(__ANON_2, 'A_1'), Token(CRLF, '\015\n')])");
 
 // names of signs
-static constexpr ctll::fixed_string grammar_31 =
+static constexpr ctll::fixed_string grammar_33 =
     "!start: \".\" \",\" \":\" \";\" \"+\" \"-\" \"*\" \"/\" \"\\\\\" \"|\" \"\?\" \"!\" \"@\" \"#\" \"$\" \"%\" \"^\" \"&\" \"_\" \"<\" \">\" \"=\" \"\\\"\" \"'\" \"`\" \"~\" \"(\" \")\" \"{\" \"}\" \"[\" \"]\"\n";
-CHECK(ctlark::grammar_valid<grammar_31>);
-static constexpr ctll::fixed_string text_31_0 = ".,:;+-*/\\|\?!@#$%^&_<>=\"'`~(){}[]";
-CHECK(ctlark::parse<grammar_31, text_31_0>().repr() == "Tree(start, [Token(DOT, '.'), Token(COMMA, ','), Token(COLON, ':'), Token(SEMICOLON, ';'), Token(PLUS, '+'), Token(MINUS, '-'), Token(STAR, '*'), Token(SLASH, '/'), Token(BACKSLASH, '\\\\'), Token(VBAR, '|'), Token(QMARK, '\?'), Token(BANG, '!'), Token(AT, '@'), Token(HASH, '#'), Token(DOLLAR, '$'), Token(PERCENT, '%'), Token(CIRCUMFLEX, '^'), Token(AMPERSAND, '&'), Token(UNDERSCORE, '_'), Token(LESSTHAN, '<'), Token(MORETHAN, '>'), Token(EQUAL, '='), Token(DBLQUOTE, '\"'), Token(QUOTE, '\\''), Token(BACKQUOTE, '`'), Token(TILDE, '~'), Token(LPAR, '('), Token(RPAR, ')'), Token(LBRACE, '{'), Token(RBRACE, '}'), Token(LSQB, '['), Token(RSQB, ']')])");
+CHECK(ctlark::grammar_valid<grammar_33>);
+static constexpr ctll::fixed_string text_33_0 = ".,:;+-*/\\|\?!@#$%^&_<>=\"'`~(){}[]";
+CHECK(ctlark::parse<grammar_33, text_33_0>().repr() == "Tree(start, [Token(DOT, '.'), Token(COMMA, ','), Token(COLON, ':'), Token(SEMICOLON, ';'), Token(PLUS, '+'), Token(MINUS, '-'), Token(STAR, '*'), Token(SLASH, '/'), Token(BACKSLASH, '\\\\'), Token(VBAR, '|'), Token(QMARK, '\?'), Token(BANG, '!'), Token(AT, '@'), Token(HASH, '#'), Token(DOLLAR, '$'), Token(PERCENT, '%'), Token(CIRCUMFLEX, '^'), Token(AMPERSAND, '&'), Token(UNDERSCORE, '_'), Token(LESSTHAN, '<'), Token(MORETHAN, '>'), Token(EQUAL, '='), Token(DBLQUOTE, '\"'), Token(QUOTE, '\\''), Token(BACKQUOTE, '`'), Token(TILDE, '~'), Token(LPAR, '('), Token(RPAR, ')'), Token(LBRACE, '{'), Token(RBRACE, '}'), Token(LSQB, '['), Token(RSQB, ']')])");
 
 // more than ten literals without a name
-static constexpr ctll::fixed_string grammar_32 =
+static constexpr ctll::fixed_string grammar_34 =
     "!start: \"<<\" \">>\" \"==\" \"!=\" \"<=\" \">=\" \"&&\" \"||\" \"->\" \"=>\" \"::\" \"++\"\n";
-CHECK(ctlark::grammar_valid<grammar_32>);
-static constexpr ctll::fixed_string text_32_0 = "<<>>==!=<=>=&&||->=>::++";
-CHECK(ctlark::parse<grammar_32, text_32_0>().repr() == "Tree(start, [Token(__ANON_0, '<<'), Token(__ANON_1, '>>'), Token(__ANON_2, '=='), Token(__ANON_3, '!='), Token(__ANON_4, '<='), Token(__ANON_5, '>='), Token(__ANON_6, '&&'), Token(__ANON_7, '||'), Token(__ANON_8, '->'), Token(__ANON_9, '=>'), Token(__ANON_10, '::'), Token(__ANON_11, '++')])");
+CHECK(ctlark::grammar_valid<grammar_34>);
+static constexpr ctll::fixed_string text_34_0 = "<<>>==!=<=>=&&||->=>::++";
+CHECK(ctlark::parse<grammar_34, text_34_0>().repr() == "Tree(start, [Token(__ANON_0, '<<'), Token(__ANON_1, '>>'), Token(__ANON_2, '=='), Token(__ANON_3, '!='), Token(__ANON_4, '<='), Token(__ANON_5, '>='), Token(__ANON_6, '&&'), Token(__ANON_7, '||'), Token(__ANON_8, '->'), Token(__ANON_9, '=>'), Token(__ANON_10, '::'), Token(__ANON_11, '++')])");
 
 // a literal with a flag is another terminal than one without
-static constexpr ctll::fixed_string grammar_33 =
+static constexpr ctll::fixed_string grammar_35 =
     "!start: \"a\" \"a\"i \"a\"\n";
-CHECK(ctlark::grammar_valid<grammar_33>);
-static constexpr ctll::fixed_string text_33_0 = "aAa";
-CHECK(ctlark::parse<grammar_33, text_33_0>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, 'A'), Token(A, 'a')])");
-static constexpr ctll::fixed_string text_33_1 = "aaa";
-CHECK(ctlark::parse<grammar_33, text_33_1>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, 'a'), Token(A, 'a')])");
-static constexpr ctll::fixed_string text_33_2 = "Aaa";
-CHECK(!ctlark::is_valid<grammar_33, text_33_2>);
+CHECK(ctlark::grammar_valid<grammar_35>);
+static constexpr ctll::fixed_string text_35_0 = "aAa";
+CHECK(ctlark::parse<grammar_35, text_35_0>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, 'A'), Token(A, 'a')])");
+static constexpr ctll::fixed_string text_35_1 = "aaa";
+CHECK(ctlark::parse<grammar_35, text_35_1>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, 'a'), Token(A, 'a')])");
+static constexpr ctll::fixed_string text_35_2 = "Aaa";
+CHECK(!ctlark::is_valid<grammar_35, text_35_2>);
 
 // a terminal of one rule's regex keeps its name everywhere
-static constexpr ctll::fixed_string grammar_34 =
+static constexpr ctll::fixed_string grammar_36 =
     "start: /x+/ _X\n"
     "_X: /x+/\n"
     "%ignore \" \"\n";
-CHECK(ctlark::grammar_valid<grammar_34>);
-static constexpr ctll::fixed_string text_34_0 = "x xx";
-CHECK(ctlark::parse<grammar_34, text_34_0>().repr() == "Tree(start, [Token(_X, 'x')])");
+CHECK(ctlark::grammar_valid<grammar_36>);
+static constexpr ctll::fixed_string text_36_0 = "x xx";
+CHECK(ctlark::parse<grammar_36, text_36_0>().repr() == "Tree(start, [Token(_X, 'x')])");
 
 // an ignored literal that a rule needs
-static constexpr ctll::fixed_string grammar_35 =
+static constexpr ctll::fixed_string grammar_37 =
     "!start: \"a\" \" \"\? \"b\"\n"
     "%ignore \" \"\n"
     "%ignore \",\"\n";
-CHECK(ctlark::grammar_valid<grammar_35>);
-static constexpr ctll::fixed_string text_35_0 = "a,b";
-CHECK(ctlark::parse<grammar_35, text_35_0>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
-static constexpr ctll::fixed_string text_35_1 = "ab";
-CHECK(ctlark::parse<grammar_35, text_35_1>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
+CHECK(ctlark::grammar_valid<grammar_37>);
+static constexpr ctll::fixed_string text_37_0 = "a,b";
+CHECK(ctlark::parse<grammar_37, text_37_0>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_37_1 = "ab";
+CHECK(ctlark::parse<grammar_37, text_37_1>().repr() == "Tree(start, [Token(A, 'a'), Token(B, 'b')])");
 
 // the same regex is the same terminal, unless lark writes the imported one in another way
-static constexpr ctll::fixed_string grammar_36 =
+static constexpr ctll::fixed_string grammar_38 =
     "start: \"i\" /[0-9]+/ | \"d\" /[0-9]/ | \"r\" \"0\"..\"9\" | \"s\" /[+-]\?[0-9]+/ | \"q\" /[a-z]/ | \"f\" /x/im /x/mi\n"
     "%import common (INT, DIGIT, SIGNED_INT)\n"
     "Q: \"a\"..\"z\"\n";
-CHECK(ctlark::grammar_valid<grammar_36>);
-static constexpr ctll::fixed_string text_36_0 = "i12";
-CHECK(ctlark::parse<grammar_36, text_36_0>().repr() == "Tree(start, [Token(__ANON_0, '12')])");
-static constexpr ctll::fixed_string text_36_1 = "d1";
-CHECK(ctlark::parse<grammar_36, text_36_1>().repr() == "Tree(start, [Token(DIGIT, '1')])");
-static constexpr ctll::fixed_string text_36_2 = "r1";
-CHECK(ctlark::parse<grammar_36, text_36_2>().repr() == "Tree(start, [Token(DIGIT, '1')])");
-static constexpr ctll::fixed_string text_36_3 = "s+1";
-CHECK(ctlark::parse<grammar_36, text_36_3>().repr() == "Tree(start, [Token(__ANON_1, '+1')])");
-static constexpr ctll::fixed_string text_36_4 = "qq";
-CHECK(ctlark::parse<grammar_36, text_36_4>().repr() == "Tree(start, [Token(Q, 'q')])");
-static constexpr ctll::fixed_string text_36_5 = "fxX";
-CHECK(ctlark::parse<grammar_36, text_36_5>().repr() == "Tree(start, [Token(__ANON_3, 'x'), Token(__ANON_3, 'X')])");
+CHECK(ctlark::grammar_valid<grammar_38>);
+static constexpr ctll::fixed_string text_38_0 = "i12";
+CHECK(ctlark::parse<grammar_38, text_38_0>().repr() == "Tree(start, [Token(__ANON_0, '12')])");
+static constexpr ctll::fixed_string text_38_1 = "d1";
+CHECK(ctlark::parse<grammar_38, text_38_1>().repr() == "Tree(start, [Token(DIGIT, '1')])");
+static constexpr ctll::fixed_string text_38_2 = "r1";
+CHECK(ctlark::parse<grammar_38, text_38_2>().repr() == "Tree(start, [Token(DIGIT, '1')])");
+static constexpr ctll::fixed_string text_38_3 = "s+1";
+CHECK(ctlark::parse<grammar_38, text_38_3>().repr() == "Tree(start, [Token(__ANON_1, '+1')])");
+static constexpr ctll::fixed_string text_38_4 = "qq";
+CHECK(ctlark::parse<grammar_38, text_38_4>().repr() == "Tree(start, [Token(Q, 'q')])");
+static constexpr ctll::fixed_string text_38_5 = "fxX";
+CHECK(ctlark::parse<grammar_38, text_38_5>().repr() == "Tree(start, [Token(__ANON_3, 'x'), Token(__ANON_3, 'X')])");
 
 // two names for one literal
-static constexpr ctll::fixed_string grammar_37 =
-    "!start: \"x\"\n"
-    "A: \"x\"\n"
-    "B: \"x\"\n";
-CHECK(ctlark::grammar_valid<grammar_37>);
-static constexpr ctll::fixed_string text_37_0 = "x";
-CHECK(ctlark::parse<grammar_37, text_37_0>().repr() == "Tree(start, [Token(B, 'x')])");
-
-// a name for a name of a literal, which comes later
-static constexpr ctll::fixed_string grammar_38 =
-    "!start: \"x\"\n"
-    "B: A\n"
-    "A: \"x\"\n";
-CHECK(ctlark::grammar_valid<grammar_38>);
-static constexpr ctll::fixed_string text_38_0 = "x";
-CHECK(ctlark::parse<grammar_38, text_38_0>().repr() == "Tree(start, [Token(A, 'x')])");
-
-// a name for a name of a literal, which comes before
 static constexpr ctll::fixed_string grammar_39 =
     "!start: \"x\"\n"
     "A: \"x\"\n"
-    "B: A\n";
+    "B: \"x\"\n";
 CHECK(ctlark::grammar_valid<grammar_39>);
 static constexpr ctll::fixed_string text_39_0 = "x";
 CHECK(ctlark::parse<grammar_39, text_39_0>().repr() == "Tree(start, [Token(B, 'x')])");
 
-// a terminal has the name that a literal would get
+// a name for a name of a literal, which comes later
 static constexpr ctll::fixed_string grammar_40 =
+    "!start: \"x\"\n"
+    "B: A\n"
+    "A: \"x\"\n";
+CHECK(ctlark::grammar_valid<grammar_40>);
+static constexpr ctll::fixed_string text_40_0 = "x";
+CHECK(ctlark::parse<grammar_40, text_40_0>().repr() == "Tree(start, [Token(A, 'x')])");
+
+// a name for a name of a literal, which comes before
+static constexpr ctll::fixed_string grammar_41 =
+    "!start: \"x\"\n"
+    "A: \"x\"\n"
+    "B: A\n";
+CHECK(ctlark::grammar_valid<grammar_41>);
+static constexpr ctll::fixed_string text_41_0 = "x";
+CHECK(ctlark::parse<grammar_41, text_41_0>().repr() == "Tree(start, [Token(B, 'x')])");
+
+// a terminal has the name that a literal would get
+static constexpr ctll::fixed_string grammar_42 =
     "!start: \"+\" PLUS \"if\" IF \"A\" \"a\" \"ab\" ROW\n"
     "PLUS: \"plus\"\n"
     "IF: \"IF\"\n"
     "ROW: \"a\" \"b\"\n";
-CHECK(ctlark::grammar_valid<grammar_40>);
-static constexpr ctll::fixed_string text_40_0 = "+plusifIFAaabab";
-CHECK(ctlark::parse<grammar_40, text_40_0>().repr() == "Tree(start, [Token(__ANON_0, '+'), Token(PLUS, 'plus'), Token(__ANON_1, 'if'), Token(IF, 'IF'), Token(A, 'A'), Token(__ANON_2, 'a'), Token(AB, 'ab'), Token(ROW, 'ab')])");
+CHECK(ctlark::grammar_valid<grammar_42>);
+static constexpr ctll::fixed_string text_42_0 = "+plusifIFAaabab";
+CHECK(ctlark::parse<grammar_42, text_42_0>().repr() == "Tree(start, [Token(__ANON_0, '+'), Token(PLUS, 'plus'), Token(__ANON_1, 'if'), Token(IF, 'IF'), Token(A, 'A'), Token(__ANON_2, 'a'), Token(AB, 'ab'), Token(ROW, 'ab')])");
 
 // a literal wins over a regex of the same text
-static constexpr ctll::fixed_string grammar_41 =
+static constexpr ctll::fixed_string grammar_43 =
     "!start: (X | \"ab\")+\n"
     "X: /ab/\n";
-CHECK(ctlark::grammar_valid<grammar_41>);
-static constexpr ctll::fixed_string text_41_0 = "abab";
-CHECK(ctlark::parse<grammar_41, text_41_0>().repr() == "Tree(start, [Token(AB, 'ab'), Token(AB, 'ab')])");
+CHECK(ctlark::grammar_valid<grammar_43>);
+static constexpr ctll::fixed_string text_43_0 = "abab";
+CHECK(ctlark::parse<grammar_43, text_43_0>().repr() == "Tree(start, [Token(AB, 'ab'), Token(AB, 'ab')])");
 
 // several patterns to ignore in one line
-static constexpr ctll::fixed_string grammar_42 =
+static constexpr ctll::fixed_string grammar_44 =
     "start: A+\n"
     "A: \"a\"\n"
     "%ignore \"x\" | \"y\"\n"
@@ -569,96 +600,110 @@ static constexpr ctll::fixed_string grammar_42 =
     "%ignore V W\n"
     "V: \"v\"\n"
     "W: \"w\"\n";
-CHECK(ctlark::grammar_valid<grammar_42>);
-static constexpr ctll::fixed_string text_42_0 = "xaayzzavwauva";
-CHECK(!ctlark::is_valid<grammar_42, text_42_0>);
-static constexpr ctll::fixed_string text_42_1 = "uxavwa";
-CHECK(ctlark::parse<grammar_42, text_42_1>().repr() == "Tree(start, [Token(A, 'a'), Token(A, 'a')])");
+CHECK(ctlark::grammar_valid<grammar_44>);
+static constexpr ctll::fixed_string text_44_0 = "xaayzzavwauva";
+CHECK(!ctlark::is_valid<grammar_44, text_44_0>);
+static constexpr ctll::fixed_string text_44_1 = "uxavwa";
+CHECK(ctlark::parse<grammar_44, text_44_1>().repr() == "Tree(start, [Token(A, 'a'), Token(A, 'a')])");
 
 // the same import twice
-static constexpr ctll::fixed_string grammar_43 =
+static constexpr ctll::fixed_string grammar_45 =
     "start: INT WORD\n"
     "%import common.INT\n"
     "%import common (INT, WORD)\n"
     "%import common.INT -> INT\n";
-CHECK(ctlark::grammar_valid<grammar_43>);
-static constexpr ctll::fixed_string text_43_0 = "1a";
-CHECK(ctlark::parse<grammar_43, text_43_0>().repr() == "Tree(start, [Token(INT, '1'), Token(WORD, 'a')])");
+CHECK(ctlark::grammar_valid<grammar_45>);
+static constexpr ctll::fixed_string text_45_0 = "1a";
+CHECK(ctlark::parse<grammar_45, text_45_0>().repr() == "Tree(start, [Token(INT, '1'), Token(WORD, 'a')])");
+
+// what a rule wants is not ignored, as with lark's default parser
+static constexpr ctll::fixed_string grammar_46 =
+    "!start: \"a\" /[ x]/ \"b\"\n"
+    "%ignore \" \"\n";
+CHECK(ctlark::grammar_valid<grammar_46>);
+static constexpr ctll::fixed_string text_46_0 = "a b";
+CHECK(ctlark::parse<grammar_46, text_46_0>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, ' '), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_46_1 = "a  b";
+CHECK(ctlark::parse<grammar_46, text_46_1>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, ' '), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_46_2 = "axb";
+CHECK(ctlark::parse<grammar_46, text_46_2>().repr() == "Tree(start, [Token(A, 'a'), Token(__ANON_0, 'x'), Token(B, 'b')])");
+static constexpr ctll::fixed_string text_46_3 = "ab";
+CHECK(!ctlark::is_valid<grammar_46, text_46_3>);
 
 // a terminal that is defined and then imported
-static constexpr ctll::fixed_string grammar_44 =
+static constexpr ctll::fixed_string grammar_47 =
     "start: DIGIT\n"
     "DIGIT: /[0-9]/\n"
     "%import common.DIGIT\n";
-CHECK(!ctlark::grammar_valid<grammar_44>);
+CHECK(!ctlark::grammar_valid<grammar_47>);
 
 // a terminal that is imported and then defined
-static constexpr ctll::fixed_string grammar_45 =
+static constexpr ctll::fixed_string grammar_48 =
     "start: DIGIT\n"
     "%import common.DIGIT\n"
     "DIGIT: /[0-9]/\n";
-CHECK(!ctlark::grammar_valid<grammar_45>);
+CHECK(!ctlark::grammar_valid<grammar_48>);
 
 // two imports with one name
-static constexpr ctll::fixed_string grammar_46 =
+static constexpr ctll::fixed_string grammar_49 =
     "start: A\n"
     "%import common.INT -> A\n"
     "%import common.WORD -> A\n";
-CHECK(!ctlark::grammar_valid<grammar_46>);
-
-// a rule with _ can't have an alias
-static constexpr ctll::fixed_string grammar_47 =
-    "start: _x\n"
-    "_x: \"a\" -> y\n";
-CHECK(!ctlark::grammar_valid<grammar_47>);
-
-// a terminal that can match nothing
-static constexpr ctll::fixed_string grammar_48 =
-    "start: A\n"
-    "A: /a*/\n";
-CHECK(!ctlark::grammar_valid<grammar_48>);
-
-// an alias in a terminal
-static constexpr ctll::fixed_string grammar_49 =
-    "start: A\n"
-    "A: \"a\" -> b\n";
 CHECK(!ctlark::grammar_valid<grammar_49>);
 
-// names that nothing defines
+// a rule with _ can't have an alias
 static constexpr ctll::fixed_string grammar_50 =
-    "start: A b\n"
-    "A: \"a\"\n";
+    "start: _x\n"
+    "_x: \"a\" -> y\n";
 CHECK(!ctlark::grammar_valid<grammar_50>);
 
-// a terminal defined by itself
+// a terminal that can match nothing
 static constexpr ctll::fixed_string grammar_51 =
     "start: A\n"
-    "A: \"a\" A\n";
+    "A: /a*/\n";
 CHECK(!ctlark::grammar_valid<grammar_51>);
 
-// a range from high to low
+// an alias in a terminal
 static constexpr ctll::fixed_string grammar_52 =
-    "start: /[z-a]/\n";
+    "start: A\n"
+    "A: \"a\" -> b\n";
 CHECK(!ctlark::grammar_valid<grammar_52>);
 
-// a count from high to low
+// names that nothing defines
 static constexpr ctll::fixed_string grammar_53 =
-    "start: \"a\" ~ 3..2\n";
+    "start: A b\n"
+    "A: \"a\"\n";
 CHECK(!ctlark::grammar_valid<grammar_53>);
 
-// two quantifiers in a regex
+// a terminal defined by itself
 static constexpr ctll::fixed_string grammar_54 =
-    "start: /a**/\n";
+    "start: A\n"
+    "A: \"a\" A\n";
 CHECK(!ctlark::grammar_valid<grammar_54>);
 
-// a group that never closes
+// a range from high to low
 static constexpr ctll::fixed_string grammar_55 =
-    "start: (\"a\" \"b\"\n";
+    "start: /[z-a]/\n";
 CHECK(!ctlark::grammar_valid<grammar_55>);
 
-// a rule inside a terminal
+// a count from high to low
 static constexpr ctll::fixed_string grammar_56 =
+    "start: \"a\" ~ 3..2\n";
+CHECK(!ctlark::grammar_valid<grammar_56>);
+
+// two quantifiers in a regex
+static constexpr ctll::fixed_string grammar_57 =
+    "start: /a**/\n";
+CHECK(!ctlark::grammar_valid<grammar_57>);
+
+// a group that never closes
+static constexpr ctll::fixed_string grammar_58 =
+    "start: (\"a\" \"b\"\n";
+CHECK(!ctlark::grammar_valid<grammar_58>);
+
+// a rule inside a terminal
+static constexpr ctll::fixed_string grammar_59 =
     "start: A\n"
     "A: b \"a\"\n"
     "b: \"b\"\n";
-CHECK(!ctlark::grammar_valid<grammar_56>);
+CHECK(!ctlark::grammar_valid<grammar_59>);
