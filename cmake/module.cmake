@@ -1,13 +1,13 @@
-# ctlark as a C++ module: `import ctlark;`
-file(GLOB_RECURSE CTLARK_HEADERS CONFIGURE_DEPENDS include/*.hpp)
-add_library(ctlark)
+# ctparsing as a C++ module: `import ctparsing;`
+file(GLOB_RECURSE CTPARSING_HEADERS CONFIGURE_DEPENDS include/*.hpp)
+add_library(ctparsing)
 target_sources(
-  ctlark
-  PUBLIC FILE_SET CXX_MODULES FILES ctlark.cppm
-  PUBLIC FILE_SET HEADERS BASE_DIRS include FILES ${CTLARK_HEADERS})
-target_compile_features(ctlark PUBLIC cxx_std_23)
+  ctparsing
+  PUBLIC FILE_SET CXX_MODULES FILES ctparsing.cppm
+  PUBLIC FILE_SET HEADERS BASE_DIRS include FILES ${CTPARSING_HEADERS})
+target_compile_features(ctparsing PUBLIC cxx_std_23)
 install(
-  TARGETS ctlark
-  EXPORT ctlark-targets
-  FILE_SET CXX_MODULES DESTINATION ${CMAKE_INSTALL_LIBDIR}/cxx/ctlark
+  TARGETS ctparsing
+  EXPORT ctparsing-targets
+  FILE_SET CXX_MODULES DESTINATION ${CMAKE_INSTALL_LIBDIR}/cxx/ctparsing
   FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

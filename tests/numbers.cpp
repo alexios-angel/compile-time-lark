@@ -2,7 +2,7 @@
 // well as in a program that runs.
 #include "check.hpp"
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -15,7 +15,7 @@
 
 namespace {
 
-using ctlark::to;
+using ctparsing::to;
 constexpr double infinity = std::numeric_limits<double>::infinity();
 constexpr float float_infinity = std::numeric_limits<float>::infinity();
 
@@ -155,7 +155,7 @@ TEST(Numbers, ReadWhatOtherProgramsWrite) {
 template <typename T> std::string error_of(std::string_view text) {
   try {
     (void)to<T>(text);
-  } catch (const ctlark::lark_error &error) {
+  } catch (const ctparsing::lark_error &error) {
     return error.what();
   }
   return "";
@@ -166,18 +166,18 @@ TEST(Numbers, RefuseAllOtherTexts) {
        {"", "-", "x", "1x", " 1", "1 ", "1e", "1e+", ".", "-.", "e5", "1.2.3",
         "0x1", "inf", "nan", "--1", "1,5"}) {
     const std::string says =
-        std::string("ctlark: '") + text + "' is not a number";
+        std::string("ctparsing: '") + text + "' is not a number";
     EXPECT_EQ(error_of<double>(text), says);
     EXPECT_EQ(error_of<int>(text), says);
   }
-  EXPECT_EQ(error_of<int>("1.5"), "ctlark: '1.5' is not a number");
+  EXPECT_EQ(error_of<int>("1.5"), "ctparsing: '1.5' is not a number");
 }
 
 TEST(Numbers, RefuseWhatIsTooLarge) {
   EXPECT_EQ(error_of<std::int8_t>("128"),
-            "ctlark: 128 does not fit into the type of the number");
+            "ctparsing: 128 does not fit into the type of the number");
   EXPECT_EQ(error_of<std::int8_t>("-129"),
-            "ctlark: -129 does not fit into the type of the number");
+            "ctparsing: -129 does not fit into the type of the number");
   EXPECT_NE(error_of<std::uint8_t>("256"), "");
   EXPECT_NE(error_of<unsigned>("-1"), "");
   EXPECT_NE(error_of<std::uint64_t>("18446744073709551616"), "");

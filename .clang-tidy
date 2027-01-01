@@ -33,7 +33,7 @@ Checks:
   - '-readability-redundant-typename'
 
   # Each standard header, and each template of one, takes time in every program
-  # that includes ctlark.
+  # that includes ctparsing.
   - '-misc-include-cleaner'
   - '-modernize-avoid-c-arrays'
   - '-readability-use-anyofallof'
@@ -55,7 +55,7 @@ Checks:
   - '-readability-magic-numbers'
   - '-readability-named-parameter'
 
-HeaderFilterRegex: 'include/ctlark'
+HeaderFilterRegex: 'include/ctparsing'
 FormatStyle: file
 
 CheckOptions:

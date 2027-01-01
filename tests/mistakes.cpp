@@ -1,15 +1,15 @@
-// What ctlark says about a mistake in a grammar, and where it finds that.
+// What ctparsing says about a mistake in a grammar, and where it finds that.
 #include "check.hpp"
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 namespace {
 
 /// Whether a grammar is refused for this reason, which begins at this place.
 constexpr bool fails(std::string_view grammar, std::size_t line,
                      std::size_t column, std::string_view reason) noexcept {
-  const auto tables = ctlark::detail::compile_tables<48>(grammar);
-  const auto place = ctlark::locate(grammar, tables.text_error_at);
+  const auto tables = ctparsing::detail::compile_tables<48>(grammar);
+  const auto place = ctparsing::locate(grammar, tables.text_error_at);
   return !tables.text_ok && place.line == line && place.column == column &&
          tables.text_error == reason;
 }
@@ -17,7 +17,7 @@ constexpr bool fails(std::string_view grammar, std::size_t line,
 /// The same for what is wrong with a grammar that can be read.
 constexpr bool fails(std::string_view grammar,
                      std::string_view reason) noexcept {
-  const auto tables = ctlark::detail::compile_tables<48>(grammar);
+  const auto tables = ctparsing::detail::compile_tables<48>(grammar);
   return tables.text_ok && !tables.ok && tables.error_view() == reason;
 }
 
@@ -61,14 +61,14 @@ CHECK(fails("s: \"a\"~3..2\n", 1, 8,
             "this is no range from a lower to a higher number"));
 CHECK(fails("s: \"a\"~2000000\n", 1, 8, "this number is too large"));
 CHECK(fails("A: \"a\" -> b\n",
-            "ctlark: an alias (->) is only for the alternatives of a rule"));
-CHECK(fails("s: t\n", "ctlark: reference to an undefined rule 't'"));
-CHECK(fails("s: T\n", "ctlark: reference to an undefined terminal 'T'"));
-CHECK(fails("s: T\nT: s\n", "ctlark: rule reference inside a terminal"));
-CHECK(fails("s: T\nT: \"a\" T\n", "ctlark: terminal pattern too deep "
+            "ctparsing: an alias (->) is only for the alternatives of a rule"));
+CHECK(fails("s: t\n", "ctparsing: reference to an undefined rule 't'"));
+CHECK(fails("s: T\n", "ctparsing: reference to an undefined terminal 'T'"));
+CHECK(fails("s: T\nT: s\n", "ctparsing: rule reference inside a terminal"));
+CHECK(fails("s: T\nT: \"a\" T\n", "ctparsing: terminal pattern too deep "
                                   "(recursive terminals are not supported)"));
 CHECK(fails("s: T\nT: \"a\"*\n",
-            "ctlark: the empty text matches the terminal 'T'"));
+            "ctparsing: the empty text matches the terminal 'T'"));
 
 // Statements
 CHECK(fails("%declare A\n", 1, 1, "only %ignore and %import are supported"));
@@ -76,9 +76,9 @@ CHECK(fails("%import\n", 1, 8, "a space is missing behind %import"));
 CHECK(fails("%import common.INT ->\n", 1, 22, "a name is missing here"));
 CHECK(fails("%import common.INT INT\n", 1, 20, "the line has to end here"));
 CHECK(fails("%import other.INT\n",
-            "ctlark: %import supports only common.<NAME>"));
+            "ctparsing: %import supports only common.<NAME>"));
 CHECK(fails("%import common.SOME\n",
-            "ctlark: %import: not a supported common.* terminal 'SOME'"));
+            "ctparsing: %import: not a supported common.* terminal 'SOME'"));
 
 // Texts
 CHECK(fails("s: \"\"\n", 1, 4, "a text can't be empty"));
@@ -117,15 +117,16 @@ CHECK(fails("s: /(?i-i:a)/\n", 1, 10, "these flags contradict each other"));
 CHECK(fails("s: /a(?i)b/\n", 1, 9,
             "the flags of a whole regex go behind its last /"));
 CHECK(fails("s: /(?<=a+)b/\n",
-            "ctlark: a look at what comes before needs a fixed length"));
+            "ctparsing: a look at what comes before needs a fixed length"));
 CHECK(fails("s: T\nT: /a|b/ \"c\"\n",
-            "ctlark: a regex with | needs (?:...) around it when something "
+            "ctparsing: a regex with | needs (?:...) around it when something "
             "stands beside it, in 'T'"));
 
 // What a user sees
 static constexpr ctll::fixed_string unclosed = "start: word+\nword: /[a-z+/\n";
-CHECK(ctlark::grammar_error<unclosed>() ==
-      "ctlark: the grammar text is not valid Lark at line 2, column 8: this is "
+CHECK(ctparsing::grammar_error<unclosed>() ==
+      "ctparsing: the grammar text is not valid Lark at line 2, column 8: this "
+      "is "
       "never closed\n"
       "  word: /[a-z+/\n"
       "         ^");

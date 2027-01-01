@@ -1,4 +1,4 @@
-# ctlark examples
+# ctparsing examples
 
 Each example is a single self-contained program; the interesting work
 happens at compile time and `main()` prints what the compiler already

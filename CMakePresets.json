@@ -10,8 +10,8 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all",
-        "CTLARK_BUILD_TESTS": "ON",
-        "CTLARK_STRICT": "ON"
+        "CTPARSING_BUILD_TESTS": "ON",
+        "CTPARSING_STRICT": "ON"
       }
     },
     {
@@ -21,8 +21,8 @@
       "binaryDir": "${sourceDir}/build/release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CTLARK_BUILD_TESTS": "ON",
-        "CTLARK_STRICT": "ON"
+        "CTPARSING_BUILD_TESTS": "ON",
+        "CTPARSING_STRICT": "ON"
       }
     }
   ],

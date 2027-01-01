@@ -3,12 +3,12 @@ from conan.tools.files import copy
 from conan.tools.layout import basic_layout
 
 
-class CtlarkConan(ConanFile):
-    name = "ctlark"
+class CtparsingConan(ConanFile):
+    name = "ctparsing"
     version = "0.1.0"
     license = "Apache-2.0 WITH LLVM-exception"
-    url = "https://github.com/alexios-angel/compile-time-lark"
-    homepage = "https://github.com/alexios-angel/compile-time-lark"
+    url = "https://github.com/alexios-angel/compile-time-parsing"
+    homepage = "https://github.com/alexios-angel/compile-time-parsing"
     author = "Alexios Angel"
     description = "Lark grammars that the compiler reads, checks and parses text with"
     topics = ("parser", "lark", "earley", "constexpr", "compile-time", "header-only")
@@ -30,4 +30,4 @@ class CtlarkConan(ConanFile):
     def package_info(self):
         self.cpp_info.bindirs = []
         self.cpp_info.libdirs = []
-        self.cpp_info.set_property("cmake_target_name", "ctlark::ctlark")
+        self.cpp_info.set_property("cmake_target_name", "ctparsing::ctparsing")

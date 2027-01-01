@@ -24,7 +24,7 @@ static constexpr ctll::fixed_string terminals_0 =
     "T15: /a#b/\n"
     "T16: /\303\251\342\202\254\360\237\230\200/\n"
     "T17: /a(\?#nothing)b/\n";
-CHECK(ctlark::grammar_valid<terminals_0>);
+CHECK(ctparsing::grammar_valid<terminals_0>);
 CHECK(matches<terminals_0>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_0>("abc", 0, {3, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2}));
 CHECK(matches<terminals_0>("abcabc", 0, {3, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2}));
@@ -70,7 +70,7 @@ static constexpr ctll::fixed_string terminals_1 =
     "T19: /[a-cx-z1]/\n"
     "T20: /[\\n\\t]/\n"
     "T21: /[\360\237\230\200-\360\237\230\202]/\n";
-CHECK(ctlark::grammar_valid<terminals_1>);
+CHECK(ctparsing::grammar_valid<terminals_1>);
 CHECK(matches<terminals_1>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_1>("a", 0, {1, -1, 1, -1, 1, -1, 1, 1, 1, -1, -1, -1, 1, 1, -1, -1, -1, 1, -1, 1, -1, -1}));
 CHECK(matches<terminals_1>("b", 0, {1, -1, 1, -1, -1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, -1, -1, 1, -1, -1}));
@@ -113,7 +113,7 @@ static constexpr ctll::fixed_string terminals_2 =
     "T14: /(\?a:(\?u:\\w))/\n"
     "T15: /(\?s:.)/\n"
     "T16: /(\?-s:.)/s\n";
-CHECK(ctlark::grammar_valid<terminals_2>);
+CHECK(ctparsing::grammar_valid<terminals_2>);
 CHECK(matches<terminals_2>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_2>("a", 0, {1, -1, -1, 1, -1, 1, 1, 1, 1, -1, -1, -1, 1, -1, 1, 1, 1}));
 CHECK(matches<terminals_2>("_", 0, {1, -1, -1, 1, -1, 1, 1, 1, 1, -1, -1, -1, 1, -1, 1, 1, 1}));
@@ -160,7 +160,7 @@ static constexpr ctll::fixed_string terminals_3 =
     "T18: /x(\?:a*)*b/\n"
     "T19: /x(\?:a*\?)*\?b/\n"
     "T20: /x(\?:a\?b\?)*/\n";
-CHECK(ctlark::grammar_valid<terminals_3>);
+CHECK(ctparsing::grammar_valid<terminals_3>);
 CHECK(matches<terminals_3>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_3>("x", 0, {1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, 1}));
 CHECK(matches<terminals_3>("xa", 0, {2, 1, 2, 2, 2, -1, -1, -1, -1, 2, 2, -1, 2, 2, -1, 1, 2, -1, -1, -1, 2}));
@@ -200,7 +200,7 @@ static constexpr ctll::fixed_string terminals_4 =
     "T18: /(\?:a{0,2}b){2}/\n"
     "T19: /a{2,}aab/\n"
     "T20: /a{2,3}\?ab/\n";
-CHECK(ctlark::grammar_valid<terminals_4>);
+CHECK(ctparsing::grammar_valid<terminals_4>);
 CHECK(matches<terminals_4>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_4>("a", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_4>("aa", 0, {2, 2, -1, 2, 2, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1}));
@@ -229,7 +229,7 @@ static constexpr ctll::fixed_string terminals_5 =
     "T2: /(\?:(\?=(\?:(\?:|b)a*)*c)a)+/\n"
     "T3: /(\?:(\?<=(\?:\\b|)*a)b|a)+/\n"
     "T4: /(\?:x|[ab]*c|bba{1,2}aab)/\n";
-CHECK(ctlark::grammar_valid<terminals_5>);
+CHECK(ctparsing::grammar_valid<terminals_5>);
 CHECK(matches<terminals_5>("bbaaab", 0, {-1, -1, -1, -1, 6}));
 CHECK(matches<terminals_5>("aaac", 0, {4, -1, 3, 3, 4}));
 CHECK(matches<terminals_5>("aac", 0, {-1, 3, 2, 2, 3}));
@@ -258,7 +258,7 @@ static constexpr ctll::fixed_string terminals_6 =
     "T14: /(\?:|a){3}b/\n"
     "T15: /(\?:|a)*b/\n"
     "T16: /(\?:|a)*\?b/\n";
-CHECK(ctlark::grammar_valid<terminals_6>);
+CHECK(ctparsing::grammar_valid<terminals_6>);
 CHECK(matches<terminals_6>("c", 0, {1, 1, 1, -1, -1, -1, 1, 1, 1, 1, 1, -1, 1, -1, -1, -1, -1}));
 CHECK(matches<terminals_6>("bc", 0, {-1, -1, -1, 2, 2, 2, 2, 2, 2, -1, -1, 2, 2, 1, 1, 1, 1}));
 CHECK(matches<terminals_6>("bbc", 0, {-1, -1, -1, 3, 3, -1, -1, -1, 3, -1, -1, 3, -1, 1, 1, 1, 1}));
@@ -284,7 +284,7 @@ static constexpr ctll::fixed_string terminals_7 =
     "T9: /(\?:aa|a)a/\n"
     "T10: /(\?:(\?:a|b)(\?:c|d)|ae)f\?/\n"
     "T11: /a(\?:b(\?:c(\?:d|e)|f)|g)/\n";
-CHECK(ctlark::grammar_valid<terminals_7>);
+CHECK(ctparsing::grammar_valid<terminals_7>);
 CHECK(matches<terminals_7>("a", 0, {1, 1, -1, -1, -1, -1, 1, -1, 1, -1, -1, -1}));
 CHECK(matches<terminals_7>("ab", 0, {1, 2, -1, -1, 2, 2, 2, -1, 2, -1, -1, -1}));
 CHECK(matches<terminals_7>("abc", 0, {1, 2, 3, 3, 2, 2, 2, -1, 3, -1, -1, -1}));
@@ -329,7 +329,7 @@ static constexpr ctll::fixed_string terminals_8 =
     "T15: /(\?:(\?>(\?P<q>[ab]))(\?!$))+(\?P=q)/\n"
     "T16: /(\?:b(\?!(\?P<r>.)c)|b)(\?(r)x|d)/\n"
     "T17: /(\?:(\?P<a>a)|b)+(\?(a)c|d)/\n";
-CHECK(ctlark::grammar_valid<terminals_8>);
+CHECK(ctparsing::grammar_valid<terminals_8>);
 CHECK(matches<terminals_8>("bdc", 0, {-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2, 2}));
 CHECK(matches<terminals_8>("bbd", 0, {2, -1, -1, -1, -1, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, 2, -1, 3}));
 CHECK(matches<terminals_8>("bac", 0, {-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3}));
@@ -380,7 +380,7 @@ static constexpr ctll::fixed_string terminals_9 =
     "T13: /(\?a:\303\251\\b)/\n"
     "T14: /\303\251\\b/\n"
     "T15: /a\\b\\b\\b/\n";
-CHECK(ctlark::grammar_valid<terminals_9>);
+CHECK(ctparsing::grammar_valid<terminals_9>);
 CHECK(matches<terminals_9>("a", 0, {1, 1, 1, 1, 1, 1, -1, 1, -1, -1, -1, -1, -1, -1, -1, 1}));
 CHECK(matches<terminals_9>("a\n", 0, {1, 1, 1, -1, 1, 1, -1, 1, -1, 2, -1, -1, -1, -1, -1, 1}));
 CHECK(matches<terminals_9>("a\n\n", 0, {1, 1, -1, -1, 1, 1, -1, 1, -1, -1, -1, -1, -1, -1, -1, 1}));
@@ -412,7 +412,7 @@ static constexpr ctll::fixed_string terminals_10 =
     "T11: /(\?<=[^a])b/\n"
     "T12: /(\?<!.)b/\n"
     "T13: /(\?<=a|b)b/\n";
-CHECK(ctlark::grammar_valid<terminals_10>);
+CHECK(ctparsing::grammar_valid<terminals_10>);
 CHECK(matches<terminals_10>("ab", 1, {-1, -1, -1, -1, 2, 2, -1, 2, -1, -1, 2, -1, -1, 2}));
 CHECK(matches<terminals_10>("\nb", 1, {-1, -1, 2, 2, -1, -1, 2, -1, -1, -1, 2, 2, 2, -1}));
 CHECK(matches<terminals_10>(" b", 1, {-1, -1, -1, 2, -1, -1, 2, -1, -1, -1, 2, 2, -1, -1}));
@@ -444,7 +444,7 @@ static constexpr ctll::fixed_string terminals_11 =
     "T17: /\"(\?:(\?!\").)*\"/\n"
     "T18: /a(\?=)/\n"
     "T19: /a(\?!)/\n";
-CHECK(ctlark::grammar_valid<terminals_11>);
+CHECK(ctparsing::grammar_valid<terminals_11>);
 CHECK(matches<terminals_11>("a", 0, {-1, 1, -1, -1, -1, 1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, 1, -1}));
 CHECK(matches<terminals_11>("ab", 0, {1, -1, 2, -1, 1, -1, 1, -1, 2, 2, 2, -1, 2, -1, -1, 2, -1, -1, 1, -1}));
 CHECK(matches<terminals_11>("abc", 0, {1, -1, 2, -1, 1, -1, -1, 1, 1, 2, 2, -1, 2, -1, -1, 2, -1, -1, 1, -1}));
@@ -472,7 +472,7 @@ static constexpr ctll::fixed_string terminals_12 =
     "T6: /(\?>a*\?)b/\n"
     "T7: /(\?:(\?>a+)b)+/\n"
     "T8: /(\?>a(\?=(b))).\\1\?/\n";
-CHECK(ctlark::grammar_valid<terminals_12>);
+CHECK(ctparsing::grammar_valid<terminals_12>);
 CHECK(matches<terminals_12>("a", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_12>("aa", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_12>("aab", 0, {-1, 3, -1, -1, -1, -1, -1, 3, -1}));
@@ -513,7 +513,7 @@ static constexpr ctll::fixed_string terminals_13 =
     "T22: /[\\u212A]/i\n"
     "T23: /[\304\261-\304\263]/i\n"
     "T24: /[^\\u212A\305\277]/i\n";
-CHECK(ctlark::grammar_valid<terminals_13>);
+CHECK(ctparsing::grammar_valid<terminals_13>);
 CHECK(matches<terminals_13>("\315\205", 0, {-1, -1, -1, 2, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, -1, -1, 2}));
 CHECK(matches<terminals_13>("\316\271", 0, {-1, -1, -1, 2, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2, 2, -1, -1, -1, -1, 2}));
 CHECK(matches<terminals_13>("\341\276\276", 0, {-1, -1, -1, 3, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, 3, -1, -1, -1, -1, 3}));
@@ -560,7 +560,7 @@ static constexpr ctll::fixed_string terminals_14 =
     "T9: /[\\Wk]/i\n"
     "T10: /[^\\wk]/i\n"
     "T11: /(\?ai:\\W)/\n";
-CHECK(ctlark::grammar_valid<terminals_14>);
+CHECK(ctparsing::grammar_valid<terminals_14>);
 CHECK(matches<terminals_14>("k", 0, {1, -1, 1, 1, -1, -1, -1, 1, -1, 1, -1, -1}));
 CHECK(matches<terminals_14>("K", 0, {1, -1, 1, 1, -1, -1, -1, 1, -1, 1, -1, -1}));
 CHECK(matches<terminals_14>("\342\204\252", 0, {-1, -1, -1, -1, 3, -1, -1, 3, -1, 3, -1, 3}));
@@ -583,7 +583,7 @@ static constexpr ctll::fixed_string terminals_15 =
     "T1: /(\?a:(\?P<q>.)(\?P=q))/i\n"
     "T2: /(\?P<q>.)(\?P=q)/\n"
     "T3: /(\?P<q>\\w+)-(\?P=q)/i\n";
-CHECK(ctlark::grammar_valid<terminals_15>);
+CHECK(ctparsing::grammar_valid<terminals_15>);
 CHECK(matches<terminals_15>("kk", 0, {2, 2, 2, -1}));
 CHECK(matches<terminals_15>("kK", 0, {2, 2, -1, -1}));
 CHECK(matches<terminals_15>("k\342\204\252", 0, {4, -1, -1, -1}));
@@ -615,7 +615,7 @@ static constexpr ctll::fixed_string terminals_16 =
     "T8: /a {2}/x\n"
     "T9: /(\?: a | b ) c/x\n"
     "T10: /a b/xi\n";
-CHECK(ctlark::grammar_valid<terminals_16>);
+CHECK(ctparsing::grammar_valid<terminals_16>);
 CHECK(matches<terminals_16>("ab", 0, {2, -1, -1, 2, -1, -1, -1, 2, -1, -1, 2}));
 CHECK(matches<terminals_16>("a b", 0, {-1, 3, 3, -1, -1, 3, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_16>("a#b", 0, {-1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1}));
@@ -654,7 +654,7 @@ static constexpr ctll::fixed_string terminals_17 =
     "T21: \".\" \"*\"\n"
     "T22: \"\303\251\"\n"
     "T23: /a|b/i \"c\"\n";
-CHECK(ctlark::grammar_valid<terminals_17>);
+CHECK(ctparsing::grammar_valid<terminals_17>);
 CHECK(matches<terminals_17>("a", 0, {1, 1, -1, 1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_17>("ab", 0, {2, 2, -1, 1, 1, 2, 2, -1, 1, 1, -1, -1, 1, -1, 2, 2, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_17>("abc", 0, {2, 2, 3, 1, 1, 2, 2, 3, 1, 1, -1, -1, 1, -1, 2, 2, 3, -1, -1, -1, -1, -1, -1, -1}));
@@ -696,7 +696,7 @@ static constexpr ctll::fixed_string terminals_18 =
     "T10: /aab\?\?/ | /a(\?:a)\?b\?/\n"
     "T11: (\"a\"i~1..2 \"b\"\?) | /(\?:a|aa|aa|aa|aa|aa|aab)/\n"
     "T12: /(\?:\303\251\303\251|\303\251)/ | /(\?:.|..|.)/\n";
-CHECK(ctlark::grammar_valid<terminals_18>);
+CHECK(ctparsing::grammar_valid<terminals_18>);
 CHECK(matches<terminals_18>("a", 0, {1, 1, 1, 1, 1, 1, 1, -1, 1, -1, 1, 1, 1}));
 CHECK(matches<terminals_18>("aa", 0, {1, 1, 1, 1, 2, 2, 2, -1, 1, 2, 2, 2, 1}));
 CHECK(matches<terminals_18>("ab", 0, {1, 1, 2, 2, 1, 1, 1, -1, 1, 2, 2, 2, 1}));
@@ -723,7 +723,7 @@ static constexpr ctll::fixed_string terminals_19 =
     "T9A: \"b\"\n"
     "T5A: \"bb\" | T0 \"x\"\n"
     "T7A: /(\?P<p>c)(\?P=p)/\n";
-CHECK(ctlark::grammar_valid<terminals_19>);
+CHECK(ctparsing::grammar_valid<terminals_19>);
 CHECK(matches<terminals_19>("aabd", 0, {1, 3, 3, -1, -1, -1, 3, 3, -1, -1, 4}));
 CHECK(matches<terminals_19>("aabx", 0, {1, 3, 3, -1, -1, -1, 3, 3, -1, -1, -1}));
 CHECK(matches<terminals_19>("aacx", 0, {1, 3, 3, -1, -1, -1, 3, 3, -1, -1, 4}));
@@ -756,7 +756,7 @@ static constexpr ctll::fixed_string terminals_20 =
     "%import common.SIGNED_FLOAT -> T7\n"
     "%import common.NUMBER -> T8\n"
     "%import common.SIGNED_NUMBER -> T9\n";
-CHECK(ctlark::grammar_valid<terminals_20>);
+CHECK(ctparsing::grammar_valid<terminals_20>);
 CHECK(matches<terminals_20>("1", 0, {1, 1, 1, 1, -1, -1, -1, -1, 1, 1}));
 CHECK(matches<terminals_20>("12", 0, {1, 1, 2, 2, -1, -1, -1, -1, 2, 2}));
 CHECK(matches<terminals_20>("-12", 0, {-1, -1, -1, 3, -1, -1, -1, -1, -1, 3}));
@@ -788,7 +788,7 @@ static constexpr ctll::fixed_string terminals_21 =
     "T1: INT | /[0-9a-zA-Z]+/\n"
     "%import common.LETTER\n"
     "T2: LETTER | /[a-z]{1}(\?<=q)/ | /(\?:qq|q)/\n";
-CHECK(ctlark::grammar_valid<terminals_21>);
+CHECK(ctparsing::grammar_valid<terminals_21>);
 CHECK(matches<terminals_21>("12ab", 0, {2, 4, -1}));
 CHECK(matches<terminals_21>("qq", 0, {2, 2, 2}));
 
@@ -814,7 +814,7 @@ static constexpr ctll::fixed_string terminals_22 =
     "%import common.CPP_COMMENT -> T14\n"
     "%import common.C_COMMENT -> T15\n"
     "%import common.SQL_COMMENT -> T16\n";
-CHECK(ctlark::grammar_valid<terminals_22>);
+CHECK(ctparsing::grammar_valid<terminals_22>);
 CHECK(matches<terminals_22>("<a>b>", 0, {3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_22>("<a\\>b>", 0, {4, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_22>("<a\\\\>b>", 0, {5, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
@@ -845,284 +845,284 @@ CHECK(matches<terminals_22>("-", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 static constexpr ctll::fixed_string refused_0_0 =
     "start: T0\n"
     "T0: /*a/\n";
-CHECK(!ctlark::grammar_valid<refused_0_0>);
+CHECK(!ctparsing::grammar_valid<refused_0_0>);
 static constexpr ctll::fixed_string refused_0_1 =
     "start: T0\n"
     "T0: /+/\n";
-CHECK(!ctlark::grammar_valid<refused_0_1>);
+CHECK(!ctparsing::grammar_valid<refused_0_1>);
 static constexpr ctll::fixed_string refused_0_2 =
     "start: T0\n"
     "T0: /\?a/\n";
-CHECK(!ctlark::grammar_valid<refused_0_2>);
+CHECK(!ctparsing::grammar_valid<refused_0_2>);
 static constexpr ctll::fixed_string refused_0_3 =
     "start: T0\n"
     "T0: /{2}/\n";
-CHECK(!ctlark::grammar_valid<refused_0_3>);
+CHECK(!ctparsing::grammar_valid<refused_0_3>);
 static constexpr ctll::fixed_string refused_0_4 =
     "start: T0\n"
     "T0: /a**/\n";
-CHECK(!ctlark::grammar_valid<refused_0_4>);
+CHECK(!ctparsing::grammar_valid<refused_0_4>);
 static constexpr ctll::fixed_string refused_0_5 =
     "start: T0\n"
     "T0: /a{2}{3}/\n";
-CHECK(!ctlark::grammar_valid<refused_0_5>);
+CHECK(!ctparsing::grammar_valid<refused_0_5>);
 static constexpr ctll::fixed_string refused_0_6 =
     "start: T0\n"
     "T0: /a{1} {2}/x\n";
-CHECK(!ctlark::grammar_valid<refused_0_6>);
+CHECK(!ctparsing::grammar_valid<refused_0_6>);
 static constexpr ctll::fixed_string refused_0_7 =
     "start: T0\n"
     "T0: /a+*/\n";
-CHECK(!ctlark::grammar_valid<refused_0_7>);
+CHECK(!ctparsing::grammar_valid<refused_0_7>);
 static constexpr ctll::fixed_string refused_0_8 =
     "start: T0\n"
     "T0: /a\?\?\?/\n";
-CHECK(!ctlark::grammar_valid<refused_0_8>);
+CHECK(!ctparsing::grammar_valid<refused_0_8>);
 static constexpr ctll::fixed_string refused_0_9 =
     "start: T0\n"
     "T0: /a|*/\n";
-CHECK(!ctlark::grammar_valid<refused_0_9>);
+CHECK(!ctparsing::grammar_valid<refused_0_9>);
 static constexpr ctll::fixed_string refused_0_10 =
     "start: T0\n"
     "T0: /(*a)/\n";
-CHECK(!ctlark::grammar_valid<refused_0_10>);
+CHECK(!ctparsing::grammar_valid<refused_0_10>);
 static constexpr ctll::fixed_string refused_0_11 =
     "start: T0\n"
     "T0: /^*a/\n";
-CHECK(!ctlark::grammar_valid<refused_0_11>);
+CHECK(!ctparsing::grammar_valid<refused_0_11>);
 static constexpr ctll::fixed_string refused_0_12 =
     "start: T0\n"
     "T0: /\\b+a/\n";
-CHECK(!ctlark::grammar_valid<refused_0_12>);
+CHECK(!ctparsing::grammar_valid<refused_0_12>);
 static constexpr ctll::fixed_string refused_0_13 =
     "start: T0\n"
     "T0: /a{2,1}/\n";
-CHECK(!ctlark::grammar_valid<refused_0_13>);
+CHECK(!ctparsing::grammar_valid<refused_0_13>);
 
 // refused: something is missing
 static constexpr ctll::fixed_string refused_1_0 =
     "start: T0\n"
     "T0: /(a/\n";
-CHECK(!ctlark::grammar_valid<refused_1_0>);
+CHECK(!ctparsing::grammar_valid<refused_1_0>);
 static constexpr ctll::fixed_string refused_1_1 =
     "start: T0\n"
     "T0: /a)/\n";
-CHECK(!ctlark::grammar_valid<refused_1_1>);
+CHECK(!ctparsing::grammar_valid<refused_1_1>);
 static constexpr ctll::fixed_string refused_1_2 =
     "start: T0\n"
     "T0: /[a/\n";
-CHECK(!ctlark::grammar_valid<refused_1_2>);
+CHECK(!ctparsing::grammar_valid<refused_1_2>);
 static constexpr ctll::fixed_string refused_1_3 =
     "start: T0\n"
     "T0: /[]/\n";
-CHECK(!ctlark::grammar_valid<refused_1_3>);
+CHECK(!ctparsing::grammar_valid<refused_1_3>);
 static constexpr ctll::fixed_string refused_1_4 =
     "start: T0\n"
     "T0: /[^]/\n";
-CHECK(!ctlark::grammar_valid<refused_1_4>);
+CHECK(!ctparsing::grammar_valid<refused_1_4>);
 static constexpr ctll::fixed_string refused_1_5 =
     "start: T0\n"
     "T0: /(\?:a/\n";
-CHECK(!ctlark::grammar_valid<refused_1_5>);
+CHECK(!ctparsing::grammar_valid<refused_1_5>);
 static constexpr ctll::fixed_string refused_1_6 =
     "start: T0\n"
     "T0: /(\?=a/\n";
-CHECK(!ctlark::grammar_valid<refused_1_6>);
+CHECK(!ctparsing::grammar_valid<refused_1_6>);
 static constexpr ctll::fixed_string refused_1_7 =
     "start: T0\n"
     "T0: /(\?#a/\n";
-CHECK(!ctlark::grammar_valid<refused_1_7>);
+CHECK(!ctparsing::grammar_valid<refused_1_7>);
 static constexpr ctll::fixed_string refused_1_8 =
     "start: T0\n"
     "T0: /(\?P<a>x/\n";
-CHECK(!ctlark::grammar_valid<refused_1_8>);
+CHECK(!ctparsing::grammar_valid<refused_1_8>);
 static constexpr ctll::fixed_string refused_1_9 =
     "start: T0\n"
     "T0: /(a)(\?(1)b/\n";
-CHECK(!ctlark::grammar_valid<refused_1_9>);
+CHECK(!ctparsing::grammar_valid<refused_1_9>);
 static constexpr ctll::fixed_string refused_1_10 =
     "start: T0\n"
     "T0: /(\?i-:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_1_10>);
+CHECK(!ctparsing::grammar_valid<refused_1_10>);
 static constexpr ctll::fixed_string refused_1_11 =
     "start: T0\n"
     "T0: /(\?-:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_1_11>);
+CHECK(!ctparsing::grammar_valid<refused_1_11>);
 static constexpr ctll::fixed_string refused_1_12 =
     "start: T0\n"
     "T0: /(\?:a)(\?/\n";
-CHECK(!ctlark::grammar_valid<refused_1_12>);
+CHECK(!ctparsing::grammar_valid<refused_1_12>);
 
 // refused: escapes that don't exist
 static constexpr ctll::fixed_string refused_2_0 =
     "start: T0\n"
     "T0: /\\q/\n";
-CHECK(!ctlark::grammar_valid<refused_2_0>);
+CHECK(!ctparsing::grammar_valid<refused_2_0>);
 static constexpr ctll::fixed_string refused_2_1 =
     "start: T0\n"
     "T0: /\\p{L}/\n";
-CHECK(!ctlark::grammar_valid<refused_2_1>);
+CHECK(!ctparsing::grammar_valid<refused_2_1>);
 static constexpr ctll::fixed_string refused_2_2 =
     "start: T0\n"
     "T0: /\\8/\n";
-CHECK(!ctlark::grammar_valid<refused_2_2>);
+CHECK(!ctparsing::grammar_valid<refused_2_2>);
 static constexpr ctll::fixed_string refused_2_3 =
     "start: T0\n"
     "T0: /[\\8]/\n";
-CHECK(!ctlark::grammar_valid<refused_2_3>);
+CHECK(!ctparsing::grammar_valid<refused_2_3>);
 static constexpr ctll::fixed_string refused_2_4 =
     "start: T0\n"
     "T0: /\\1/\n";
-CHECK(!ctlark::grammar_valid<refused_2_4>);
+CHECK(!ctparsing::grammar_valid<refused_2_4>);
 static constexpr ctll::fixed_string refused_2_5 =
     "start: T0\n"
     "T0: /(a)\\2/\n";
-CHECK(!ctlark::grammar_valid<refused_2_5>);
+CHECK(!ctparsing::grammar_valid<refused_2_5>);
 static constexpr ctll::fixed_string refused_2_6 =
     "start: T0\n"
     "T0: /(a\\1)/\n";
-CHECK(!ctlark::grammar_valid<refused_2_6>);
+CHECK(!ctparsing::grammar_valid<refused_2_6>);
 static constexpr ctll::fixed_string refused_2_7 =
     "start: T0\n"
     "T0: /\\400/\n";
-CHECK(!ctlark::grammar_valid<refused_2_7>);
+CHECK(!ctparsing::grammar_valid<refused_2_7>);
 static constexpr ctll::fixed_string refused_2_8 =
     "start: T0\n"
     "T0: /\\x1/\n";
-CHECK(!ctlark::grammar_valid<refused_2_8>);
+CHECK(!ctparsing::grammar_valid<refused_2_8>);
 static constexpr ctll::fixed_string refused_2_9 =
     "start: T0\n"
     "T0: /\\u12/\n";
-CHECK(!ctlark::grammar_valid<refused_2_9>);
+CHECK(!ctparsing::grammar_valid<refused_2_9>);
 static constexpr ctll::fixed_string refused_2_10 =
     "start: T0\n"
     "T0: /\\Uffffffff/\n";
-CHECK(!ctlark::grammar_valid<refused_2_10>);
+CHECK(!ctparsing::grammar_valid<refused_2_10>);
 static constexpr ctll::fixed_string refused_2_11 =
     "start: T0\n"
     "T0: \"\\x1\"\n";
-CHECK(!ctlark::grammar_valid<refused_2_11>);
+CHECK(!ctparsing::grammar_valid<refused_2_11>);
 static constexpr ctll::fixed_string refused_2_12 =
     "start: T0\n"
     "T0: \"\\ud\"\n";
-CHECK(!ctlark::grammar_valid<refused_2_12>);
+CHECK(!ctparsing::grammar_valid<refused_2_12>);
 
 // refused: groups and flags that don't exist
 static constexpr ctll::fixed_string refused_3_0 =
     "start: T0\n"
     "T0: /(\?P<a>x)(\?P<a>y)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_0>);
+CHECK(!ctparsing::grammar_valid<refused_3_0>);
 static constexpr ctll::fixed_string refused_3_1 =
     "start: T0\n"
     "T0: /(\?P<1>x)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_1>);
+CHECK(!ctparsing::grammar_valid<refused_3_1>);
 static constexpr ctll::fixed_string refused_3_2 =
     "start: T0\n"
     "T0: /(\?P<>x)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_2>);
+CHECK(!ctparsing::grammar_valid<refused_3_2>);
 static constexpr ctll::fixed_string refused_3_3 =
     "start: T0\n"
     "T0: /(\?P=a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_3>);
+CHECK(!ctparsing::grammar_valid<refused_3_3>);
 static constexpr ctll::fixed_string refused_3_4 =
     "start: T0\n"
     "T0: /(\?P<a>x)(\?P=b)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_4>);
+CHECK(!ctparsing::grammar_valid<refused_3_4>);
 static constexpr ctll::fixed_string refused_3_5 =
     "start: T0\n"
     "T0: /(\?<a>x)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_5>);
+CHECK(!ctparsing::grammar_valid<refused_3_5>);
 static constexpr ctll::fixed_string refused_3_6 =
     "start: T0\n"
     "T0: /(\?z:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_6>);
+CHECK(!ctparsing::grammar_valid<refused_3_6>);
 static constexpr ctll::fixed_string refused_3_7 =
     "start: T0\n"
     "T0: /(\?L:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_7>);
+CHECK(!ctparsing::grammar_valid<refused_3_7>);
 static constexpr ctll::fixed_string refused_3_8 =
     "start: T0\n"
     "T0: /(\?-a:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_8>);
+CHECK(!ctparsing::grammar_valid<refused_3_8>);
 static constexpr ctll::fixed_string refused_3_9 =
     "start: T0\n"
     "T0: /(\?au:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_9>);
+CHECK(!ctparsing::grammar_valid<refused_3_9>);
 static constexpr ctll::fixed_string refused_3_10 =
     "start: T0\n"
     "T0: /(\?i-i:a)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_10>);
+CHECK(!ctparsing::grammar_valid<refused_3_10>);
 static constexpr ctll::fixed_string refused_3_11 =
     "start: T0\n"
     "T0: /a(\?i)b/\n";
-CHECK(!ctlark::grammar_valid<refused_3_11>);
+CHECK(!ctparsing::grammar_valid<refused_3_11>);
 static constexpr ctll::fixed_string refused_3_12 =
     "start: T0\n"
     "T0: /(\?i)a/\n";
-CHECK(!ctlark::grammar_valid<refused_3_12>);
+CHECK(!ctparsing::grammar_valid<refused_3_12>);
 static constexpr ctll::fixed_string refused_3_13 =
     "start: T0\n"
     "T0: /a/l\n";
-CHECK(!ctlark::grammar_valid<refused_3_13>);
+CHECK(!ctparsing::grammar_valid<refused_3_13>);
 static constexpr ctll::fixed_string refused_3_14 =
     "start: T0\n"
     "T0: /(\?(1)a|b)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_14>);
+CHECK(!ctparsing::grammar_valid<refused_3_14>);
 static constexpr ctll::fixed_string refused_3_15 =
     "start: T0\n"
     "T0: /(a)\?(\?(1)a|b|c)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_15>);
+CHECK(!ctparsing::grammar_valid<refused_3_15>);
 static constexpr ctll::fixed_string refused_3_16 =
     "start: T0\n"
     "T0: /(\?|a|b)/\n";
-CHECK(!ctlark::grammar_valid<refused_3_16>);
+CHECK(!ctparsing::grammar_valid<refused_3_16>);
 
 // refused: ranges and looks that can't be
 static constexpr ctll::fixed_string refused_4_0 =
     "start: T0\n"
     "T0: /[b-a]/\n";
-CHECK(!ctlark::grammar_valid<refused_4_0>);
+CHECK(!ctparsing::grammar_valid<refused_4_0>);
 static constexpr ctll::fixed_string refused_4_1 =
     "start: T0\n"
     "T0: /[\\w-a]/\n";
-CHECK(!ctlark::grammar_valid<refused_4_1>);
+CHECK(!ctparsing::grammar_valid<refused_4_1>);
 static constexpr ctll::fixed_string refused_4_2 =
     "start: T0\n"
     "T0: /[a-\\w]/\n";
-CHECK(!ctlark::grammar_valid<refused_4_2>);
+CHECK(!ctparsing::grammar_valid<refused_4_2>);
 static constexpr ctll::fixed_string refused_4_3 =
     "start: T0\n"
     "T0: \"b\"..\"a\"\n";
-CHECK(!ctlark::grammar_valid<refused_4_3>);
+CHECK(!ctparsing::grammar_valid<refused_4_3>);
 static constexpr ctll::fixed_string refused_4_4 =
     "start: T0\n"
     "T0: \"ab\"..\"c\"\n";
-CHECK(!ctlark::grammar_valid<refused_4_4>);
+CHECK(!ctparsing::grammar_valid<refused_4_4>);
 static constexpr ctll::fixed_string refused_4_5 =
     "start: T0\n"
     "T0: \"a\"i..\"c\"\n";
-CHECK(!ctlark::grammar_valid<refused_4_5>);
+CHECK(!ctparsing::grammar_valid<refused_4_5>);
 static constexpr ctll::fixed_string refused_4_6 =
     "start: T0\n"
     "T0: /(\?<=a+)b/\n";
-CHECK(!ctlark::grammar_valid<refused_4_6>);
+CHECK(!ctparsing::grammar_valid<refused_4_6>);
 static constexpr ctll::fixed_string refused_4_7 =
     "start: T0\n"
     "T0: /(\?<=ab|c)b/\n";
-CHECK(!ctlark::grammar_valid<refused_4_7>);
+CHECK(!ctparsing::grammar_valid<refused_4_7>);
 static constexpr ctll::fixed_string refused_4_8 =
     "start: T0\n"
     "T0: /(\?<!a\?)b/\n";
-CHECK(!ctlark::grammar_valid<refused_4_8>);
+CHECK(!ctparsing::grammar_valid<refused_4_8>);
 static constexpr ctll::fixed_string refused_4_9 =
     "start: T0\n"
     "T0: \"a\"~3..2\n";
-CHECK(!ctlark::grammar_valid<refused_4_9>);
+CHECK(!ctparsing::grammar_valid<refused_4_9>);
 static constexpr ctll::fixed_string refused_4_10 =
     "start: T0\n"
     "T0: \"\"\n";
-CHECK(!ctlark::grammar_valid<refused_4_10>);
+CHECK(!ctparsing::grammar_valid<refused_4_10>);
 static constexpr ctll::fixed_string refused_4_11 =
     "start: T0\n"
     "T0: //\n";
-CHECK(!ctlark::grammar_valid<refused_4_11>);
+CHECK(!ctparsing::grammar_valid<refused_4_11>);

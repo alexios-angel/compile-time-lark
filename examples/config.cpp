@@ -3,7 +3,7 @@
 // the config is checked against it - keywords, nesting, value types -
 // while the code compiles. A typo in either one is a build failure.
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 #include <iostream>
 
 static constexpr ctll::fixed_string grammar = R"x(
@@ -23,7 +23,7 @@ NAME: /[a-z_]+/
 %ignore /#[^\n]*/
 )x";
 
-constexpr auto config = ctlark::parse<grammar, R"x(
+constexpr auto config = ctparsing::parse<grammar, R"x(
 # upstream servers, tried in order
 server "web-1" {
     port = 8080
@@ -47,11 +47,11 @@ template <typename Setting> constexpr bool is_tls_on(Setting) {
 }
 constexpr int first_tls_port = [] {
   int port = -1;
-  ctlark::for_each_child(config, [&](auto server) {
+  ctparsing::for_each_child(config, [&](auto server) {
     bool tls = false;
     int this_port = -1;
-    ctlark::for_each_child(server, [&](auto item) {
-      if constexpr (decltype(item)::node_kind == ctlark::kind::tree) {
+    ctparsing::for_each_child(server, [&](auto item) {
+      if constexpr (decltype(item)::node_kind == ctparsing::kind::tree) {
         if constexpr (decltype(item)::data() == std::string_view{"setting"}) {
           if (is_tls_on(item)) {
             tls = true;
@@ -79,7 +79,7 @@ static_assert(first_tls_port == 8080);
 
 int main() {
   std::cout << "first tls port: " << first_tls_port << "\n\nservers:\n";
-  ctlark::for_each_child(config, [](auto server) {
+  ctparsing::for_each_child(config, [](auto server) {
     std::cout << "  " << server.template child<0>().value() << " ("
               << server.child_count() - 1 << " settings)\n";
   });

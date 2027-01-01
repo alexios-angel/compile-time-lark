@@ -1,7 +1,7 @@
 // Trees as values. tests/trees.cpp compares them with those of Python's lark.
 #include "check.hpp"
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 #include <algorithm>
 #include <gmock/gmock.h>
@@ -12,7 +12,7 @@
 
 namespace {
 
-using ctlark::node;
+using ctparsing::node;
 using std::string_view;
 
 constexpr ctll::fixed_string grammar = R"x(
@@ -24,7 +24,7 @@ NAME: /[^\W\d]+/
 NUMBER: /[0-9]+/
 %ignore /\s+/
 )x";
-constexpr ctlark::lark<grammar> parser;
+constexpr ctparsing::lark<grammar> parser;
 
 constexpr ctll::fixed_string text = "[1, [], \u00e9=[22, 3]]\n [x = 4]";
 constexpr node tree = parser.parse<text>();
@@ -64,7 +64,7 @@ CHECK(unpacks());
 // slices, as children[from:to] in Python
 constexpr ctll::fixed_string digits_grammar = "start: /[0-9]/*";
 constexpr ctll::fixed_string digits_text = "0123456789";
-constexpr node digits = ctlark::lark<digits_grammar>::parse<digits_text>();
+constexpr node digits = ctparsing::lark<digits_grammar>::parse<digits_text>();
 
 template <typename List>
 constexpr bool reads(const List &list, string_view wanted) {
@@ -152,7 +152,7 @@ b: "b"
 X: "x"
 Y: "x"
 )";
-using names = ctlark::lark<names_grammar>;
+using names = ctparsing::lark<names_grammar>;
 constexpr ctll::fixed_string text_a = "a";
 constexpr ctll::fixed_string text_b = "b";
 constexpr ctll::fixed_string text_x = "1x";
@@ -169,7 +169,7 @@ NAME: /[a-z]/
 NUMBER: /[0-9]/
 )x";
 constexpr ctll::fixed_string calls_text = "f(a=1)g()2";
-constexpr node calls = ctlark::lark<calls_grammar>::parse<calls_text>();
+constexpr node calls = ctparsing::lark<calls_grammar>::parse<calls_text>();
 constexpr node with_argument = calls.children()[0];
 constexpr node without = calls.children()[1];
 constexpr node missing = without.children()[1];
@@ -209,7 +209,7 @@ CHECK(count_of(calls.scan_values(is_missing{})) == 3);
 constexpr ctll::fixed_string many_grammar = "start: \"x\" [[A~40]~40]\n"
                                             "A: \"a\"";
 constexpr ctll::fixed_string many_text = "x";
-CHECK(count_of(ctlark::lark<many_grammar>::parse<many_text>().children()) ==
+CHECK(count_of(ctparsing::lark<many_grammar>::parse<many_text>().children()) ==
       1600);
 
 // printing
@@ -258,39 +258,44 @@ TEST(Node, WorksWithAlgorithms) {
             2);
 }
 
-using ctlark::lark_error;
+using ctparsing::lark_error;
 using testing::ThrowsMessage;
 
 TEST(Node, SaysWhatIsWrong) {
   EXPECT_THAT([] { (void)tree.value(); },
               ThrowsMessage<lark_error>(
-                  "ctlark: a tree has no value, only a token has one"));
+                  "ctparsing: a tree has no value, only a token has one"));
   EXPECT_THAT([] { [[maybe_unused]] const string_view no = tree; },
               ThrowsMessage<lark_error>(
-                  "ctlark: a tree has no value, only a token has one"));
+                  "ctparsing: a tree has no value, only a token has one"));
   const auto no_value = ThrowsMessage<lark_error>(
-      "ctlark: an optional part [...] that isn't there has no value. Ask `if "
+      "ctparsing: an optional part [...] that isn't there has no value. Ask "
+      "`if "
       "(child)` first, or write (...)? in the grammar, which leaves nothing in "
       "the tree");
   EXPECT_THAT([] { (void)missing.value(); }, no_value);
   EXPECT_THAT([] { [[maybe_unused]] const string_view no = missing; },
               no_value);
-  EXPECT_THAT([] { (void)tree.children()[2]; },
-              ThrowsMessage<lark_error>("ctlark: there is no child 2 among 2"));
+  EXPECT_THAT(
+      [] { (void)tree.children()[2]; },
+      ThrowsMessage<lark_error>("ctparsing: there is no child 2 among 2"));
   EXPECT_THAT(
       [] { (void)tree.children()[-3]; },
-      ThrowsMessage<lark_error>("ctlark: there is no child -3 among 2"));
-  EXPECT_THAT([] { (void)digits.children().slice(5, 5).front(); },
-              ThrowsMessage<lark_error>("ctlark: there is no child 0 among 0"));
-  EXPECT_THAT([] { (void)pair.children<3>(); },
-              ThrowsMessage<lark_error>("ctlark: a tree was expected to have 3 "
-                                        "children, and has 2"));
-  EXPECT_THAT([] { (void)pair.children<1>(); },
-              ThrowsMessage<lark_error>("ctlark: a tree was expected to have 1 "
-                                        "children, and has 2"));
+      ThrowsMessage<lark_error>("ctparsing: there is no child -3 among 2"));
+  EXPECT_THAT(
+      [] { (void)digits.children().slice(5, 5).front(); },
+      ThrowsMessage<lark_error>("ctparsing: there is no child 0 among 0"));
+  EXPECT_THAT(
+      [] { (void)pair.children<3>(); },
+      ThrowsMessage<lark_error>("ctparsing: a tree was expected to have 3 "
+                                "children, and has 2"));
+  EXPECT_THAT(
+      [] { (void)pair.children<1>(); },
+      ThrowsMessage<lark_error>("ctparsing: a tree was expected to have 1 "
+                                "children, and has 2"));
   EXPECT_THAT([] { (void)tree.find_data("nothing").front(); },
               ThrowsMessage<lark_error>(
-                  "ctlark: nothing was found, so there is no first one"));
+                  "ctparsing: nothing was found, so there is no first one"));
 }
 
 } // namespace

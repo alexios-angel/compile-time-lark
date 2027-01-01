@@ -57,7 +57,7 @@ def matched(number: int, group: dict) -> str:
     grammar, at = grammar_of(group["define"], group.get("more", "")), group.get("at", 0)
     patterns = {terminal.name: terminal.pattern for terminal in Lark(grammar, parser="earley", lexer="dynamic").terminals}
     name = f"terminals_{number}"
-    test = f"\n// {group['about']}\n{declared(name, grammar)}CHECK(ctlark::grammar_valid<{name}>);\n"
+    test = f"\n// {group['about']}\n{declared(name, grammar)}CHECK(ctparsing::grammar_valid<{name}>);\n"
     for text in group["texts"]:
         matches = [re.compile(patterns[f"T{n}"].to_regexp()).match(text, at) for n in range(len(group["define"]))]
         ends = [len(text[: match.end()].encode()) if match else -1 for match in matches]
@@ -85,7 +85,7 @@ def refused(number: int, group: dict) -> str:
         name, grammar = f"refused_{number}_{count}", grammar_of([body])
         if not is_refused(grammar):
             sys.exit(f"lark takes this terminal: {body}")
-        test += f"{declared(name, grammar)}CHECK(!ctlark::grammar_valid<{name}>);\n"
+        test += f"{declared(name, grammar)}CHECK(!ctparsing::grammar_valid<{name}>);\n"
     return test
 
 
@@ -98,7 +98,7 @@ def shown(tree: Tree | Token | None) -> str:
 
 
 def placed(tree: Tree | Token | None, text: str) -> str:
-    """Where each node is in a text, as tests/values.hpp writes it. lark counts characters, and ctlark bytes."""
+    """Where each node is in a text, as tests/values.hpp writes it. lark counts characters, and ctparsing bytes."""
     if tree is None:
         return "-"
     place = tree.meta if isinstance(tree, Tree) else tree
@@ -111,7 +111,7 @@ def placed(tree: Tree | Token | None, text: str) -> str:
 
 
 def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
-    """The lexer of ctlark knows what the parser expects, which only LALR has in lark. Earley reads what LALR can't."""
+    """The lexer of ctparsing knows what the parser expects, which only LALR has in lark. Earley reads what LALR can't."""
     options = {"start": start, "propagate_positions": True}
     if lexer == "dynamic":
         return [Lark(grammar, parser="earley", lexer=lexer, **options)]
@@ -135,20 +135,20 @@ def parsed(parsers: list[Lark], text: str) -> list[Tree | Token | None]:
 
 
 def answered(parsers: list[Lark], text: str, name: str, grammar: str, start: str) -> str:
-    """A test for one text. Of two equal tokens, lark's dynamic lexer can ignore another one than ctlark."""
+    """A test for one text. Of two equal tokens, lark's dynamic lexer can ignore another one than ctparsing."""
     arguments = f"{grammar}, {name}{start}"
     test = f"static constexpr ctll::fixed_string {name} = {quoted(text)};\n"
     trees = parsed(parsers, text)
     if not trees:
         return test + f"CHECK(is_refused<{arguments}>());\n"
     found = trees[0]
-    test += f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
+    test += f"CHECK(ctparsing::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
     if isinstance(found, Tree):
-        test += f"CHECK(ctlark::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"
+        test += f"CHECK(ctparsing::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"
     test += f"CHECK(is_same_as_type<{arguments}>());\n"
     if parsers[0].options.lexer == "dynamic":
         return test
-    return test + f"CHECK(places(ctlark::lark<{grammar}{start}>::parse<{name}>()) == {quoted(placed(found, text))});\n"
+    return test + f"CHECK(places(ctparsing::lark<{grammar}{start}>::parse<{name}>()) == {quoted(placed(found, text))});\n"
 
 
 def tree(number: int, question: dict) -> str:
@@ -161,10 +161,10 @@ def tree(number: int, question: dict) -> str:
     except LarkError as error:
         if "texts" in question:
             sys.exit(f"lark refuses this grammar: {about}\n{error}")
-        return test + f"CHECK(!ctlark::grammar_valid<{name}>);\n"
+        return test + f"CHECK(!ctparsing::grammar_valid<{name}>);\n"
     if "texts" not in question:
         sys.exit(f"lark takes this grammar: {about}")
-    test += f"CHECK(ctlark::grammar_valid<{name}>);\n"
+    test += f"CHECK(ctparsing::grammar_valid<{name}>);\n"
     more = ""
     if start != "start":
         more = f", start_{number}"
@@ -183,7 +183,7 @@ def refused_grammars(number: int, question: dict) -> str:
             Lark(grammar, parser="earley", lexer="basic")
         except (LarkError, AssertionError) as error:
             reason = str(error).splitlines()[0]
-            test += f"// lark: {reason}\n{declared(name, grammar)}CHECK(!ctlark::grammar_valid<{name}>);\n"
+            test += f"// lark: {reason}\n{declared(name, grammar)}CHECK(!ctparsing::grammar_valid<{name}>);\n"
         else:
             sys.exit(f"lark takes this grammar: {grammar}")
     return test
@@ -191,7 +191,7 @@ def refused_grammars(number: int, question: dict) -> str:
 
 def compare_common() -> None:
     """lark sorts alternatives by the widths and the length of their regexes, so common.hpp needs those of lark's own."""
-    header = (ROOT / "include/ctlark/common.hpp").read_text(encoding="utf-8")
+    header = (ROOT / "include/ctparsing/common.hpp").read_text(encoding="utf-8")
     table = re.findall(r'\{"(\w+)",\s*R"(x?)\((.*?)\)\2"(?:,\s*(\d+))?\}', header)
     for name, _, body, length in table:
         text = f"start: OURS | THEIRS\n%import common.{name} -> THEIRS\nOURS: {body}\n"

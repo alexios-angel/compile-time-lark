@@ -1,7 +1,7 @@
-#ifndef CTLARK_TESTS_MATCHES_HPP
-#define CTLARK_TESTS_MATCHES_HPP
+#ifndef CTPARSING_TESTS_MATCHES_HPP
+#define CTPARSING_TESTS_MATCHES_HPP
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 /// Whether a terminal matches up to `end`, or not at all when that is -1. The
 /// lexer tries it only where it can begin.
@@ -10,17 +10,17 @@ constexpr bool matches_to(Machine &matcher, const Symbol &terminal, int at,
                           int end) noexcept {
   return matcher.match(terminal.program, at) == end && !matcher.overflow &&
          (end <= at ||
-          terminal.can_begin(ctlark::detail::byte_at(matcher.text, at)));
+          terminal.can_begin(ctparsing::detail::byte_at(matcher.text, at)));
 }
 
 /// Says whether the terminals T0, T1 and so on of a grammar match as much of a
 /// text as they should. The matches begin at `at`. The ends are listed, with -1
 /// where nothing matches. It must not matter how soon the machine begins to
 /// remember where it has failed.
-template <CTLARK_STRING_INPUT grammar, std::size_t N>
+template <CTPARSING_STRING_INPUT grammar, std::size_t N>
 constexpr bool matches(std::string_view text, int at,
                        const int (&ends)[N]) noexcept {
-  using namespace ctlark::detail;
+  using namespace ctparsing::detail;
   // GCC 9 copies a whole constant for each element of it that it reads, so the
   // tables are copied once.
   const auto tables = grammar_def<grammar>::tables;

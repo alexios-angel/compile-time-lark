@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --no-project
-"""Writes ctlark.hpp, and all that it includes, into one file of single-header/.
+"""Writes ctparsing.hpp, and all that it includes, into one file of single-header/.
 
 With --check it writes nothing, and fails if a file there isn't what it would write."""
 
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ["ctlark.hpp"]
+NAMES = ["ctparsing.hpp"]
 
 
 def inlined(path: Path, seen: set[Path]) -> str:

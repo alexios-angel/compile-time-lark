@@ -5,7 +5,7 @@
 //   0.6
 //   -1.5
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 #include <iostream>
 
 static constexpr ctll::fixed_string grammar = R"x(
@@ -22,17 +22,17 @@ static constexpr ctll::fixed_string grammar = R"x(
 %import common.NUMBER
 %ignore " "
 )x";
-constexpr ctlark::lark<grammar> parser;
+constexpr ctparsing::lark<grammar> parser;
 
 // What becomes of each part of a sum, from the numbers up to the whole.
 // clang-format off
-constexpr auto calculate = ctlark::transformer<double>(
+constexpr auto calculate = ctparsing::transformer<double>(
     "add", [](double a, double b) { return a + b; },
     "sub", [](double a, double b) { return a - b; },
     "mul", [](double a, double b) { return a * b; },
     "div", [](double a, double b) { return a / b; },
     "neg", [](double a) { return -a; },
-    "NUMBER", ctlark::to<double>);
+    "NUMBER", ctparsing::to<double>);
 // clang-format on
 
 // The compiler does these sums.
@@ -48,7 +48,7 @@ int main(int count, char **sums) {
   for (int i = 1; i < count; ++i) {
     try {
       std::cout << calculate.transform(parser.parse(sums[i])) << '\n';
-    } catch (const ctlark::unexpected_input &error) {
+    } catch (const ctparsing::unexpected_input &error) {
       std::cerr << error.what() << '\n';
     }
   }

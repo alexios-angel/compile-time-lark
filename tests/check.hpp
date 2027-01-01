@@ -1,5 +1,5 @@
-#ifndef CTLARK_TESTS_CHECK_HPP
-#define CTLARK_TESTS_CHECK_HPP
+#ifndef CTPARSING_TESTS_CHECK_HPP
+#define CTPARSING_TESTS_CHECK_HPP
 
 /// What a CHECK(...) states has to be true twice: while the test compiles, and
 /// again when it runs.

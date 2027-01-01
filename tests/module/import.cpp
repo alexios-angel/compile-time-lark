@@ -1,12 +1,12 @@
-// A program that has ctlark from the module, and includes nothing.
+// A program that has ctparsing from the module, and includes nothing.
 import std;
-import ctlark;
+import ctparsing;
 
 static constexpr ctll::fixed_string grammar = "start: WORD+\n"
                                               "WORD: /[a-z]+/\n"
                                               "%ignore \" \"\n";
 
 int main() {
-  constexpr auto tree = ctlark::parse<grammar, "from a module">();
+  constexpr auto tree = ctparsing::parse<grammar, "from a module">();
   return tree.child_count() == 3 ? 0 : 1;
 }

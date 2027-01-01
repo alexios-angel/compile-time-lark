@@ -1,6 +1,6 @@
 # CMake before 4.5 calls `import std` an experiment, and wants a key for it that differs from one version to the next.
 if(CMAKE_VERSION VERSION_LESS 3.30)
-  message(FATAL_ERROR "The module ctlark needs CMake 3.30 or newer, for import std")
+  message(FATAL_ERROR "The module ctparsing needs CMake 3.30 or newer, for import std")
 elseif(CMAKE_VERSION VERSION_LESS 3.31.8)
   set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "0e5b6991-d74f-4b3d-a41c-cf096e0b2508")
 elseif(CMAKE_VERSION VERSION_LESS 4.0)

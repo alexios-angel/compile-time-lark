@@ -1,15 +1,15 @@
 # Instructions for AI assistants
 
 - Run `./check` before you say that something works. CI runs the same script.
-- A wrong tree is the worst fault that ctlark can have. Mend it before anything else, and keep the
+- A wrong tree is the worst fault that ctparsing can have. Mend it before anything else, and keep the
   grammar and the text as a test. Right is what Python's lark says: add the case to `tests/lark.toml`
   and run `tools/ask_lark.py`, which writes lark's answers to `tests/terminals.cpp` and
-  `tests/trees.cpp`. Where ctlark differs on purpose, the README says so.
+  `tests/trees.cpp`. Where ctparsing differs on purpose, the README says so.
 - The work has to grow with the length of a grammar and of a text, never with a power of it. No
   grammar may take all of a computer's time or memory while it compiles.
 - The headers have to compile as C++17 with GCC 9 and later, clang 14 and later, and Visual Studio
   2019 and later. There a text is a `const auto &` to a constexpr variable. Templates that take one
-  say `CTLARK_STRING_INPUT`.
+  say `CTPARSING_STRING_INPUT`.
 - Tests run with GoogleTest. A `CHECK(...)` has to hold while compiling, and once more when it runs.
   What can only run is a `TEST` like any other. A program in `tests/refused/` must not compile, and
   its first line has what the compiler has to say.
@@ -20,31 +20,31 @@
 
 ## Where things are
 
-- `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
-- `include/ctlark/lark.hpp`: the parser as an object. `node.hpp` has the trees that it gives, and
+- `include/ctparsing.hpp`: what users call. Everything under `ctparsing::detail` may change.
+- `include/ctparsing/lark.hpp`: the parser as an object. `node.hpp` has the trees that it gives, and
   `place.hpp` walks through their nodes, without recursion and without memory. `parse_tree.hpp` has
   those that own their text, and `unexpected.hpp` what becomes of a wrong one. The names are those of
   Python's lark, and what has a name there does the same here.
-- `include/ctlark/transformer.hpp` makes something else of a tree, and `numbers.hpp` numbers of texts.
-- `include/ctlark/static_parse.hpp` makes the tables of a grammar and the tree of a text, each once.
-- `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and
+- `include/ctparsing/transformer.hpp` makes something else of a tree, and `numbers.hpp` numbers of texts.
+- `include/ctparsing/static_parse.hpp` makes the tables of a grammar and the tree of a text, each once.
+- `include/ctparsing/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and
   `regex_reader.hpp` its regexes. `common.hpp` has the terminals that `%import common.NAME` brings.
-- `include/ctlark/compile.hpp` makes the tables of `grammar.hpp` from these nodes. While that goes
+- `include/ctparsing/compile.hpp` makes the tables of `grammar.hpp` from these nodes. While that goes
   on, `grammar_tables.hpp` has them, with a name from `names.hpp` for each terminal that has none.
   `rule_maker.hpp` makes the productions of each rule, and `program_maker.hpp` a program
   (`program.hpp`) of each terminal. Only the memory is a template. All the rest is plain code, which
   the compiler reads once for all grammars.
-- `include/ctlark/earley.hpp` parses. `lexer.hpp` finds the next token for it with `machine.hpp`,
+- `include/ctparsing/earley.hpp` parses. `lexer.hpp` finds the next token for it with `machine.hpp`,
   `chart.hpp` keeps all ways to read the tokens so far, and `tree_builder.hpp` makes the tree. None
   of these is a template on the grammar or the text: they get tables and memory as pointers.
   `parse_memory.hpp` has that memory, in arrays or on the heap, and says how much a text gets.
-- `include/ctlark/characters.hpp` knows UTF-8, letters and classes, with the tables that
+- `include/ctparsing/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
-- `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
-- `include/ctlark/output.hpp` has the sinks that all printed text goes to, and Python's way to quote.
-- `include/ctlark/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
+- `include/ctparsing/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
+- `include/ctparsing/output.hpp` has the sinks that all printed text goes to, and Python's way to quote.
+- `include/ctparsing/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
 - compile-time-json, -json5, -xml, -yaml and -python have this repository as a submodule at
-  `external/compile-time-lark`. After a push, `tools/sync-vendor.sh` moves them to the new commit.
+  `external/compile-time-parsing`. After a push, `tools/sync-vendor.sh` moves them to the new commit.
   Build and test each before you commit that there, and never edit the submodule itself.
 
 ## Commits

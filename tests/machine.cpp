@@ -46,10 +46,10 @@ TEST(Machine, StaysQuickOnLongTexts) {
                                                 "A: /(?:a+)+b/\n"
                                                 "B: /[ab]+c/\n";
   const auto parse = [](const std::string &text) {
-    return ctlark::debug::parse_runtime<grammar, 20001>(text);
+    return ctparsing::debug::parse_runtime<grammar, 20001>(text);
   };
   std::string text(20000, 'a');
-  EXPECT_EQ(parse(text).error.kind, ctlark::error_kind::lex);
+  EXPECT_EQ(parse(text).error.kind, ctparsing::error_kind::lex);
   text += 'c';
   EXPECT_TRUE(parse(text).ok);
 }

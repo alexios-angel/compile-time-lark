@@ -1,7 +1,7 @@
 // Transformers, which make something else of a tree.
 #include "check.hpp"
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 #include <gmock/gmock.h>
 #include <memory>
@@ -12,8 +12,8 @@
 
 namespace {
 
-using ctlark::to;
-using ctlark::transformer;
+using ctparsing::to;
+using ctparsing::transformer;
 using std::string_view;
 
 constexpr ctll::fixed_string grammar = R"x(
@@ -32,7 +32,7 @@ NUMBER: /[0-9]+(\.[0-9]+)?/
 NAME: /[a-z]+/
 %ignore /\s+/
 )x";
-constexpr ctlark::lark<grammar> parser;
+constexpr ctparsing::lark<grammar> parser;
 
 constexpr auto calculate = transformer<double>(
     "add", [](double a, double b) { return a + b; }, //
@@ -53,7 +53,7 @@ CHECK(calculate.transform(sum.children()[1]) == 6); // a part of a tree
 // the children as they are, and as their text
 constexpr auto describe = transformer<int>(
     "add",
-    [](ctlark::node left, string_view right) {
+    [](ctparsing::node left, string_view right) {
       return static_cast<int>(left.column() * 100 + right.size());
     },
     "mul",
@@ -61,14 +61,14 @@ constexpr auto describe = transformer<int>(
       return static_cast<int>(left.size()) * 1000 + right;
     },
     "NUMBER", to<int>, "NAME",
-    [](ctlark::node name) { return static_cast<int>(name.column()); });
+    [](ctparsing::node name) { return static_cast<int>(name.column()); });
 CHECK(describe.transform(parser.parse("   1 + 234")) == 403);
 CHECK(describe.transform(parser.parse("234 * 5")) == 3005);
 CHECK(describe.transform(parser.parse("  x")) == 3);
 
 // any number of children
 struct add_all {
-  constexpr int operator()(ctlark::values<int> all) const {
+  constexpr int operator()(ctparsing::values<int> all) const {
     int total = 0;
     for (const int one : all) {
       total += one;
@@ -78,7 +78,7 @@ struct add_all {
 };
 constexpr ctll::fixed_string list = "start: (NUMBER \",\"?)*\n"
                                     "NUMBER: /[0-9]/";
-constexpr ctlark::lark<list> lists;
+constexpr ctparsing::lark<list> lists;
 constexpr auto total = transformer<int>("start", add_all{}, "NUMBER", to<int>);
 CHECK(total.transform(lists.parse("1,2,3")) == 63);
 CHECK(total.transform(lists.parse("")) == -1);
@@ -90,10 +90,10 @@ CHECK(total.transform(lists.parse("123456789123456789")) == 918);
 constexpr ctll::fixed_string price = "start: NUMBER [\"*\" NUMBER] [UNIT]\n"
                                      "NUMBER: /[0-9]/\n"
                                      "UNIT: /[a-z]+/";
-constexpr ctlark::lark<price> prices;
+constexpr ctparsing::lark<price> prices;
 constexpr auto pay = transformer<int>(
     "start",
-    [](int each, std::optional<int> count, ctlark::node unit) {
+    [](int each, std::optional<int> count, ctparsing::node unit) {
       return each * count.value_or(1) + (unit ? 1000 : 0);
     },
     "NUMBER", to<int>, "UNIT", [](string_view) { return 0; });
@@ -131,7 +131,7 @@ CHECK(transformer<int>(
 
 // nobody asks for the value of what has none
 constexpr auto names =
-    transformer<int>("call", [](string_view name, ctlark::node) {
+    transformer<int>("call", [](string_view name, ctparsing::node) {
       return static_cast<int>(name.size());
     });
 CHECK(names.transform(parser.parse("max(1 + 2)")) == 3);
@@ -139,7 +139,7 @@ CHECK(names.transform(parser.parse("max(1 + 2)")) == 3);
 template <typename Function> std::string error_of(Function function) {
   try {
     (void)function();
-  } catch (const ctlark::lark_error &error) {
+  } catch (const ctparsing::lark_error &error) {
     return error.what();
   }
   return "";
@@ -147,31 +147,34 @@ template <typename Function> std::string error_of(Function function) {
 
 TEST(Transformer, SaysWhichFunctionIsNotThere) {
   EXPECT_EQ(error_of([] { return names.transform(parser.parse("x")); }),
-            "ctlark: the transformer has no function for 'NAME'");
+            "ctparsing: the transformer has no function for 'NAME'");
   EXPECT_EQ(
       error_of([] { return calculate.transform(parser.parse("1+f(2)")); }),
-      "ctlark: the transformer has no function for 'call'");
+      "ctparsing: the transformer has no function for 'call'");
   EXPECT_EQ(error_of([] { return transformer<int>().transform(sum); }),
-            "ctlark: the transformer has no function for 'add'");
+            "ctparsing: the transformer has no function for 'add'");
   EXPECT_EQ(
       error_of([] {
         return transformer<int>("start", add_all{}).transform(lists.parse("1"));
       }),
-      "ctlark: the transformer has no function for 'NUMBER'");
+      "ctparsing: the transformer has no function for 'NUMBER'");
 }
 
 TEST(Transformer, SaysWhichFunctionTakesOtherChildren) {
-  EXPECT_EQ(error_of([] { return some.transform(lists.parse("1")); }),
-            "ctlark: the function for 'start' doesn't take as many children as "
-            "there are");
-  EXPECT_EQ(error_of([] { return count.transform(lists.parse("123456789")); }),
-            "ctlark: the function for 'start' doesn't take as many children as "
-            "there are");
+  EXPECT_EQ(
+      error_of([] { return some.transform(lists.parse("1")); }),
+      "ctparsing: the function for 'start' doesn't take as many children as "
+      "there are");
+  EXPECT_EQ(
+      error_of([] { return count.transform(lists.parse("123456789")); }),
+      "ctparsing: the function for 'start' doesn't take as many children as "
+      "there are");
 }
 
 TEST(Transformer, SaysThatAnOptionalPartHasNoValue) {
   const std::string error =
-      "ctlark: an optional part [...] that isn't there has no value. Ask `if "
+      "ctparsing: an optional part [...] that isn't there has no value. Ask "
+      "`if "
       "(child)` first, or write (...)? in the grammar, which leaves nothing in "
       "the tree";
   const auto add = transformer<int>(
@@ -203,7 +206,7 @@ TEST(Transformer, KeepsValuesThatCanOnlyMoveInAnOptional) {
 TEST(Transformer, LetsErrorsOfFunctionsThrough) {
   const auto read = transformer<int>("NUMBER", to<int>);
   EXPECT_EQ(error_of([&read] { return read.transform(parser.parse("1.5")); }),
-            "ctlark: '1.5' is not a number");
+            "ctparsing: '1.5' is not a number");
 }
 
 /// What a compiler or a program for a calculator would make of a text.
@@ -243,7 +246,7 @@ TEST(Transformer, MakesTexts) {
   const auto write = transformer<std::string>(
       "add", [](const std::string &a, std::string b) { return b + a + "+"; },
       "call",
-      [](ctlark::values<std::string> all) {
+      [](ctparsing::values<std::string> all) {
         std::string text = std::move(all[0]) + "[";
         for (auto at = ++all.begin(); at != all.end(); ++at) {
           text += *at + (at->size() > 1 ? ";;" : ";");

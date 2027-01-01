@@ -2,7 +2,7 @@
 // program runs, and what becomes of the wrong ones.
 #include "check.hpp"
 
-#include <ctlark.hpp>
+#include <ctparsing.hpp>
 
 #include <gmock/gmock.h>
 #include <string>
@@ -11,8 +11,8 @@
 
 namespace {
 
-using ctlark::error_kind;
-using ctlark::parse_tree;
+using ctparsing::error_kind;
+using ctparsing::parse_tree;
 using std::string_view;
 
 constexpr ctll::fixed_string grammar = R"x(
@@ -26,7 +26,7 @@ constexpr ctll::fixed_string grammar = R"x(
 NUMBER: /[0-9]+/
 %ignore /\s+/
 )x";
-constexpr ctlark::lark<grammar> parser;
+constexpr ctparsing::lark<grammar> parser;
 
 // the tree of a literal is a constant
 constexpr auto tree = parser.parse("1 + 2 * 3");
@@ -36,7 +36,7 @@ CHECK(tree.repr() ==
       "Tree('add', [Token('NUMBER', '1'), "
       "Tree('mul', [Token('NUMBER', '2'), Token('NUMBER', '3')])])");
 CHECK(tree.children()[1].column() == 5);
-constexpr ctlark::node product = tree.children()[1];
+constexpr ctparsing::node product = tree.children()[1];
 CHECK(product == parser.parse("2*3") && parser.parse("2*3") == product);
 
 // nothing has to be kept in a variable first
@@ -67,8 +67,8 @@ CHECK(add_up() == 15);
 // another start rule
 CHECK(parser.parse("(1 + 2)", "atom").data() == "add");
 constexpr ctll::fixed_string atom = "atom";
-CHECK(!ctlark::lark<grammar, atom>::try_parse("1 + 2"));
-CHECK(ctlark::lark<grammar, atom>::parse("1 + 2", "sum").data() == "add");
+CHECK(!ctparsing::lark<grammar, atom>::try_parse("1 + 2"));
+CHECK(ctparsing::lark<grammar, atom>::parse("1 + 2", "sum").data() == "add");
 
 // asking whether a text is right
 CHECK(parser.try_parse("1 + 2") && !parser.try_parse("1 + x"));
@@ -82,18 +82,18 @@ CHECK(wrong.error().kind == error_kind::lex);
 CHECK(wrong.error().position == 7 && wrong.error().line == 2);
 CHECK(wrong.error().column == 4 && wrong.error().expected_count == 2);
 CHECK(wrong.message() ==
-      "ctlark: lexical error at line 2, column 4: no expected terminal "
+      "ctparsing: lexical error at line 2, column 4: no expected terminal "
       "matches\n   2 x 3\n     ^\nexpected: '+', '*'");
 CHECK(parser.try_parse("1 +").error().kind == error_kind::parse);
 CHECK(parser.try_parse("1 +").error().column == 4);
 CHECK(parser.try_parse("1", "no").error().kind == error_kind::no_start_rule);
 CHECK(parser.try_parse("1", "no").message() ==
-      "ctlark: the start rule 'no' is not defined in the grammar");
+      "ctparsing: the start rule 'no' is not defined in the grammar");
 
 constexpr ctll::fixed_string many =
     R"(start: "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h"|"i"|"j"|"k"|"l"|"m"|"n")";
-CHECK(ctlark::lark<many>::try_parse("x").error().expected_count == 12);
-CHECK(ctlark::lark<many>::try_parse("x").error().expected_total == 14);
+CHECK(ctparsing::lark<many>::try_parse("x").error().expected_count == 12);
+CHECK(ctparsing::lark<many>::try_parse("x").error().expected_total == 14);
 
 // a literal can have up to 1,023 bytes
 #define A16 "aaaaaaaaaaaaaaaa"
@@ -101,13 +101,13 @@ CHECK(ctlark::lark<many>::try_parse("x").error().expected_total == 14);
 #define A512 A128 A128 A128 A128
 #define A111 A16 A16 A16 A16 A16 A16 "aaaaaaaaaaaaaaa"
 constexpr ctll::fixed_string letters = "start: /a+/";
-CHECK(ctlark::lark<letters>::parse(A16 A16 A16).end_column() == 49);
-CHECK(ctlark::lark<letters>::parse(A512 A128 A128 A128 A16 A111).end_pos() ==
+CHECK(ctparsing::lark<letters>::parse(A16 A16 A16).end_column() == 49);
+CHECK(ctparsing::lark<letters>::parse(A512 A128 A128 A128 A16 A111).end_pos() ==
       1023);
 
 // and take more memory than is usual: each two of these can be one
 constexpr ctll::fixed_string pairs = "start: start start | \"a\"";
-CHECK(ctlark::lark<pairs>::try_parse(A16 A16 A16 "aaaaaaaaaaaa"));
+CHECK(ctparsing::lark<pairs>::try_parse(A16 A16 A16 "aaaaaaaaaaaa"));
 
 // In C++20 a constant can read a text of any kind, if it doesn't keep the tree.
 #if defined(__cpp_lib_constexpr_vector)
@@ -168,10 +168,10 @@ TEST(Lark, ReadsLongTexts) {
   }
   const auto made = parser.parse(text);
   std::size_t count = 0;
-  ctlark::source_position place{};
+  ctparsing::source_position place{};
   for (const auto number : made.find_token("NUMBER")) {
     ASSERT_EQ(number.value(), std::to_string(count));
-    place = ctlark::locate(text, number.start_pos(), place);
+    place = ctparsing::locate(text, number.start_pos(), place);
     ASSERT_EQ(number.line(), place.line);
     ASSERT_EQ(number.column(), place.column);
     ++count;
@@ -200,7 +200,7 @@ TEST(Lark, ReadsDeepTexts) {
 }
 
 TEST(Lark, TakesAsMuchMemoryAsItNeeds) {
-  EXPECT_TRUE(ctlark::lark<pairs>::try_parse(std::string(300, 'a')));
+  EXPECT_TRUE(ctparsing::lark<pairs>::try_parse(std::string(300, 'a')));
   // A tree of 19531 nodes, made of nothing.
   static constexpr ctll::fixed_string nothing = "start: a a a a a\n"
                                                 "a: b b b b b\n"
@@ -211,13 +211,13 @@ TEST(Lark, TakesAsMuchMemoryAsItNeeds) {
                                                 "f:\n";
   std::size_t count = 0;
   for (const auto at :
-       ctlark::lark<nothing>::parse(string_view{}).iter_subtrees()) {
+       ctparsing::lark<nothing>::parse(string_view{}).iter_subtrees()) {
     count += at.is_tree() ? 1U : 0U;
   }
   EXPECT_EQ(count, 19531U);
   // The tree of a literal has room for about two nodes for each byte.
-  EXPECT_THAT([] { (void)ctlark::lark<nothing>::parse(""); },
-              testing::ThrowsMessage<ctlark::lark_error>(testing::HasSubstr(
+  EXPECT_THAT([] { (void)ctparsing::lark<nothing>::parse(""); },
+              testing::ThrowsMessage<ctparsing::lark_error>(testing::HasSubstr(
                   "the text can be read in too many ways, or its tree is too "
                   "large")));
 }
@@ -228,7 +228,7 @@ TEST(Lark, SaysWhatNoTerminalMatches) {
   try {
     (void)parser.parse(std::string("1 +\n 2 x 3"));
     FAIL() << "it has to throw";
-  } catch (const ctlark::unexpected_characters &error) {
+  } catch (const ctparsing::unexpected_characters &error) {
     EXPECT_EQ(error.line(), 2U);
     EXPECT_EQ(error.column(), 4U);
     EXPECT_EQ(error.pos_in_stream(), 7U);
@@ -237,9 +237,9 @@ TEST(Lark, SaysWhatNoTerminalMatches) {
     EXPECT_STREQ(error.what(), std::string(wrong.message()).c_str());
   }
   try {
-    (void)ctlark::lark<many>::parse(std::string("x"));
+    (void)ctparsing::lark<many>::parse(std::string("x"));
     FAIL() << "it has to throw";
-  } catch (const ctlark::unexpected_input &error) {
+  } catch (const ctparsing::unexpected_input &error) {
     EXPECT_EQ(error.expected().size(), 12U); // and no more, of 14
     EXPECT_EQ(error.expected()[11], "l");
   }
@@ -249,26 +249,27 @@ TEST(Lark, SaysThatTheTextEndsTooEarly) {
   try {
     (void)parser.parse(std::string("(1"));
     FAIL() << "it has to throw";
-  } catch (const ctlark::unexpected_eof &error) {
+  } catch (const ctparsing::unexpected_eof &error) {
     EXPECT_EQ(error.line(), 1U);
     EXPECT_EQ(error.column(), 3U);
     EXPECT_EQ(error.get_context(), "(1\n  ^\n");
     EXPECT_EQ(error.expected().size(), 3U);
-    EXPECT_STREQ(error.what(),
-                 "ctlark: syntax error at line 1, column 3: unexpected end of "
-                 "input\n  (1\n    ^\nexpected: '+', '*', ')'");
+    EXPECT_STREQ(
+        error.what(),
+        "ctparsing: syntax error at line 1, column 3: unexpected end of "
+        "input\n  (1\n    ^\nexpected: '+', '*', ')'");
   }
 }
 
 TEST(Lark, ThrowsWhatEveryoneCanCatch) {
-  EXPECT_THROW((void)parser.parse("1 +"), ctlark::unexpected_input);
-  EXPECT_THROW((void)parser.parse("1 +"), ctlark::lark_error);
+  EXPECT_THROW((void)parser.parse("1 +"), ctparsing::unexpected_input);
+  EXPECT_THROW((void)parser.parse("1 +"), ctparsing::lark_error);
   EXPECT_THROW((void)parser.parse("1 +"), std::exception);
   for (const string_view text : {"1", "x"}) {
     EXPECT_THAT(
         [text] { (void)parser.parse(text, "no"); },
-        testing::ThrowsMessage<ctlark::lark_error>(
-            "ctlark: the start rule 'no' is not defined in the grammar"));
+        testing::ThrowsMessage<ctparsing::lark_error>(
+            "ctparsing: the start rule 'no' is not defined in the grammar"));
   }
 }
 
