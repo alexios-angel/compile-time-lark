@@ -1,5 +1,8 @@
 <h1 align="center">
-  <img src=".github/banner.svg" width="100%" alt="ctparsing: write a grammar, and your C++ compiler grows the parser">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/banner.png">
+    <img src=".github/banner.gif" width="100%" alt="ctparsing: write a grammar, and your C++ compiler grows the parser">
+  </picture>
 </h1>
 
 **Write a grammar, and your C++ compiler turns it into a parser.**
