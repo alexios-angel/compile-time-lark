@@ -263,10 +263,12 @@ private:
     }
   }
 
-  /// Whether the token of a terminal is left out of the tree.
+  /// Whether the token of a terminal is left out of the tree. A !rule keeps
+  /// all.
   constexpr bool is_dropped(const cnode &n) const noexcept {
-    return n.flags == dropped ||
-           (n.flags == by_name && g.name_of(n.a)[0] == '_');
+    return !g.syms[current_rule].bang &&
+           (n.flags == dropped ||
+            (n.flags == by_name && g.name_of(n.a)[0] == '_'));
   }
 
   /// A group is a rule of its own, whose children go to the rule around it.
@@ -312,7 +314,7 @@ private:
       return g.syms[n.kind == pk::use ? rule_of(node) : n.a].inlined ? 0 : 1;
     }
     if (n.kind == pk::tref) {
-      return g.syms[current_rule].bang || !is_dropped(n) ? 1 : 0;
+      return is_dropped(n) ? 0 : 1;
     }
     int count = 0;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {

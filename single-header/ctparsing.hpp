@@ -2924,7 +2924,7 @@ struct stored_node {
 };
 
 enum class work : std::uint8_t {
-  read,   // the children of finished item a. b: whether it keeps all tokens
+  read,   // the children of finished item a
   token,  // token a, which is terminal b
   absent, // a None before token a
   close   // finished item a, whose children begin at b
@@ -2956,12 +2956,12 @@ template <typename Parser> struct tree_builder : tree_room {
       : tree_room{room}, p{parsed} {}
 
   constexpr void build() noexcept {
-    push(work::read, p.items.done[0], false);
+    push(work::read, p.items.done[0], 0);
     while (task_count > 0 && !overflow) {
       const task next = tasks[--task_count];
       switch (next.what) {
       case work::read:
-        read(next.a, next.b != 0);
+        read(next.a);
         break;
       case work::token:
         add_token(next.a, next.b);
@@ -2997,25 +2997,22 @@ private:
     tasks[task_count++] = {what, a, b};
   }
 
-  constexpr void read(int finished, bool keep_all) noexcept {
+  constexpr void read(int finished) noexcept {
     const auto &items = p.items;
     const auto &g = p.g;
     const int item = items.link[finished];
     const int production = production_of(item);
     const csym &rule = g.syms[g.prods[production].lhs];
     p.trace_choice(production, item);
-    if (!rule.splice) {
-      keep_all = rule.bang;
-      if (!rule.inlined) {
-        push(work::close, item, kid_count);
-      }
+    if (!rule.splice && !rule.inlined) {
+      push(work::close, item, kid_count);
     }
     // From the last symbol to the first, which then lies on top.
     for (int part = item; items.prev[part] != 0; part = items.prev[part]) {
       const int symbol = g.rhs_pool[items.at[part] - 1];
       if (items.child[part] != 0) {
-        push(work::read, items.child[part], keep_all);
-      } else if (keep_all || !g.rhs_dropped[items.at[part] - 1]) {
+        push(work::read, items.child[part], 0);
+      } else if (!g.rhs_dropped[items.at[part] - 1]) {
         push(work::token, items.set[items.prev[part]], symbol);
       }
     }
@@ -7044,10 +7041,12 @@ private:
     }
   }
 
-  /// Whether the token of a terminal is left out of the tree.
+  /// Whether the token of a terminal is left out of the tree. A !rule keeps
+  /// all.
   constexpr bool is_dropped(const cnode &n) const noexcept {
-    return n.flags == dropped ||
-           (n.flags == by_name && g.name_of(n.a)[0] == '_');
+    return !g.syms[current_rule].bang &&
+           (n.flags == dropped ||
+            (n.flags == by_name && g.name_of(n.a)[0] == '_'));
   }
 
   /// A group is a rule of its own, whose children go to the rule around it.
@@ -7093,7 +7092,7 @@ private:
       return g.syms[n.kind == pk::use ? rule_of(node) : n.a].inlined ? 0 : 1;
     }
     if (n.kind == pk::tref) {
-      return g.syms[current_rule].bang || !is_dropped(n) ? 1 : 0;
+      return is_dropped(n) ? 0 : 1;
     }
     int count = 0;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
