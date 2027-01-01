@@ -115,7 +115,24 @@ constexpr bool is_same_letter(int one, int other) noexcept {
   return code == one;
 }
 
-/// Characters of ASCII, one bit for each.
+/// The number of the lowest bit that is set. One has to be.
+constexpr int lowest_bit(std::uint64_t bits) noexcept {
+#ifdef __GNUC__
+  return __builtin_ctzll(bits);
+#else
+  int at = 0;
+  for (int half = 32; half > 0; half /= 2) {
+    if (bits << (64 - half) == 0) {
+      bits >>= half;
+      at += half;
+    }
+  }
+  return at;
+#endif
+}
+
+/// Characters of ASCII, one bit for each. Other numbers below 128 can be in it
+/// as well.
 struct ascii_set {
   std::uint64_t low = 0;  ///< those below 64
   std::uint64_t high = 0; ///< the others
@@ -123,9 +140,32 @@ struct ascii_set {
   constexpr bool has(int code) const noexcept {
     return ((code < 64 ? low : high) >> (code % 64) & 1U) != 0;
   }
+  constexpr bool is_empty() const noexcept { return (low | high) == 0; }
+  constexpr bool is_same(const ascii_set &other) const noexcept {
+    return low == other.low && high == other.high;
+  }
+  /// The lowest one. There has to be one.
+  constexpr int first() const noexcept {
+    return low != 0 ? lowest_bit(low) : 64 + lowest_bit(high);
+  }
   constexpr void add(const ascii_set &more) noexcept {
     low |= more.low;
     high |= more.high;
+  }
+  constexpr void add(int code) noexcept {
+    (code < 64 ? low : high) |= std::uint64_t{1} << (code % 64);
+  }
+  constexpr void take(int code) noexcept {
+    (code < 64 ? low : high) &= ~(std::uint64_t{1} << (code % 64));
+  }
+  /// Leaves only what another set has, too.
+  constexpr void keep(const ascii_set &other) noexcept {
+    low &= other.low;
+    high &= other.high;
+  }
+  constexpr void remove(const ascii_set &other) noexcept {
+    low &= ~other.low;
+    high &= ~other.high;
   }
   /// Adds all characters from one to another. Those beyond ASCII are left out.
   constexpr void add(int first, int last) noexcept {
