@@ -81,10 +81,11 @@ when the program starts. The compiler has read the grammar, checked it, and made
   grammars.
 - **It works while compiling, too.** A table, a config or a little language inside your code is checked by the build,
   and only the finished tree is left in the program.
+- **It is fast.** With a grammar for JSON, a program reads 600 MB of messages [in a second](#speed-and-cost), and 20 GB if
+  most of the text is inside of long strings. That is with the whole tree, on one core.
 - **It is one header.** No dependencies, and it works with GCC, clang, Xcode and Visual Studio.
 
-It isn't the fastest parser there is: it reads [20 to 100 MB a second](#speed-and-cost). For settings, formulas, queries
-and little languages that is plenty. For gigabytes of JSON, take a library that can only read JSON.
+For gigabytes of numbers in JSON, take a library that can only read JSON.
 
 **Contents:** [Start](#start-in-a-minute) | [Grammars](#grammars-in-a-minute) | [Examples](#learn-it-by-example) |
 [Trouble](#when-something-is-wrong) | [Reference](#reference) | [From Python's lark](#coming-from-pythons-lark) |
@@ -557,27 +558,33 @@ Most grammars work as they are. Look at [what is missing and what differs](#gram
 
 ## Speed and cost
 
-How much text it reads in a second, with a JSON grammar, one core of a server of GitHub, clang 18 and GCC 14 with `-O2`,
-texts of 10 KB:
+How much text a program reads in a second, and makes a tree of, with a JSON grammar. This is one core of a server of GitHub
+(Xeon 6973P), built with `-O2` and nothing else, with texts of 10 KB:
 
 | Text | clang 18 | GCC 14 |
 |---|---|---|
-| long strings (4,000 characters each) | 81 MB/s | 100 MB/s |
-| short strings (40 characters each) | 49 MB/s | 55 MB/s |
-| messages, as servers send them | 30 MB/s | 29 MB/s |
-| numbers | 24 MB/s | 24 MB/s |
+| long strings (4,000 characters each) | 21 GB/s | 21 GB/s |
+| strings (400 characters each) | 9.1 GB/s | 9.0 GB/s |
+| short strings (40 characters each) | 1.5 GB/s | 1.4 GB/s |
+| messages, as servers send them | 670 MB/s | 610 MB/s |
+| numbers | 380 MB/s | 360 MB/s |
 
-With texts of 100 KB it is 10 to 40 percent slower. A faster parser for the many grammars that don't need all of this
-one's powers is in the making.
+- A tree keeps a copy of your text. One that only [looks at it](#the-parser) reads long strings with 25 GB/s.
+- In texts of 100 KB, short strings and numbers take two to two and a half times as long, because the tree needs new
+  memory. All the others stay within 15 percent.
+- GitHub's Mac reads the long strings with 16 GB/s and its ARM server with 11 GB/s, both with a tree that only looks.
+- These are the figures for a grammar that never needs more than one token to know how to go on, which is what most
+  languages are made for. All others are read by [another parser](#how-it-works), with 20 to 100 MB/s. So is every text that
+  is read in a constant, and one with a mistake.
 
 What it costs to compile one file, and how much memory the compiler takes:
 
 | File | clang 18 | GCC 14 |
 |---|---|---|
-| only `#include <ctparsing.hpp>` | 0.5 s, 114 MB | 0.3 s, 75 MB |
-| [`examples/hello.cpp`](examples/hello.cpp) | 0.8 s, 127 MB | 0.6 s, 107 MB |
-| [`examples/calc.cpp`](examples/calc.cpp) | 1.1 s, 137 MB | 1.1 s, 148 MB |
-| [`examples/config.cpp`](examples/config.cpp) | 0.9 s, 130 MB | 0.6 s, 116 MB |
+| only `#include <ctparsing.hpp>` | 0.3 s, 114 MB | 0.2 s, 75 MB |
+| [`examples/hello.cpp`](examples/hello.cpp) | 0.5 s, 127 MB | 0.4 s, 115 MB |
+| [`examples/calc.cpp`](examples/calc.cpp) | 0.7 s, 140 MB | 1.0 s, 166 MB |
+| [`examples/config.cpp`](examples/config.cpp) | 0.6 s, 131 MB | 0.5 s, 124 MB |
 
 Long texts cost more while compiling: 8 KB of JSON take clang 20 about 2 seconds, and Visual Studio 3.5 seconds and
 1.3 GB.
@@ -617,9 +624,19 @@ C++20, except that GCC 9 only gets C++17, and Visual Studio only C++20.
 2. **It becomes tables** ([`compile.hpp`](include/ctparsing/compile.hpp)). `*`, `+`, `?` and groups turn into plain
    productions, and each terminal into a small program for a [machine](include/ctparsing/machine.hpp) that matches as
    Python's `re` does.
-3. **The text is read** by an Earley parser ([`earley.hpp`](include/ctparsing/earley.hpp)) that asks its
-   [lexer](include/ctparsing/lexer.hpp) only for terminals that can come next. So a word can be a keyword in one place
-   and a name in another.
+3. **The text is read.** There are two parsers for that, and they give the same tree:
+   - The fast one ([`shift_reduce.hpp`](include/ctparsing/shift_reduce.hpp)) only follows tables, one for the characters of
+     a token and one for the rules, as the parsers of Bison do. [`automaton_maker.hpp`](include/ctparsing/automaton_maker.hpp)
+     makes them, if one token is always enough to know how to go on. For a small grammar your compiler does that. For a large
+     one the program does it once, when it reads its first text, which takes it less than a blink. Rules and groups that are
+     the same share their states, and if all tokens can begin with the same row, they do. Long rows of letters are gone over
+     [16 or 32 bytes at a time](include/ctparsing/blocks.hpp).
+   - The other one is an Earley parser ([`earley.hpp`](include/ctparsing/earley.hpp)), which can read every context-free
+     grammar. It reads in constants, for all grammars that the fast one can't read, and whatever the fast one refuses,
+     because it knows what was expected where.
+
+   Both only look for terminals that can come next ([`lexer.hpp`](include/ctparsing/lexer.hpp)). So a word can be a keyword
+   in one place and a name in another.
 4. **The tree is built** ([`tree_builder.hpp`](include/ctparsing/tree_builder.hpp)) as lark shapes it.
 
 Only the memory is a template. All the rest is plain code, which the compiler reads once for all grammars. The same code
