@@ -21,12 +21,12 @@
 namespace ctlark::detail {
 
 /// What a node is that stands for an optional part that isn't there.
-inline constexpr int nothing = -0x7FFFFFFF;
+inline constexpr int no_part = -0x7FFFFFFF;
 
 /// A token, a tree, or a None. The children of a tree lie side by side, before
 /// the tree itself, and the root is the last node.
 struct stored_node {
-  int what;   ///< a token's terminal, ~the production of a tree, or `nothing`
+  int what;   ///< a token's terminal, ~the production of a tree, or `no_part`
   int begin;  ///< where it begins in the text, with the tokens that it drops
   int end;    ///< the place behind it
   int first;  ///< the first child
@@ -34,15 +34,15 @@ struct stored_node {
   int parent; ///< none for the root
 
   constexpr bool is_token() const noexcept { return what >= 0; }
-  constexpr bool is_none() const noexcept { return what == nothing; }
+  constexpr bool is_none() const noexcept { return what == no_part; }
   constexpr bool is_tree() const noexcept { return !is_token() && !is_none(); }
 };
 
 enum class work : std::uint8_t {
-  read,  // the children of finished item a. b: whether it keeps all tokens
-  token, // token a, which is terminal b
-  none,  // a None before token a
-  close  // finished item a, whose children begin at b
+  read,   // the children of finished item a. b: whether it keeps all tokens
+  token,  // token a, which is terminal b
+  absent, // a None before token a
+  close   // finished item a, whose children begin at b
 };
 struct task {
   work what;
@@ -81,8 +81,8 @@ template <typename Parser> struct tree_builder : tree_room {
       case work::token:
         add_token(next.a, next.b);
         break;
-      case work::none:
-        add_kid({nothing, place_of(next.a), place_of(next.a), 0, 0, none});
+      case work::absent:
+        add_kid({no_part, place_of(next.a), place_of(next.a), 0, 0, none});
         break;
       case work::close:
         close(next.a, next.b);
@@ -135,7 +135,7 @@ private:
       }
     }
     for (int i = 0; i < g.prods[production].nones; ++i) {
-      push(work::none, items.set[item], 0);
+      push(work::absent, items.set[item], 0);
     }
   }
 

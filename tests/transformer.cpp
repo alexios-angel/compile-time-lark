@@ -103,8 +103,9 @@ CHECK(pay.transform(prices.parse("5cents")) == 1005);
 CHECK(pay.transform(prices.parse("5*3cents")) == 1015);
 
 // up to eight as arguments of their own
-constexpr auto count = transformer<int>(
-    "start", [](auto... all) { return static_cast<int>(sizeof...(all)); });
+constexpr auto count = transformer<int>("start", [](auto... all) {
+  return (0 + ... + (static_cast<void>(all), 1));
+});
 CHECK(count.transform(lists.parse("")) == 0);
 CHECK(count.transform(lists.parse("1")) == 1);
 CHECK(count.transform(lists.parse("12345678")) == 8);
