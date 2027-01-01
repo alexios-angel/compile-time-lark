@@ -5,7 +5,6 @@
 #include "characters.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstdint>
-#include <cstring>
 #if defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
 #include <emmintrin.h>
 #include <intrin.h>

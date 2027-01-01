@@ -255,38 +255,38 @@ constexpr automaton_room room_of(automaton_memory<Sizes> &memory,
           Sizes.states * (Sizes.symbols + 1)};
 }
 
-/// Makes the tables of a grammar with memory of some level.
-template <typename Grammar, int Start, int Level> struct automaton_attempt {
+/// Makes the tables of a grammar in memory that somebody else has.
+template <const automaton_sizes &Sizes, typename Tables>
+constexpr void make_tables(automaton_memory<Sizes> &memory, Tables &all,
+                           const grammar_view &g, int start) noexcept {
+  automaton_maker maker{room_of(memory, all), g};
+  maker.make(start);
+  all.problem = maker.problem;
+  if (all.problem == automaton_problem::nothing) {
+    all.counts = maker.counts();
+    all.wide = maker.lexer.classes.wide;
+  }
+}
+
+/// The sizes for a grammar with memory of some level.
+template <typename Grammar, int Level> struct automaton_level {
   static constexpr automaton_sizes sizes = sizes_of(Grammar::view, Level);
   static constexpr automaton_counts most = most_of(sizes);
+};
+
+/// Makes the tables while compiling, with little memory. Who needs more has to
+/// do it in a program.
+template <typename Grammar, int Start> struct automaton_attempt {
+  using level = automaton_level<Grammar, 0>;
   static constexpr auto make() noexcept {
     const auto tables = Grammar::tables; // GCC 9 would copy it for each element
-    const grammar_view g = tables.view();
-    automaton_memory<sizes> memory{};
-    automaton_tables<most> all{};
-    automaton_maker maker{room_of(memory, all), g};
-    maker.make(Start);
-    all.problem = maker.problem;
-    if (all.problem == automaton_problem::nothing) {
-      all.counts = maker.counts();
-      all.wide = maker.lexer.classes.wide;
-    }
+    automaton_memory<level::sizes> memory{};
+    automaton_tables<level::most> all{};
+    make_tables(memory, all, tables.view(), Start);
     return all;
   }
   static constexpr auto made = make();
 };
-
-/// The first try that had enough memory, or else the last one.
-template <typename Grammar, int Start, int Level = 0>
-constexpr auto find_automaton() noexcept {
-  using here = automaton_attempt<Grammar, Start, Level>;
-  if constexpr (here::made.problem == automaton_problem::overflow &&
-                Level < last_automaton_level) {
-    return find_automaton<Grammar, Start, Level + 1>();
-  } else {
-    return here{};
-  }
-}
 
 /// The tables of a constant without the room that they don't use.
 template <const auto &Made, const automaton_counts &Counts>
@@ -309,10 +309,10 @@ constexpr auto exact_automaton() noexcept {
 
 /// The tables of a grammar for one of its rules.
 template <typename Grammar, int Start> struct automaton_def {
-  using made = decltype(find_automaton<Grammar, Start>());
-  static constexpr bool ok = made::made.problem == automaton_problem::nothing;
-  static constexpr automaton_counts counts = made::made.counts;
-  static constexpr auto tables = exact_automaton<made::made, counts>();
+  using attempt = automaton_attempt<Grammar, Start>;
+  static constexpr automaton_problem problem = attempt::made.problem;
+  static constexpr automaton_counts counts = attempt::made.counts;
+  static constexpr auto tables = exact_automaton<attempt::made, counts>();
   static constexpr automaton_view view = tables.view();
 };
 

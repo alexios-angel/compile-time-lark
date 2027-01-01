@@ -3,6 +3,10 @@ module;
 // library has, and how long the digits of a double are.
 #include <cfloat>
 #include <version>
+#if defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
+#include <emmintrin.h>
+#include <intrin.h>
+#endif
 
 export module ctparsing;
 import std;

@@ -9383,6 +9383,3237 @@ using constant_tree = basic_node<detail::array_memory<Length>>;
 #ifndef CTPARSING__READ_TEXT__HPP
 #define CTPARSING__READ_TEXT__HPP
 
+#ifndef CTPARSING__LATE_AUTOMATON__HPP
+#define CTPARSING__LATE_AUTOMATON__HPP
+
+#ifndef CTPARSING__AUTOMATON_MEMORY__HPP
+#define CTPARSING__AUTOMATON_MEMORY__HPP
+
+#ifndef CTPARSING__AUTOMATON_MAKER__HPP
+#define CTPARSING__AUTOMATON_MAKER__HPP
+
+#ifndef CTPARSING__AUTOMATON__HPP
+#define CTPARSING__AUTOMATON__HPP
+
+#ifndef CTPARSING__BYTE_RUN__HPP
+#define CTPARSING__BYTE_RUN__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstdint>
+#if defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
+#include <emmintrin.h>
+#include <intrin.h>
+#endif
+#endif
+
+// Goes over a row of bytes that all leave the lexer in the same state, as in
+// the middle of a string or a comment. A program that runs does that a block at
+// a time: 32 bytes where the compiler may use AVX2, or else 16.
+// CTPARSING_NO_SIMD asks for one byte at a time.
+//
+// The blocks began as those of notre: https://github.com/alexios-angel/notre
+
+namespace ctparsing::detail {
+
+/// A byte eight times.
+constexpr std::uint64_t spread(int byte) noexcept {
+  return static_cast<std::uint64_t>(byte) * 0x0101010101010101U;
+}
+
+/// The bytes that a row can have, as up to three ranges. Each number is there
+/// eight times, for the blocks.
+struct byte_run {
+  enum how : std::uint8_t {
+    slowly,  ///< there are too many ranges
+    until,   ///< the row ends at one of up to three bytes
+    within,  ///< all bytes of the row are in the ranges
+    outside, ///< none of them is
+    endless, ///< all bytes can be in the row
+  };
+  how kind;
+  int count;
+  std::uint64_t bits[3]; ///< to set first: with 0x20, `A` becomes `a`
+  std::uint64_t low[3];
+  std::uint64_t width[3]; ///< from the lowest to the highest byte
+};
+
+/// Takes the lowest range out of a set that isn't empty. If all of it is there
+/// in the other case as well, that goes with it. Only what lacks the bit 0x20
+/// has another case: setting it would make a digit of a control character.
+constexpr void take_range(ascii_set &from, byte_run &to) noexcept {
+  const int low = from.first();
+  int high = low;
+  while (high < 127 && from.has(high + 1)) {
+    ++high;
+  }
+  ascii_set other_case{};
+  other_case.add(low | 0x20, high | 0x20);
+  ascii_set missing = other_case;
+  missing.remove(from);
+  const bool has_both =
+      low / 32 == high / 32 && low / 32 % 2 == 0 && missing.is_empty();
+  ascii_set taken{};
+  taken.add(low, high);
+  if (has_both) {
+    taken.add(other_case);
+  }
+  from.remove(taken);
+  const int bits = has_both ? 0x20 : 0;
+  to.bits[to.count] = spread(bits);
+  to.low[to.count] = spread(low | bits);
+  to.width[to.count++] = spread(high - low);
+}
+
+/// The ranges of a set, if they are no more than three.
+constexpr byte_run ranges_of(ascii_set set, byte_run::how kind) noexcept {
+  byte_run found{kind, 0, {}, {}, {}};
+  while (!set.is_empty()) {
+    if (found.count == 3) {
+      return {byte_run::slowly, 3, {}, {}, {}};
+    }
+    take_range(set, found);
+  }
+  return found;
+}
+
+/// How to go over a row of these characters of ASCII, and perhaps of all
+/// others.
+constexpr byte_run run_of(const ascii_set &inside, bool others) noexcept {
+  if (!others) {
+    return ranges_of(inside, byte_run::within);
+  }
+  ascii_set rest = inside;
+  rest.invert();
+  if (rest.is_empty()) {
+    return {byte_run::endless, 0, {}, {}, {}};
+  }
+  byte_run found = ranges_of(rest, byte_run::outside);
+  bool is_simple = found.kind == byte_run::outside;
+  for (int i = 0; i < found.count; ++i) {
+    is_simple = is_simple && found.width[i] == 0 && found.bits[i] == 0;
+  }
+  if (is_simple) {
+    found.kind = byte_run::until;
+  }
+  return found;
+}
+
+/// Where a row ends, or how far somebody has looked for that.
+struct run_end {
+  const char *here;
+  bool is_known;
+};
+
+#if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
+#define CTPARSING_HAS_BLOCKS
+#ifdef __AVX2__
+inline constexpr int block_width = 32;
+#else
+inline constexpr int block_width = 16;
+#endif
+
+template <typename Number> struct block_of {
+  using type __attribute__((vector_size(block_width))) = Number;
+};
+using block = block_of<unsigned char>::type;
+using byte_mask = block_of<signed char>::type;
+
+inline block load_block(const char *from) noexcept {
+  block all;
+  __builtin_memcpy(&all, from, sizeof(all));
+  return all;
+}
+inline block fill_block(std::uint64_t eight) noexcept {
+  return reinterpret_cast<block>(block_of<std::uint64_t>::type{} + eight);
+}
+/// A bit for each byte of a mask.
+inline std::uint32_t bits_of(byte_mask which) noexcept {
+  using chars = block_of<char>::type;
+#ifdef __AVX2__
+  return static_cast<std::uint32_t>(
+      __builtin_ia32_pmovmskb256(reinterpret_cast<chars>(which)));
+#else
+  return static_cast<std::uint32_t>(
+      __builtin_ia32_pmovmskb128(reinterpret_cast<chars>(which)));
+#endif
+}
+#elif defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
+#define CTPARSING_HAS_BLOCKS
+inline constexpr int block_width = 16;
+
+/// MSVC has no operators for blocks.
+struct block {
+  __m128i all;
+  friend block operator|(block one, block other) noexcept {
+    return {_mm_or_si128(one.all, other.all)};
+  }
+  friend block operator-(block one, block other) noexcept {
+    return {_mm_sub_epi8(one.all, other.all)};
+  }
+  friend block operator==(block one, block other) noexcept {
+    return {_mm_cmpeq_epi8(one.all, other.all)};
+  }
+  friend block operator<=(block one, block other) noexcept {
+    return {_mm_cmpeq_epi8(_mm_min_epu8(one.all, other.all), one.all)};
+  }
+};
+using byte_mask = block;
+
+inline block load_block(const char *from) noexcept {
+  return {_mm_loadu_si128(reinterpret_cast<const __m128i *>(from))};
+}
+inline block fill_block(std::uint64_t eight) noexcept {
+  return {_mm_set1_epi64x(static_cast<long long>(eight))};
+}
+inline std::uint32_t bits_of(byte_mask which) noexcept {
+  return static_cast<std::uint32_t>(_mm_movemask_epi8(which.all));
+}
+#endif
+
+#ifdef CTPARSING_HAS_BLOCKS
+/// Finds the bytes that end a row, for one kind of it with some count of
+/// ranges.
+template <byte_run::how Kind, int Count> struct run_test {
+  block bits[3];
+  block low[3];
+  block width[3];
+
+  explicit run_test(const byte_run &run) noexcept {
+    for (int i = 0; i < Count; ++i) {
+      bits[i] = fill_block(run.bits[i]);
+      low[i] = fill_block(run.low[i]);
+      width[i] = fill_block(run.width[i]);
+    }
+  }
+
+  byte_mask is_in(int i, block here) const noexcept {
+    if constexpr (Kind == byte_run::until) {
+      return here == low[i];
+    } else {
+      return ((here | bits[i]) - low[i]) <= width[i];
+    }
+  }
+  byte_mask find(block here) const noexcept {
+    byte_mask found = is_in(0, here);
+    if constexpr (Count > 1) {
+      found = found | is_in(1, here);
+    }
+    if constexpr (Count > 2) {
+      found = found | is_in(2, here);
+    }
+    return found;
+  }
+  /// A bit for each byte that ends the row.
+  std::uint32_t ends(byte_mask found) const noexcept {
+    constexpr std::uint32_t all = ~0U >> (32 - block_width);
+    return Kind == byte_run::within ? bits_of(found) ^ all : bits_of(found);
+  }
+};
+
+/// Goes on to the end of a row, or to less than a block before the end of the
+/// text.
+template <byte_run::how Kind, int Count>
+CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
+                                         const char *end) noexcept {
+  const run_test<Kind, Count> test{run};
+  for (; end - from >= block_width; from += block_width) {
+    const std::uint32_t found = test.ends(test.find(load_block(from)));
+    if (found != 0) {
+      return {from + lowest_bit(found), true};
+    }
+  }
+  return {from, false};
+}
+
+template <byte_run::how Kind>
+CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
+                                         const char *end) noexcept {
+  return run.count == 1   ? go_over<Kind, 1>(run, from, end)
+         : run.count == 2 ? go_over<Kind, 2>(run, from, end)
+                          : go_over<Kind, 3>(run, from, end);
+}
+#endif
+
+/// Goes over bytes of a row, up to its end or not that far.
+CTLL_FORCE_INLINE inline run_end
+go_over([[maybe_unused]] const byte_run &run, const char *from,
+        [[maybe_unused]] const char *end) noexcept {
+#ifdef CTPARSING_HAS_BLOCKS
+  switch (run.kind) {
+  case byte_run::until:
+    return go_over<byte_run::until>(run, from, end);
+  case byte_run::within:
+    return go_over<byte_run::within>(run, from, end);
+  case byte_run::outside:
+    return go_over<byte_run::outside>(run, from, end);
+  case byte_run::endless:
+    return {end, true};
+  default:
+    break;
+  }
+#endif
+  return {from, false};
+}
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__CHAR_CLASSES__HPP
+#define CTPARSING__CHAR_CLASSES__HPP
+
+
+// The states of the lexer (dfa.hpp) know no characters, but only classes: all
+// characters that no terminal tells apart are the same to them.
+//
+// Class 0 is for the bytes of characters beyond ASCII, which have to be read
+// first. Then come the classes of ASCII, one class for each character beyond it
+// that a terminal names, and at last those of all others. These differ only by
+// the sets that they are in.
+
+namespace ctparsing::detail {
+
+using class_set = ascii_set;
+inline constexpr int most_classes = 128;
+
+/// A set that has some of the characters beyond ASCII, but not all.
+struct wide_set {
+  int set;
+  bool any_case;
+};
+
+/// What tells the characters beyond ASCII apart.
+struct wide_classes {
+  static constexpr int most_named = 64;
+  static constexpr int most_sets = 4;
+  int first_named = 0; ///< the class of the first one that has its own
+  int named_count = 0;
+  int named[most_named]{};
+  int set_count = 0;
+  wide_set sets[most_sets]{};
+
+  constexpr int class_of(const grammar_view &g, int code) const noexcept {
+    for (int i = 0; i < named_count; ++i) {
+      if (named[i] == code) {
+        return first_named + i;
+      }
+    }
+    int others = 0;
+    for (int i = 0; i < set_count; ++i) {
+      others |= g.has(sets[i].set, code, sets[i].any_case) ? 1 << i : 0;
+    }
+    return first_named + named_count + others;
+  }
+};
+
+struct char_classes {
+  const grammar_view &g;
+  int count = 2;
+  ascii_set ascii[most_classes]{{}, {~std::uint64_t{0}, ~std::uint64_t{0}}};
+  unsigned char of_ascii[128]{};
+  wide_classes wide{};
+  bool overflow = false;
+
+  constexpr void make() noexcept {
+    bool any_case = false;
+    for (int i = 0; i < g.code_count; ++i) {
+      const part &me = g.code[i];
+      if (me.kind == op::one_of) {
+        split(g.set_ascii[me.a]);
+        any_case = any_case || me.has(folds);
+        beyond(me.a, me.has(folds));
+      } else if (me.kind == op::text && me.has(folds)) {
+        split_by_text(me);
+      }
+    }
+    for (int letter = 'a'; any_case && letter <= 'z'; ++letter) {
+      name_relatives(letter);
+    }
+    number_ascii();
+    for (int i = 0; i < g.code_count && !overflow; ++i) {
+      if (g.code[i].kind == op::text && !g.code[i].has(folds)) {
+        take_out_letters(g.code[i]);
+      }
+    }
+    wide.first_named = count;
+    count += wide.named_count + (1 << wide.set_count);
+    overflow = overflow || count > most_classes;
+  }
+
+  /// The classes of a character in a text.
+  constexpr class_set of_letter(int code, const part &me) const noexcept {
+    class_set found{};
+    if (code < 0x80 && !me.has(folds)) {
+      found.add(of_ascii[code]);
+      return found;
+    }
+    int other = code;
+    do {
+      if (!is_apart(me, code, other)) {
+        found.add(other < 0x80 ? of_ascii[other] : wide.class_of(g, other));
+      }
+      other = me.has(folds) ? next_case(other) : code;
+    } while (other != code);
+    return found;
+  }
+
+  constexpr class_set of_set(int set, bool any_case) noexcept {
+    class_set found{};
+    const ascii_set &all = g.set_ascii[set];
+    for (int i = 1; i < wide.first_named; ++i) {
+      if (((ascii[i].low & all.low) | (ascii[i].high & all.high)) != 0) {
+        found.add(i);
+      }
+    }
+    for (int i = 0; i < wide.named_count; ++i) {
+      if (g.has(set, wide.named[i], any_case)) {
+        found.add(wide.first_named + i);
+      }
+    }
+    const int which = beyond(set, any_case);
+    for (int i = 0; i < 1 << wide.set_count; ++i) {
+      if (which == all_of_them || (which >= 0 && (i >> which & 1) != 0)) {
+        found.add(wide.first_named + wide.named_count + i);
+      }
+    }
+    return found;
+  }
+
+private:
+  static constexpr int none_of_them = -1;
+  static constexpr int all_of_them = -2;
+
+  /// Makes two classes of each one that has some of these characters, but not
+  /// all of them.
+  constexpr void split(const ascii_set &by) noexcept {
+    for (int i = count - 1; i > 0 && !overflow; --i) {
+      const ascii_set &all = ascii[i];
+      const ascii_set inside{all.low & by.low, all.high & by.high};
+      if ((inside.low | inside.high) != 0 &&
+          (inside.low != all.low || inside.high != all.high)) {
+        take_out(inside, i);
+      }
+    }
+  }
+  /// Gives some characters of a class one of their own.
+  constexpr void take_out(const ascii_set &some, int from) noexcept {
+    if (count == most_classes) {
+      overflow = true;
+      return;
+    }
+    ascii[from].remove(some);
+    ascii[count++] = some;
+  }
+
+  constexpr void number_ascii() noexcept {
+    for (int i = 1; i < count; ++i) {
+      number(ascii[i].low, 0, i);
+      number(ascii[i].high, 64, i);
+    }
+  }
+  constexpr void number(std::uint64_t bits, int first, int as) noexcept {
+    for (; bits != 0; bits &= bits - 1) {
+      of_ascii[first + lowest_bit(bits)] = static_cast<unsigned char>(as);
+    }
+  }
+
+  /// Gives each letter of a text a class of its own.
+  constexpr void take_out_letters(const part &me) noexcept {
+    const std::string_view text = g.pool_view(me.a, me.b);
+    for (int at = 0; at < me.b;) {
+      const character one = read_character(text, at);
+      at += one.size;
+      if (one.code >= 0x80) {
+        name(one.code);
+        continue;
+      }
+      ascii_set alone{};
+      alone.add(one.code);
+      const int from = of_ascii[one.code];
+      if (!ascii[from].is_same(alone)) {
+        of_ascii[one.code] = static_cast<unsigned char>(count);
+        take_out(alone, from);
+      }
+    }
+  }
+
+  /// Whether a part tells two cases of a letter apart.
+  static constexpr bool is_apart(const part &me, int one, int other) noexcept {
+    return one != other && me.has(only_ascii) && (one >= 0x80 || other >= 0x80);
+  }
+
+  constexpr void split_by_text(const part &me) noexcept {
+    const std::string_view text = g.pool_view(me.a, me.b);
+    for (int at = 0; at < me.b;) {
+      const character one = read_character(text, at);
+      at += one.size;
+      split_by_letter(one.code, me);
+    }
+  }
+  constexpr void split_by_letter(int code, const part &me) noexcept {
+    ascii_set found{};
+    int other = code;
+    do {
+      if (other < 0x80) {
+        found.add(other);
+      } else if (!is_apart(me, code, other)) {
+        name(other);
+      }
+      other = me.has(folds) ? next_case(other) : code;
+    } while (other != code);
+    split(found);
+  }
+
+  /// Gives a character beyond ASCII a class of its own.
+  constexpr void name(int code) noexcept {
+    for (int i = 0; i < wide.named_count; ++i) {
+      if (wide.named[i] == code) {
+        return;
+      }
+    }
+    if (wide.named_count == wide.most_named) {
+      overflow = true;
+      return;
+    }
+    wide.named[wide.named_count++] = code;
+  }
+  /// A few letters beyond ASCII are the same as one of ASCII in another case.
+  constexpr void name_relatives(int letter) noexcept {
+    for (int other = next_case(letter); other != letter;
+         other = next_case(other)) {
+      if (other >= 0x80) {
+        name(other);
+      }
+    }
+  }
+
+  /// Says whether a set has all characters beyond ASCII that nobody names, or
+  /// none of them, or else which of the wide sets it is.
+  constexpr int beyond(int set, bool any_case) noexcept {
+    bool some = false;
+    bool all = false;
+    int classes = 0; // that it has, and from bit 4 on those that it hasn't
+    for (int i = g.set_items[set]; i < g.set_items[set + 1]; ++i) {
+      const int low = g.item_low[i];
+      const int high = g.item_high[i];
+      const bool is_negative = low < 0 && (high & class_negative) != 0;
+      if (low >= 0) {
+        some = some || high >= 0x80;
+        all = all || (low <= 0x80 && high >= 0x10FFFF);
+      } else if ((high & class_only_ascii) != 0) {
+        all = all || is_negative;
+      } else {
+        classes |= is_negative ? -low * 16 : -low;
+      }
+    }
+    if (all || (classes & classes >> 4) != 0) {
+      return g.set_negative[set] ? none_of_them : all_of_them;
+    }
+    if (some || classes != 0) {
+      return find_wide(set, any_case);
+    }
+    return g.set_negative[set] ? all_of_them : none_of_them;
+  }
+
+  constexpr int find_wide(int set, bool any_case) noexcept {
+    for (int i = 0; i < wide.set_count; ++i) {
+      if (wide.sets[i].any_case == any_case && is_same(wide.sets[i].set, set)) {
+        return i;
+      }
+    }
+    if (wide.set_count == wide.most_sets) {
+      overflow = true;
+      return none_of_them;
+    }
+    wide.sets[wide.set_count] = {set, any_case};
+    return wide.set_count++;
+  }
+
+  constexpr bool is_same(int one, int other) const noexcept {
+    const int first = g.set_items[one];
+    const int second = g.set_items[other];
+    const int length = g.set_items[one + 1] - first;
+    int i = 0;
+    while (i < length && g.item_low[first + i] == g.item_low[second + i] &&
+           g.item_high[first + i] == g.item_high[second + i]) {
+      ++i;
+    }
+    return i == length && g.set_items[other + 1] - second == length &&
+           g.set_negative[one] == g.set_negative[other];
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__LR_RULES__HPP
+#define CTPARSING__LR_RULES__HPP
+
+
+// The rules of a grammar for a parser that looks only one token ahead.
+//
+// rule_maker.hpp makes a rule of each group. Before an optional part, such a
+// parser would have to know whether it is there, although what comes behind may
+// begin with the same token. So here the alternatives of a group become
+// productions of the rule around it, one of them without the optional part, as
+// in lark. Only loops stay rules of their own, and read at least one round.
+
+namespace ctparsing::detail {
+
+/// A production of these rules. Its symbols lie side by side, and behind the
+/// last one is ~the production.
+struct lr_production {
+  int rule;  ///< the symbol on its left side
+  int first; ///< where its symbols begin
+  int length;
+  int from;      ///< the production of the grammar that it comes from
+  int first_gap; ///< where its gaps begin
+  int gap_count;
+};
+
+/// A place in a production where an optional part isn't there, which leaves
+/// some None in the tree.
+struct lr_gap {
+  int at;    ///< how many symbols come before it
+  int nones; ///< or -1: the token that comes there has to be taken out again
+};
+
+/// A symbol in a production.
+struct lr_symbol {
+  int number;
+  bool is_dropped; ///< whether its token is left out of the tree
+  bool is_late;    ///< the same, but it has to be taken out again, because
+                   ///< nobody knows that when it comes (lalr.hpp)
+};
+
+/// A place in the grammar, and where to go on behind that production.
+struct lr_place {
+  int item;
+  int outer;
+};
+
+/// A way to go on that is still to be written out.
+struct lr_choice {
+  int what;   ///< 1 + a production, or ~a loop
+  int outer;  ///< where to go on behind it
+  int length; ///< how many symbols come before it
+  int gaps;   ///< and how many gaps
+  int ways;   ///< into how many productions all choices so far can lead
+};
+
+/// The memory for these rules, which belongs to somebody else.
+struct lr_rules_room {
+  int *number; ///< for each symbol of the grammar, and then for each loop that
+               ///< can be missing: its symbol here, or 0
+  int *original;         ///< for each symbol here: that of the grammar
+  int *first_production; ///< for each symbol here, and one more
+  lr_production *productions;
+  lr_gap *gaps;
+  lr_symbol *symbols;
+  // For the production that is being written:
+  lr_symbol *row;
+  lr_gap *row_gaps;
+  lr_place *places;
+  lr_choice *choices;
+  int most_productions; ///< how many elements these arrays have
+  int most_symbols;     ///< and those for symbols, places and choices
+};
+
+/// A symbol is a number from 1 on. First come the terminals, in the order of
+/// the grammar, then the end of the text, then the rules.
+struct lr_rules : lr_rules_room {
+  const grammar_view &g;
+  int end_of_text = 0;  ///< its symbol
+  int symbol_count = 0; ///< the last symbol
+  int production_count = 0;
+  int length = 0; ///< of all productions
+  int gap_count = 0;
+  bool overflow = false;
+
+  constexpr lr_rules(const lr_rules_room &room,
+                     const grammar_view &tables) noexcept
+      : lr_rules_room{room}, g{tables} {}
+
+  /// Writes all rules that the start rule needs. Production 0 is just that
+  /// rule, and belongs to no other one.
+  constexpr void make(int start) noexcept {
+    number_terminals();
+    add_symbol(number_of(start), false);
+    add_production(0, none);
+    for (int i = end_of_text + 1; i <= symbol_count && !overflow; ++i) {
+      first_production[i] = production_count;
+      write_rule(i, original[i]);
+      first_production[i + 1] = production_count;
+    }
+  }
+
+  constexpr bool is_rule(int symbol) const noexcept {
+    return symbol > end_of_text;
+  }
+  /// Whether nobody knows where the parts of a production begin before the next
+  /// token is there.
+  constexpr bool waits(const lr_production &one) const noexcept {
+    return one.length == 0 || one.rule == 0 ||
+           (one.gap_count != 0 &&
+            gaps[one.first_gap + one.gap_count - 1].at == one.length);
+  }
+
+private:
+  /// More productions than this don't come out of one. The groups that are left
+  /// then stay rules.
+  static constexpr int most_ways = 32;
+
+  int row_length = 0;
+  int row_gap_count = 0;
+  int place_count = 0;
+  int choice_count = 0;
+
+  constexpr void number_terminals() noexcept {
+    for (int i = 0; i < g.rhs_count; ++i) {
+      if (g.rhs_pool[i] >= 0 && g.syms[g.rhs_pool[i]].terminal) {
+        number[g.rhs_pool[i]] = 1;
+      }
+    }
+    for (int i = 0; i < g.sym_count; ++i) {
+      if (number[i] != 0) {
+        number[i] = ++symbol_count;
+        original[symbol_count] = i;
+      }
+    }
+    end_of_text = ++symbol_count;
+    original[end_of_text] = none;
+  }
+
+  /// A rule gets its number when another one asks for it first.
+  constexpr int number_of(int symbol) noexcept {
+    if (number[symbol] == 0) {
+      number[symbol] = ++symbol_count;
+      original[symbol_count] = symbol;
+    }
+    return number[symbol];
+  }
+
+  // Groups and loops
+
+  /// A loop is a rule that begins with itself.
+  constexpr bool is_loop(int symbol) const noexcept {
+    return g.syms[symbol].splice &&
+           g.rhs_pool[g.prods[g.syms[symbol].first_prod - 1].rhs_off] == symbol;
+  }
+  /// 1 + the production with which a loop reads nothing. That is its last one,
+  /// if it has one. Otherwise it is 0.
+  constexpr int empty_round_of(int loop) const noexcept {
+    int last = g.syms[loop].first_prod;
+    while (g.prods[last - 1].next != 0) {
+      last = g.prods[last - 1].next;
+    }
+    return g.prods[last - 1].rhs_len == 0 ? last : 0;
+  }
+  constexpr bool can_be_missing(int symbol) const noexcept {
+    return is_loop(symbol) && empty_round_of(symbol) != 0;
+  }
+
+  // Productions
+
+  constexpr void write_rule(int rule, int symbol) noexcept {
+    if (symbol >= g.sym_count) { // a loop that can be missing
+      row_length = 0;
+      row_gap_count = 0;
+      add_production(rule, none);
+      add_symbol(number_of(symbol - g.sym_count), false);
+      add_production(rule, none);
+      return;
+    }
+    const int left_out = is_loop(symbol) ? empty_round_of(symbol) : 0;
+    for (int p = g.syms[symbol].first_prod; p != 0; p = g.prods[p - 1].next) {
+      if (p != left_out) {
+        write_ways(rule, p);
+      }
+    }
+  }
+
+  /// Writes a production of the grammar once for each way through its groups.
+  constexpr void write_ways(int rule, int production) noexcept {
+    place_count = 0;
+    choice_count = 0;
+    bool is_end = follow({production, none, 0, 0, 1});
+    while (!overflow) {
+      if (is_end) {
+        add_production(rule, production - 1);
+      }
+      if (choice_count == 0) {
+        return;
+      }
+      lr_choice &newest = choices[choice_count - 1];
+      const lr_choice way = newest;
+      newest.what =
+          way.what < 0 ? empty_round_of(~way.what) : g.prods[way.what - 1].next;
+      choice_count -= newest.what == 0 ? 1 : 0;
+      is_end = follow(way);
+    }
+  }
+
+  /// Follows a way up to its end, or up to the next choice. Says whether it was
+  /// the end.
+  constexpr bool follow(const lr_choice &way) noexcept {
+    row_length = way.length;
+    row_gap_count = way.gaps;
+    lr_place here{0, way.outer};
+    if (way.what < 0) {
+      add_symbol(number_of(~way.what), false);
+      here = places[way.outer];
+    } else {
+      here.item = g.prods[way.what - 1].rhs_off;
+      add_gap(g.prods[way.what - 1].nones);
+    }
+    while (g.rhs_pool[here.item] >= 0 || here.outer != none) {
+      const int symbol = g.rhs_pool[here.item];
+      const int ways = symbol < 0 ? 0 : way.ways * ways_through(symbol);
+      if (symbol < 0) {
+        here = places[here.outer];
+      } else if (ways == 0 || ways > most_ways) {
+        const int whole =
+            can_be_missing(symbol) ? symbol + g.sym_count : symbol;
+        add_symbol(number_of(whole), g.rhs_dropped[here.item++]);
+      } else {
+        add_choice(symbol, {here.item + 1, here.outer}, ways);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// How many ways lead through a group, or 0 for all that isn't one.
+  constexpr int ways_through(int symbol) const noexcept {
+    if (!g.syms[symbol].splice) {
+      return 0;
+    }
+    if (is_loop(symbol)) {
+      return empty_round_of(symbol) != 0 ? 2 : 0;
+    }
+    int count = 0;
+    for (int p = g.syms[symbol].first_prod; p != 0; p = g.prods[p - 1].next) {
+      ++count;
+    }
+    return count;
+  }
+
+  constexpr void add_choice(int symbol, const lr_place &behind,
+                            int ways) noexcept {
+    if (place_count == most_symbols || choice_count == most_symbols) {
+      overflow = true;
+      return;
+    }
+    places[place_count] = behind;
+    choices[choice_count++] = {is_loop(symbol) ? ~symbol
+                                               : g.syms[symbol].first_prod,
+                               place_count++, row_length, row_gap_count, ways};
+  }
+
+  constexpr void add_symbol(int symbol, bool is_dropped) noexcept {
+    if (row_length == most_symbols) {
+      overflow = true;
+      return;
+    }
+    row[row_length++] = {symbol, is_dropped, false};
+  }
+
+  constexpr void add_gap(int nones) noexcept {
+    if (nones != 0) {
+      overflow = overflow || row_gap_count == most_symbols;
+      row_gaps[overflow ? 0 : row_gap_count++] = {row_length, nones};
+    }
+  }
+
+  /// Adds the production that is in `row`.
+  constexpr void add_production(int rule, int from) noexcept {
+    if (production_count == most_productions ||
+        length + row_length >= most_symbols ||
+        gap_count + row_gap_count > most_symbols) {
+      overflow = true;
+      return;
+    }
+    productions[production_count] = {rule, length,    row_length,
+                                     from, gap_count, row_gap_count};
+    length += copy_all(row, row_length, symbols + length);
+    gap_count += copy_all(row_gaps, row_gap_count, gaps + gap_count);
+    symbols[length++] = {~production_count++, false, false};
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstdint>
+#endif
+
+// The tables of the fast parser (shift_reduce.hpp), which automaton_maker.hpp
+// makes. This parser never looks at more than one token to know how to go on.
+// Where a grammar needs more, it gives up, and leaves the text to another one.
+//
+// Both the lexer and the parser go from state to state. A state is a row in a
+// table, and its number is where the row begins there.
+
+namespace ctparsing::detail {
+
+/// What a production leaves in the tree.
+enum class leaves : std::uint8_t {
+  children, ///< what its symbols leave
+  one,      ///< the same if that is one node, or else a tree
+  tree
+};
+
+/// A production whose symbols have all been read.
+struct reduction {
+  std::int16_t length;
+  std::int16_t rule;       ///< the symbol that takes their place
+  std::int16_t production; ///< of the grammar
+  std::uint8_t gap_count;
+  leaves what;
+};
+
+/// What the parser does with a symbol.
+struct parser_cell {
+  /// 0 if the symbol can't come here, or if nobody knows yet what to do with
+  /// it. Negative for ~a reduction that has to come first. Otherwise twice the
+  /// next row, and 1 more if the tree needs the token.
+  int to;
+  /// What comes after that: a row of the lexer, which finds the next token, or
+  /// ~a reduction that needs none. This is times 2^wrap_bits. Below that is a
+  /// reduction that makes a tree of the token alone, or 0.
+  int then;
+};
+inline constexpr int wrap_bits = 12;
+inline constexpr int wrap_mask = (1 << wrap_bits) - 1;
+
+/// What the lexer does with a class of characters. Below 2^24, it is the next
+/// row: 0 for no match, and the one after it for having to look closer. Above
+/// that are these:
+enum lexer_cell : std::uint32_t {
+  cell_row = 0xFFFFFF,
+  cell_run = 0x1000000,     ///< times 1 + the number of a run that begins there
+  cell_runs = 0x3F000000,   ///< all bits of that number
+  cell_closed = 0x40000000, ///< the match ends with the run
+  cell_last = 0x80000000    ///< the match ends here. What matches is in the
+                            ///< place of the row.
+};
+
+struct automaton_view {
+  // A row of the lexer begins with what has matched there: twice the symbol of
+  // a terminal, or 0 if the parser doesn't know it, and 1 more if it is to be
+  // ignored. After that there is a column for each class of characters.
+  static constexpr int first_class = 1;
+  const std::uint32_t *lexer;
+  int lexer_width;
+  const unsigned char *column_of; ///< for each byte
+  const byte_run *runs;
+  const wide_classes *wide;
+
+  // A row of the parser has a column for each symbol. The first one says with
+  // which row the lexer begins.
+  const parser_cell *parser;
+  int parser_width;
+  int end_of_text;             ///< its symbol
+  const reduction *reductions; ///< the first one is the end
+  const int *first_gap;        ///< of each reduction
+  const lr_gap *gaps;
+  const int *terminals; ///< the number of each symbol in the grammar
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__DFA__HPP
+#define CTPARSING__DFA__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstdint>
+#endif
+
+// Makes the states of the fast lexer (automaton.hpp) from the programs of the
+// terminals.
+//
+// A place is where a program takes a character, and the ways behind it are the
+// places that can come next. They are in the order in which Python tries them.
+// A state is a row of places: all where the terminals can be when they have
+// taken the same characters. The first one of a terminal that comes to the end
+// of its program wins over all that Python would try later, so those are left
+// out. That is how a state knows which match is the right one.
+//
+// Some programs ask for more than a state can know, for instance what comes
+// next or what a group has taken. Those terminals stay with the machine.
+
+namespace ctparsing::detail {
+
+/// Where a program takes a character.
+struct lex_place {
+  int terminal;
+  int ways;        ///< the number of its list, or ~the only place that is next
+  class_set takes; ///< the classes of these characters
+};
+
+/// What comes next.
+struct lex_way {
+  int to;   ///< a place, or `match_end`
+  int look; ///< the look that the character before has to fit, or none
+};
+inline constexpr int match_end = -1;
+
+/// Some classes lead from a state to another one.
+struct lex_edge {
+  int from;
+  int to;
+  class_set with;
+};
+
+/// The memory for making the states, which belongs to somebody else.
+struct dfa_room {
+  rows_room states;    ///< see lexer_maker::end_row
+  std::uint32_t *rows; ///< the table that comes out of this
+  byte_run *runs;      ///< and its runs,
+  class_set *run_sets; ///< each with its classes
+  lex_edge *edges;
+  std::uint32_t *cell_to; ///< what leads to each state
+  // For each part of a program:
+  int *place_of; ///< its first place
+  int *list_of;  ///< 1 + the list of ways from it. After those of all parts
+                 ///< come the ones from the end of each.
+  int *seen;     ///< the last walk that came by
+  int *waiting;  ///< parts from which a walk has to go on
+  // Places and ways
+  lex_place *places;
+  int *last_row; ///< the last row that a place was added to
+  int *first_way;
+  lex_way *ways;
+  int *
+      first_list; ///< of each terminal: the places that it begins with, or none
+  int most_numbers; ///< in the table
+  int most_runs;
+  int most_edges;
+  int most_places;
+  int most_ways; ///< and as many lists
+};
+
+/// How many rounds of a loop can be counted by states.
+inline constexpr int most_counted = 64;
+
+struct lexer_maker : dfa_room {
+  /// States that are always there: nothing matches any more, and a character
+  /// beyond ASCII has to be read before anybody knows.
+  static constexpr int dead = 0;
+  static constexpr int look_closer = 1;
+
+  const grammar_view &g;
+  const int *symbol_of; ///< the symbol of each terminal for the parser, or 0
+  char_classes classes{g};
+  unique_rows states{dfa_room::states};
+  int width = 0; ///< of a row in the table
+  int run_count = 0;
+  int edge_count = 0;
+  int place_count = 0;
+  int way_count = 0;
+  int list_count = 0;
+  bool overflow = false;
+
+  constexpr lexer_maker(const dfa_room &room, const grammar_view &tables,
+                        const int *symbols) noexcept
+      : dfa_room{room}, g{tables}, symbol_of{symbols} {}
+
+  /// Makes the places and ways of all programs.
+  constexpr void begin() noexcept {
+    classes.make();
+    width = automaton_view::first_class + classes.count;
+    for (int i = 0; i < 2; ++i) {
+      states.add(-i);
+      states.finish();
+    }
+    for (int i = 0; i < g.sym_count && !overflow; ++i) {
+      if (g.syms[i].terminal && g.syms[i].program >= 0) {
+        first_list[i] = is_regular(g.syms[i].program) ? make_ways(i) : none;
+      }
+    }
+    overflow = overflow || classes.overflow;
+  }
+
+  // A state for the begin of a token
+
+  constexpr bool is_regular_terminal(int terminal) const noexcept {
+    return first_list[terminal] != none;
+  }
+  constexpr void begin_state() noexcept { begin_row(); }
+  /// Adds a terminal that can match here. Some are only here to be ignored.
+  constexpr void add_terminal(int terminal, bool is_wanted) noexcept {
+    const int list = first_list[terminal];
+    bool goes_on = true;
+    for (int i = first_way[list]; goes_on && i < first_way[list + 1]; ++i) {
+      goes_on = ways[i].to != match_end; // nothing that is empty is a token
+      if (goes_on) {
+        add_place(ways[i].to, is_wanted);
+      }
+    }
+  }
+  /// Gives where its row begins in the table.
+  constexpr int end_state() noexcept { return end_row() * width; }
+
+  /// Makes all states that follow from those that are there.
+  constexpr void go_on() noexcept {
+    for (int i = look_closer + 1; i < states.count && !overflow; ++i) {
+      go_on_from(i);
+    }
+    for (int i = 0; i < edge_count && !overflow; ++i) {
+      write_edge(edges[i]);
+    }
+  }
+
+private:
+  // Programs
+
+  constexpr bool is_regular(int root) const noexcept {
+    bool all = true;
+    for (int i = root - 1; all && i >= 0 && g.code[i].kind != op::whole; --i) {
+      all = is_possible(i);
+    }
+    return all;
+  }
+
+  /// Whether states can do what a part does.
+  constexpr bool is_possible(int i) const noexcept {
+    const part &me = g.code[i];
+    switch (me.kind) {
+    case op::text:
+    case op::one_of:
+    case op::either:
+    case op::branch:
+    case op::group:
+    case op::back: // in a look, which says more
+      return true;
+    case op::loop:
+      return !me.has(possessive) &&
+             (me.has(simple) ? (me.b < 0 ? me.a : me.b) <= most_counted
+                             : me.a <= 1 && (me.b < 0 || me.b == 1));
+    case op::look:
+      return me.has(behind) && looks_at_one(i);
+    default:
+      return false;
+    }
+  }
+  /// Whether a look at what comes before looks at one character.
+  constexpr bool looks_at_one(int i) const noexcept {
+    const part &back = g.code[g.code[i].first];
+    if (back.kind != op::back || back.a != 1 || back.next < 0) {
+      return false;
+    }
+    const part &one = g.code[back.next];
+    return one.next == ~i &&
+           (one.kind == op::one_of ||
+            (one.kind == op::text &&
+             read_character(g.pool_view(one.a, one.b), 0).size == one.b));
+  }
+
+  /// Makes the places of a terminal and the ways between them. Gives the list
+  /// of those that it begins with, or none if that takes more than states.
+  constexpr int make_ways(int terminal) noexcept {
+    const int root = g.syms[terminal].program;
+    int part = root;
+    while (part > 0 && g.code[part - 1].kind != op::whole) {
+      --part;
+      make_places(part, terminal);
+    }
+    looks_twice = false;
+    const int begin = list_from(g.code[root].first);
+    bool is_possible = !overflow;
+    for (int i = first_way[begin]; is_possible && i < first_way[begin + 1];
+         ++i) {
+      is_possible = ways[i].look == none;
+    }
+    for (; is_possible && part < root && !overflow; ++part) {
+      link_places(part);
+    }
+    return is_possible && !looks_twice ? begin : none;
+  }
+
+  constexpr void add_new_place(int terminal, const class_set &takes) noexcept {
+    if (place_count == most_places) {
+      overflow = true;
+      return;
+    }
+    places[place_count++] = {terminal, none, takes};
+  }
+
+  constexpr void make_places(int i, int terminal) noexcept {
+    const part &me = g.code[i];
+    place_of[i] = place_count;
+    if (me.kind == op::text) {
+      const std::string_view text = g.pool_view(me.a, me.b);
+      for (int at = 0; at < me.b && !overflow;) {
+        const character one = read_character(text, at);
+        add_new_place(terminal, classes.of_letter(one.code, me));
+        at += one.size;
+      }
+    } else if (me.kind == op::one_of) {
+      add_new_place(terminal, classes.of_set(me.a, me.has(folds)));
+    } else if (me.kind == op::loop && me.has(simple)) {
+      // One for each round that has to be counted.
+      const part &one = g.code[me.first];
+      const class_set takes = classes.of_set(one.a, one.has(folds));
+      for (int n = rounds_of(me); n > 0 && !overflow; --n) {
+        add_new_place(terminal, takes);
+      }
+    }
+  }
+  static constexpr int rounds_of(const part &loop) noexcept {
+    return loop.b >= 0 ? loop.b : loop.a > 1 ? loop.a : 1;
+  }
+
+  /// Says what comes behind each place of a part.
+  constexpr void link_places(int i) noexcept {
+    const part &me = g.code[i];
+    const int first = place_of[i];
+    if (me.next < 0 &&
+        (g.code[~me.next].has(simple) || g.code[~me.next].kind == op::look)) {
+      return; // no walk comes to what is inside of these
+    }
+    if (me.kind == op::text) {
+      const int last = last_place_of(i);
+      for (int at = first; at < last; ++at) {
+        places[at].ways = ~(at + 1);
+      }
+      places[last].ways = list_from(me.next);
+    } else if (me.kind == op::one_of) {
+      places[first].ways = list_from(me.next);
+    } else if (me.kind == op::loop && me.has(simple)) {
+      for (int n = 1; n <= rounds_of(me); ++n) {
+        places[first + n - 1].ways = begin_list();
+        wait(go_round(i, n));
+        walk();
+        end_list();
+      }
+    }
+  }
+  constexpr int last_place_of(int text) const noexcept {
+    const std::string_view all = g.pool_view(g.code[text].a, g.code[text].b);
+    int last = place_of[text] - 1;
+    for (int at = 0; at < g.code[text].b; ++last) {
+      at += read_character(all, at).size;
+    }
+    return last;
+  }
+
+  // A walk from one place to all that can come next. This goes the ways of the
+  // machine (machine.hpp) without a text. It goes on from the part to enter
+  // next, or from the end of ~the part. Numbers behind those of all parts stand
+  // for places.
+
+  static constexpr int arrived = 0x7FFFFFFF;
+  int walk_count = 0;
+  int waiting_count = 0;
+  int look = none;          ///< the one that the walk has gone through
+  bool looks_twice = false; ///< there was a walk through two of them
+
+  constexpr int begin_list() noexcept {
+    ++walk_count;
+    look = none;
+    return list_count;
+  }
+  constexpr void end_list() noexcept {
+    if (list_count + 1 >= most_ways) {
+      overflow = true;
+      return;
+    }
+    first_way[++list_count] = way_count;
+  }
+  constexpr void add_way(int to) noexcept {
+    if (way_count == most_ways) {
+      overflow = true;
+      return;
+    }
+    ways[way_count++] = {to, look};
+  }
+
+  /// The list of all ways from a part, or from the end of one. Each is made
+  /// once.
+  constexpr int list_from(int where) noexcept {
+    int &known = list_of[where >= 0 ? where : g.code_count + ~where];
+    if (known == 0) {
+      known = 1 + begin_list();
+      wait(where);
+      walk();
+      end_list();
+    }
+    return known - 1;
+  }
+
+  constexpr void wait(int where) noexcept {
+    waiting[waiting_count++] = where;
+    waiting[waiting_count++] = look;
+  }
+  constexpr void walk() noexcept {
+    while (waiting_count > 0 && !overflow) {
+      look = waiting[--waiting_count];
+      int where = waiting[--waiting_count];
+      while (where != arrived) {
+        where = where >= 0 ? enter(where) : leave(~where);
+      }
+    }
+  }
+  /// Goes one way now and the other one later. A lazy loop ends first.
+  constexpr int one_or_other(const part &loop, int inside,
+                             int behind_it) noexcept {
+    wait(loop.has(lazy) ? inside : behind_it);
+    return loop.has(lazy) ? behind_it : inside;
+  }
+
+  /// Whether the walk has come by already. What it finds behind a look counts
+  /// only for some characters, so it may come again without one.
+  constexpr bool was_here(int i) const noexcept {
+    return seen[i] == walk_count * 2 ||
+           (look != none && seen[i] == walk_count * 2 + 1);
+  }
+  constexpr void mark(int i) noexcept {
+    seen[i] = walk_count * 2 + (look != none ? 1 : 0);
+  }
+
+  constexpr int enter(int i) noexcept {
+    if (i >= g.code_count) {
+      add_way(i - g.code_count);
+      return arrived;
+    }
+    if (was_here(i)) {
+      return arrived;
+    }
+    const part &me = g.code[i];
+    mark(i);
+    switch (me.kind) {
+    case op::loop:
+      return enter_loop(i);
+    case op::either:
+    case op::group:
+      return me.first;
+    case op::branch:
+      if (me.next >= 0) {
+        wait(me.next);
+      }
+      return me.first;
+    case op::look:
+      looks_twice = looks_twice || look != none;
+      look = i;
+      return me.next;
+    default:
+      add_way(place_of[i]);
+      return arrived;
+    }
+  }
+
+  constexpr int enter_loop(int i) noexcept {
+    const part &me = g.code[i];
+    if (me.b == 0) {
+      return me.next;
+    }
+    if (me.has(simple)) {
+      return go_round(i, 0);
+    }
+    return me.a > 0 ? me.first : one_or_other(me, me.first, me.next);
+  }
+  /// Goes on in a loop over single characters that has taken some of them.
+  constexpr int go_round(int i, int rounds) noexcept {
+    const part &me = g.code[i];
+    const int last = rounds_of(me) - 1;
+    const int again =
+        g.code_count + place_of[i] + (rounds < last ? rounds : last);
+    if (rounds < me.a) {
+      return again;
+    }
+    return rounds == me.b ? me.next : one_or_other(me, again, me.next);
+  }
+
+  constexpr int leave(int i) noexcept {
+    const part &me = g.code[i];
+    switch (me.kind) {
+    case op::whole:
+      add_way(match_end);
+      return arrived;
+    case op::loop:
+      // A round that began in this walk has taken nothing, and is the last one.
+      if (me.b == 1 || was_here(i)) {
+        return me.next;
+      }
+      mark(i);
+      return one_or_other(me, me.first, me.next);
+    case op::branch:
+      return g.code[me.a].next;
+    default:
+      return me.next;
+    }
+  }
+
+  // States. The first member of a row is 1 + the terminal that has matched, or
+  // 0. The others are places: twice the number, and 1 more if the terminal is
+  // here only to be ignored.
+
+  int row = 0;
+  int best = none;
+  bool best_is_wanted = false;
+  int chosen = 0;   ///< the class that the state goes on with,
+  class_set same{}; ///< and all that lead to the same state
+  int done = none;  ///< a terminal whose other places come too late
+
+  constexpr void begin_row() noexcept {
+    ++row;
+    best = none;
+    done = none;
+    states.add(0);
+  }
+
+  constexpr void add_place(int to, bool is_wanted) noexcept {
+    if (last_row[to] != row) {
+      last_row[to] = row;
+      states.add(2 * to + (is_wanted ? 0 : 1));
+    }
+  }
+
+  constexpr void go_on_from(int state) noexcept {
+    const int first = states.first[state] + 1;
+    const int last = states.first[state + 1];
+    if ((state + 1) * width > most_numbers) {
+      overflow = true;
+      return;
+    }
+    const std::uint32_t match = match_number(states.members[first - 1] - 1);
+    rows[state * width] = match;
+    cell_to[state] = first == last ? cell_last | match
+                                   : static_cast<std::uint32_t>(state * width);
+    class_set left{};
+    for (int i = first; i < last; ++i) {
+      left.add(places[states.members[i] / 2].takes);
+    }
+    const int edges_before = edge_count;
+    while (!left.is_empty() && !overflow) {
+      chosen = left.first();
+      same = left;
+      begin_row();
+      for (int i = first; i < last; ++i) {
+        go_behind(states.members[i]);
+      }
+      const int to = end_row();
+      left.remove(same);
+      if (to == state) {
+        const bool is_all = left.is_empty() && edge_count == edges_before;
+        begin_with_run(state, is_all);
+      }
+      add_edge(state, to);
+    }
+  }
+  constexpr void add_edge(int from, int to) noexcept {
+    if (edge_count == most_edges) {
+      overflow = true;
+      return;
+    }
+    edges[edge_count++] = {from, to, same};
+  }
+  /// Writes where a row goes with all classes of an edge.
+  constexpr void write_edge(const lex_edge &edge) noexcept {
+    std::uint32_t *const row_of = rows + edge.from * width;
+    std::uint32_t *const columns = row_of + automaton_view::first_class;
+    const std::uint32_t to = cell_to[edge.to];
+    for (std::uint64_t bits = edge.with.low; bits != 0; bits &= bits - 1) {
+      columns[lowest_bit(bits)] = to;
+    }
+    for (std::uint64_t bits = edge.with.high; bits != 0; bits &= bits - 1) {
+      columns[64 + lowest_bit(bits)] = to;
+    }
+    if (has_wide(edge.with)) {
+      // What comes first of such a character is one byte of it.
+      columns[0] = static_cast<std::uint32_t>(look_closer * width);
+    }
+  }
+  constexpr std::uint32_t match_number(int terminal) const noexcept {
+    return static_cast<std::uint32_t>(
+        terminal == none
+            ? 0
+            : symbol_of[terminal] * 2 + (g.syms[terminal].ignored ? 1 : 0));
+  }
+
+  /// A state that a row leads to again begins with a run. If that is all that
+  /// the row does, the match ends with the run.
+  constexpr void begin_with_run(int state, bool is_all) noexcept {
+    const int run = run_over(same);
+    if (run != 0) {
+      const bool is_closed = is_all && (!has_wide(same) || has_all_wide(same));
+      cell_to[state] = static_cast<std::uint32_t>(state * width) +
+                       static_cast<std::uint32_t>(run) * cell_run +
+                       (is_closed ? +cell_closed : 0U);
+    }
+  }
+
+  /// Whether a set has some of the classes beyond ASCII. They are the last
+  /// ones.
+  constexpr bool has_wide(const class_set &set) const noexcept {
+    const int first = classes.wide.first_named;
+    return first < 64 ? (set.low >> first | set.high) != 0
+                      : set.high >> (first - 64) != 0;
+  }
+  constexpr bool has_all_wide(const class_set &set) const noexcept {
+    bool all = true;
+    for (int i = classes.wide.first_named; i < classes.count; ++i) {
+      all = all && set.has(i);
+    }
+    return all;
+  }
+
+  /// 1 + the number of the run over some classes, or 0 if the processor can't
+  /// do it at once.
+  constexpr int run_over(const class_set &over) noexcept {
+    int i = 0;
+    while (i < run_count && !run_sets[i].is_same(over)) {
+      ++i;
+    }
+    if (i == most_runs) {
+      return 0;
+    }
+    if (i == run_count) {
+      run_sets[i] = over;
+      runs[run_count++] = make_run(over);
+    }
+    return runs[i].kind == byte_run::slowly ? 0 : i + 1;
+  }
+  constexpr byte_run make_run(const class_set &over) const noexcept {
+    ascii_set inside{};
+    for (int i = 1; i < classes.wide.first_named; ++i) {
+      if (over.has(i)) {
+        inside.add(classes.ascii[i]);
+      }
+    }
+    return run_of(inside, has_all_wide(over));
+  }
+
+  /// Adds what comes behind a place, if it takes the chosen class.
+  constexpr void go_behind(int member) noexcept {
+    const lex_place &from = places[member / 2];
+    if (from.terminal == done || !tells(from.takes)) {
+      return;
+    }
+    if (from.ways < 0) {
+      add_place(~from.ways, member % 2 == 0);
+      return;
+    }
+    for (int i = first_way[from.ways];
+         i < first_way[from.ways + 1] && done != from.terminal; ++i) {
+      if (ways[i].look != none && !tells(fits(ways[i].look))) {
+        continue;
+      }
+      if (ways[i].to == match_end) {
+        done = from.terminal;
+        end_match(from.terminal, member % 2 == 0);
+      } else {
+        add_place(ways[i].to, member % 2 == 0);
+      }
+    }
+  }
+  /// Whether a set has the chosen class. Those for which the answer is another
+  /// one lead to another state.
+  constexpr bool tells(const class_set &set) noexcept {
+    const bool has = set.has(chosen);
+    const std::uint64_t others = has ? 0 : ~std::uint64_t{0};
+    same.low &= set.low ^ others;
+    same.high &= set.high ^ others;
+    return has;
+  }
+  /// The classes that fit a look at the character before.
+  constexpr class_set fits(int i) const noexcept {
+    class_set found = places[place_of[g.code[g.code[i].first].next]].takes;
+    if (g.code[i].has(negative)) {
+      found.invert();
+    }
+    return found;
+  }
+
+  /// A terminal matches here. It may be better than the one before, in the
+  /// order of lexer.hpp.
+  constexpr void end_match(int terminal, bool is_wanted) noexcept {
+    if (best == none || is_better(terminal, is_wanted)) {
+      best = terminal;
+      best_is_wanted = is_wanted;
+    }
+  }
+  constexpr bool is_better(int terminal, bool is_wanted) const noexcept {
+    const csym &one = g.syms[terminal];
+    const csym &other = g.syms[best];
+    if (one.prio != other.prio) {
+      return one.prio > other.prio;
+    }
+    if (is_wanted != best_is_wanted) {
+      return is_wanted;
+    }
+    if ((one.lit_off >= 0) != (other.lit_off >= 0)) {
+      return one.lit_off >= 0;
+    }
+    return terminal < best;
+  }
+
+  /// Ends a row. A match leaves no chance to terminals of lower priority, and
+  /// when all terminals are to be ignored, nobody has to know that.
+  constexpr int end_row() noexcept {
+    const int first = states.first[states.count];
+    int kept = first + 1;
+    bool all_ignored = best == none || !best_is_wanted;
+    for (int i = first + 1; i < states.size; ++i) {
+      const int member = states.members[i];
+      if (best == none ||
+          g.syms[places[member / 2].terminal].prio >= g.syms[best].prio) {
+        states.members[kept++] = member;
+        all_ignored = all_ignored && member % 2 != 0;
+      }
+    }
+    states.size = kept;
+    states.members[first] = best + 1;
+    for (int i = first + 1; all_ignored && i < kept; ++i) {
+      --states.members[i];
+    }
+    const int state = states.finish();
+    overflow = overflow || states.overflow;
+    return state;
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__LALR__HPP
+#define CTPARSING__LALR__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstdint>
+#endif
+
+// Makes the states of the fast parser (automaton.hpp) from lr_rules.hpp.
+//
+// An item is a place in a production, and stands for all that has been read
+// before it. A state is a set of items: all productions that the parser can be
+// in, when it has read the same symbols. So each symbol leads from a state to
+// one other state, which is an edge.
+//
+// When all of a production has been read, only some tokens can come next. They
+// are found as DeRemer and Pennello do it ("Efficient Computation of LALR(1)
+// Look-Ahead Sets", 1982): with a set for each edge that reads a rule, and
+// links that carry these sets to others. Most states can do only one thing and
+// need none of that. In some grammars a state can't tell from the next token
+// what to do. That choice then stays open.
+
+namespace ctparsing::detail {
+
+/// Reads a symbol, and goes from a state to another one.
+struct lr_edge {
+  int from;
+  int symbol;
+  int to;
+  bool keeps; ///< whether the tree needs the token
+};
+
+/// A production that has been read when the parser comes to a state.
+struct lr_end {
+  int state;
+  int production;
+};
+
+/// All tokens of a set belong to another set, too.
+struct lr_link {
+  int from;
+  int next; ///< 1 + the next link to the same set
+};
+
+/// The memory for making the states, which belongs to somebody else.
+struct lalr_room {
+  rows_room states; ///< the items of each, without those that follow from them
+  int *first_edge;  ///< of each state, and one more
+  int *first_end;
+  lr_edge *edges;
+  lr_end *ends;
+  // For the state that is being made: all of its items, in a chain for each
+  // symbol that comes next.
+  int *all;
+  int *next_in_chain;
+  // For each symbol:
+  int *first_in_chain;
+  int *last_in_chain;
+  int *seen;     ///< 1 + the last state that had it
+  int *expected; ///< the symbols of the state
+  bool *can_be_empty;
+  int *marks; ///< see has_circle
+  // For each production:
+  int *first_tail; ///< the first rule with nothing but empty ones behind it
+  bool *is_asked;  ///< whether somebody has to know what comes after it
+  // Sets of tokens. First come those that can follow each edge, then those
+  // after each end, and then those that can be read right behind each edge.
+  std::uint64_t *sets;
+  int *first_link; ///< 1 + the first one to a set that is still to be followed
+  lr_link *links;
+  int *depth;     ///< see find_set
+  int *asks;      ///< the set that asked for a set
+  int *pending;   ///< sets that may be a part of a circle
+  int *edge_of;   ///< for each state and symbol: 1 + the edge
+  int most_edges; ///< and as many ends
+  int most_links;
+};
+
+struct lalr_maker : lalr_room {
+  lr_rules &r;
+  unique_rows states{lalr_room::states};
+  int columns = 0; ///< for each symbol, and one more
+  int words = 0;   ///< of a set of tokens
+  int edge_count = 0;
+  int end_count = 0;
+  int link_count = 0;
+  bool overflow = false;
+  bool is_hard = false; ///< It takes too long to find out what can follow.
+
+  constexpr lalr_maker(const lalr_room &room, lr_rules &rules) noexcept
+      : lalr_room{room}, r{rules} {}
+
+  constexpr void make() noexcept {
+    columns = r.symbol_count + 1;
+    words = r.end_of_text / 64 + 1;
+    states.add(0);
+    states.finish();
+    for (int state = 0; state < states.count && !overflow; ++state) {
+      go_on_from(state);
+    }
+    if (!overflow) {
+      find_late_tokens();
+      find_empty_rules();
+      ask_for_sets();
+      link_edges();
+    }
+    for (int i = 0; i < end_count && !overflow; ++i) {
+      if (waits(ends[i].state)) {
+        find_set(most_edges + i);
+      }
+    }
+  }
+
+  constexpr int edge_from(int state, int symbol) const noexcept {
+    return edge_of[state * columns + symbol] - 1;
+  }
+  /// The production that is all that a state can do, or none.
+  constexpr int only_end(int state) const noexcept {
+    const int first = first_end[state];
+    return first_edge[state] == first_edge[state + 1] &&
+                   first_end[state + 1] == first + 1
+               ? ends[first].production
+               : none;
+  }
+  /// Whether a state has to know the next token before it does something.
+  constexpr bool waits(int state) const noexcept {
+    const int end = only_end(state);
+    return end == none || r.waits(r.productions[end]);
+  }
+  /// The tokens that can come after the production of an end. Only for states
+  /// that wait for one.
+  constexpr const std::uint64_t *set_after(int end) const noexcept {
+    return sets + (most_edges + end) * words;
+  }
+
+  /// Whether a parser could go on for ever without taking a token, if a wrong
+  /// one comes where it has a choice. That takes a rule which can become
+  /// itself, or which can begin with itself after something that is empty.
+  constexpr bool can_go_in_circles() noexcept {
+    return has_circle(true) || has_circle(false);
+  }
+
+private:
+  /// How often the same rules are looked at to learn more about them. Few
+  /// grammars need more than three rounds. Without a limit, the work could grow
+  /// with the square of a grammar.
+  static constexpr int most_rounds = 16;
+
+  int all_count = 0;
+  int expected_count = 0;
+
+  // States
+
+  constexpr void go_on_from(int state) noexcept {
+    all_count = 0;
+    expected_count = 0;
+    first_edge[state] = edge_count;
+    first_end[state] = end_count;
+    for (int i = states.first[state]; i < states.first[state + 1]; ++i) {
+      all[all_count++] = states.members[i];
+    }
+    for (int i = 0; i < all_count && !overflow; ++i) { // while it gets more
+      expect(state, i);
+    }
+    for (int i = 0; i < expected_count && !overflow; ++i) {
+      add_edge(state, expected[i]);
+    }
+    first_edge[state + 1] = edge_count;
+    first_end[state + 1] = end_count;
+  }
+
+  /// Puts an item into the chain of its next symbol. If that is a rule, all of
+  /// its productions may begin here.
+  constexpr void expect(int state, int i) noexcept {
+    const int symbol = r.symbols[all[i]].number;
+    next_in_chain[i] = none;
+    if (symbol < 0) {
+      if (end_count == most_edges) {
+        overflow = true;
+        return;
+      }
+      ends[end_count++] = {state, ~symbol};
+      return;
+    }
+    if (seen[symbol] == state + 1) {
+      next_in_chain[last_in_chain[symbol]] = i;
+      last_in_chain[symbol] = i;
+      return;
+    }
+    seen[symbol] = state + 1;
+    first_in_chain[symbol] = i;
+    last_in_chain[symbol] = i;
+    expected[expected_count++] = symbol;
+    if (r.is_rule(symbol)) {
+      for (int p = r.first_production[symbol];
+           p < r.first_production[symbol + 1]; ++p) {
+        all[all_count++] = r.productions[p].first;
+      }
+    }
+  }
+
+  constexpr void add_edge(int state, int symbol) noexcept {
+    for (int i = first_in_chain[symbol]; i != none; i = next_in_chain[i]) {
+      states.add_in_order(all[i] + 1);
+    }
+    const int to = states.finish();
+    if (states.overflow || edge_count == most_edges) {
+      overflow = true;
+      return;
+    }
+    edge_of[state * columns + symbol] = edge_count + 1;
+    edges[edge_count++] = {state, symbol, to, false};
+  }
+
+  // Tokens that only some productions want
+
+  /// When a token comes, it may not be clear yet which production reads it. So
+  /// it is kept if one of them wants it. The others have to take it out again,
+  /// and then wherever they read it.
+  constexpr void find_late_tokens() noexcept {
+    for (int round = 0; settle_tokens() && !is_hard; ++round) {
+      is_hard = round == most_rounds;
+    }
+  }
+  constexpr bool settle_tokens() noexcept {
+    bool finds_more = false;
+    for (int i = 0; i < edge_count; ++i) {
+      if (!r.is_rule(edges[i].symbol)) {
+        finds_more = settle_token(edges[i]) || finds_more;
+      }
+    }
+    return finds_more;
+  }
+  /// Decides whether an edge keeps its token. Says whether others have to be
+  /// asked again after that.
+  constexpr bool settle_token(lr_edge &edge) noexcept {
+    const int last = states.first[edge.to + 1];
+    for (int i = states.first[edge.to]; !edge.keeps && i < last; ++i) {
+      const lr_symbol &one = r.symbols[states.members[i] - 1];
+      edge.keeps = !one.is_dropped || one.is_late;
+    }
+    bool finds_more = false;
+    for (int i = states.first[edge.to]; edge.keeps && i < last; ++i) {
+      lr_symbol &one = r.symbols[states.members[i] - 1];
+      finds_more = finds_more || (one.is_dropped && !one.is_late);
+      one.is_late = one.is_dropped;
+    }
+    return finds_more;
+  }
+
+  // Tokens that can come after a rule
+
+  constexpr void find_empty_rules() noexcept {
+    for (int round = 0; find_more_empty_rules() && !is_hard; ++round) {
+      is_hard = round == most_rounds;
+    }
+  }
+  /// Most rules come before those that they ask for, so this goes backwards.
+  constexpr bool find_more_empty_rules() noexcept {
+    bool finds_more = false;
+    for (int p = r.production_count - 1; p > 0; --p) {
+      const lr_production &one = r.productions[p];
+      if (!can_be_empty[one.rule] && empty_from(one) == 0) {
+        can_be_empty[one.rule] = true;
+        finds_more = true;
+      }
+    }
+    return finds_more;
+  }
+  /// How many symbols a production has before those at its end that can all be
+  /// empty.
+  constexpr int empty_from(const lr_production &one) const noexcept {
+    int count = one.length;
+    while (count > 0 && can_be_empty[r.symbols[one.first + count - 1].number]) {
+      --count;
+    }
+    return count;
+  }
+
+  /// Finds out which productions have to know what comes after them, and where
+  /// their last rules can begin.
+  constexpr void ask_for_sets() noexcept {
+    for (int i = 0; i < end_count; ++i) {
+      if (waits(ends[i].state)) {
+        is_asked[ends[i].production] = true;
+      }
+    }
+    for (int p = 0; p < r.production_count; ++p) {
+      const lr_production &one = r.productions[p];
+      const int last = empty_from(one) - 1; // what comes behind it is a rule
+      const bool is_token =
+          last >= 0 && !r.is_rule(r.symbols[one.first + last].number);
+      first_tail[p] = is_token ? last + 1 : last;
+    }
+  }
+
+  constexpr void add_link(int from, int to) noexcept {
+    if (link_count == most_links) {
+      overflow = true;
+      return;
+    }
+    links[link_count++] = {from, first_link[to]};
+    first_link[to] = link_count;
+  }
+
+  /// What can come after a rule can come after its productions, too, and after
+  /// the last rule in each of them.
+  constexpr void link_edges() noexcept {
+    for (int edge = 0; edge < edge_count && !overflow; ++edge) {
+      if (r.is_rule(edges[edge].symbol)) {
+        link_edge(edge);
+      }
+    }
+  }
+  constexpr void link_edge(int edge) noexcept {
+    const int rule = edges[edge].symbol;
+    const int last = r.first_production[rule + 1];
+    for (int p = r.first_production[rule]; p < last; ++p) {
+      if (is_asked[p] || first_tail[p] < r.productions[p].length) {
+        link_production(edge, p);
+      }
+    }
+  }
+  constexpr void link_production(int edge, int production) noexcept {
+    const lr_production &one = r.productions[production];
+    int state = edges[edge].from;
+    for (int i = 0; i < one.length; ++i) {
+      const int symbol = r.symbols[one.first + i].number;
+      const int next = edge_from(state, symbol);
+      if (i >= first_tail[production] && r.is_rule(symbol)) {
+        add_link(edge, next);
+      }
+      state = edges[next].to;
+    }
+    if (is_asked[production]) {
+      int end = first_end[state];
+      while (ends[end].production != production) {
+        ++end;
+      }
+      add_link(edge, most_edges + end);
+    }
+  }
+
+  // This follows all links to a set back to the sets that they come from, and
+  // each of them once. Sets with links in a circle are all the same. The first
+  // one of them that this walk comes to has the smallest depth, and when it is
+  // done, the others get what it has.
+
+  static constexpr int is_done = 0x7FFFFFFF;
+  int pending_count = 0;
+
+  constexpr void find_set(int wanted) noexcept {
+    int set = depth[wanted] == 0 ? begin_set(wanted, none) : none;
+    while (set != none && !overflow) {
+      const int link = first_link[set];
+      if (link == 0) {
+        end_set(set);
+        set = asks[set];
+        continue;
+      }
+      const int from = links[link - 1].from;
+      if (depth[from] == 0) {
+        set = begin_set(from, set);
+        continue;
+      }
+      first_link[set] = links[link - 1].next;
+      depth[set] = depth[from] < depth[set] ? depth[from] : depth[set];
+      add_set(set, from);
+    }
+  }
+  constexpr int begin_set(int set, int asked_by) noexcept {
+    asks[set] = asked_by;
+    pending[pending_count++] = set;
+    depth[set] = pending_count;
+    if (set < most_edges) {
+      add_next_tokens(set, set);
+    } else if (set >= 2 * most_edges) {
+      add_next_tokens(set, set - 2 * most_edges);
+    } else if (ends[set - most_edges].production == 0) {
+      add_token(set, r.end_of_text);
+    }
+    return set;
+  }
+  /// Adds what the state behind an edge reads. If that can be empty, it is also
+  /// what comes right behind it.
+  constexpr void add_next_tokens(int set, int edge) noexcept {
+    const int state = edges[edge].to;
+    for (int next = first_edge[state]; next < first_edge[state + 1]; ++next) {
+      const int symbol = edges[next].symbol;
+      if (!r.is_rule(symbol)) {
+        add_token(set, symbol);
+      } else if (can_be_empty[symbol]) {
+        add_link(2 * most_edges + next, set);
+      }
+    }
+    if (edges[edge].from == 0 && edges[edge].symbol == r.symbols[0].number) {
+      add_token(set, r.end_of_text);
+    }
+  }
+  constexpr void add_token(int set, int symbol) noexcept {
+    sets[set * words + symbol / 64] |= std::uint64_t{1} << (symbol % 64);
+  }
+  constexpr void add_set(int to, int from) noexcept {
+    for (int i = 0; i < words; ++i) {
+      sets[to * words + i] |= sets[from * words + i];
+    }
+  }
+  constexpr void end_set(int set) noexcept {
+    if (pending[depth[set] - 1] != set) {
+      return; // the first one of its circle isn't done yet
+    }
+    int other = none;
+    while (other != set) {
+      other = pending[--pending_count];
+      depth[other] = is_done;
+      if (other != set) {
+        add_set(other, set);
+      }
+    }
+  }
+
+  // Circles
+
+  /// What is known about a rule: whether it may be in a circle, and whether
+  /// one that may be comes after it and before it.
+  static constexpr int is_left = 1;
+  static constexpr int leads_on = 2;
+  static constexpr int comes_next = 4;
+
+  /// Whether there is a circle of rules, each of which can become the next one,
+  /// or else one of rules that can begin with the next one, with something
+  /// empty before it at least once. This takes away the rules that lead
+  /// nowhere, and those that nothing leads to, until only circles are left and
+  /// what is between them.
+  constexpr bool has_circle(bool becomes) noexcept {
+    for (int i = 0; i <= r.symbol_count; ++i) {
+      marks[i] = is_left;
+    }
+    bool is_found = true;
+    for (int round = 0; is_found && !is_hard; ++round) {
+      is_found = false;
+      for (int p = r.production_count - 1; p > 0; --p) {
+        is_found = mark_next(r.productions[p], becomes) || is_found;
+      }
+      if (!take_away()) {
+        break;
+      }
+      is_hard = round == most_rounds;
+    }
+    return is_found;
+  }
+  /// Marks the rule of a production, and those that it leads to. Says whether
+  /// that could be a part of a circle.
+  constexpr bool mark_next(const lr_production &one, bool becomes) noexcept {
+    const int last = becomes ? empty_from(one) - 1 : 0;
+    bool is_found = false;
+    bool goes_on = marks[one.rule] % 2 != 0;
+    for (int i = 0; goes_on && i < one.length; ++i) {
+      const int next = r.symbols[one.first + i].number;
+      if (i >= last && r.is_rule(next) && marks[next] % 2 != 0) {
+        marks[one.rule] |= leads_on;
+        marks[next] |= comes_next;
+        is_found = is_found || becomes || i > 0;
+      }
+      goes_on = can_be_empty[next];
+    }
+    return is_found;
+  }
+  constexpr bool take_away() noexcept {
+    bool is_changed = false;
+    for (int i = 0; i <= r.symbol_count; ++i) {
+      const bool stays = marks[i] == is_left + leads_on + comes_next;
+      is_changed = is_changed || (marks[i] % 2 != 0 && !stays);
+      marks[i] = stays ? is_left : 0;
+    }
+    return is_changed;
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#endif
+
+// Makes the tables of the fast parser (automaton.hpp) for a start rule of a
+// grammar. Some grammars have none, because a terminal needs more than states.
+
+namespace ctparsing::detail {
+
+/// How many elements the arrays of these tables have.
+struct automaton_counts {
+  int lexer_count = 0;
+  int parser_count = 0;
+  int run_count = 0;
+  int reduction_count = 0;
+  int gap_count = 0;
+  int symbol_count = 0;
+  int lexer_width = 0;
+  int parser_width = 0;
+  int end_of_text = 0;
+};
+
+/// The memory for making them, which belongs to somebody else. What comes out
+/// is in some of its arrays.
+struct automaton_room {
+  lr_rules_room rules;
+  lalr_room parser;
+  dfa_room lexer;
+  parser_cell *rows; ///< of the parser
+  reduction *reductions;
+  int *first_gap;
+  lr_gap *gaps;
+  unsigned char *column_of;
+  std::uint64_t *wanted; ///< the tokens that a state can go on with
+  int most_cells;        ///< in the rows of the parser
+};
+
+enum class automaton_problem : std::uint8_t {
+  nothing,
+  irregular, ///< a terminal needs the machine
+  endless,   ///< the parser could go on for ever
+  hard,      ///< it takes too long to find out
+  overflow   ///< it needs more room
+};
+
+struct automaton_maker {
+  const grammar_view &g;
+  automaton_room room;
+  lr_rules rules{room.rules, g};
+  lalr_maker parser{room.parser, rules};
+  lexer_maker lexer{room.lexer, g, room.rules.number};
+  int gap_count = 0;
+  bool has_choice = false; ///< One token isn't always enough to go on.
+  automaton_problem problem = automaton_problem::nothing;
+
+  constexpr automaton_maker(const automaton_room &memory,
+                            const grammar_view &tables) noexcept
+      : g{tables}, room{memory} {}
+
+  constexpr void make(int start) noexcept {
+    rules.make(start);
+    if (!rules.overflow && !are_too_many()) {
+      parser.make();
+    }
+    if (rules.overflow || are_too_many() || parser.overflow) {
+      problem = automaton_problem::overflow;
+      return;
+    }
+    if (parser.is_hard) {
+      problem = automaton_problem::hard;
+      return;
+    }
+    for (int i = 0; i < rules.production_count && goes_well(); ++i) {
+      room.first_gap[i] = gap_count;
+      write_gaps(rules.productions[i]);
+      room.reductions[i] =
+          reduction_of(rules.productions[i], gap_count - room.first_gap[i]);
+    }
+    take_shortcuts();
+    lexer.begin();
+    for (int i = 0; i < parser.states.count && goes_well(); ++i) {
+      write_row(i);
+    }
+    for (int i = 0; i < parser.edge_count; ++i) {
+      write_edge(parser.edges[i]);
+    }
+    if (has_choice && (parser.can_go_in_circles() || parser.is_hard)) {
+      problem = automaton_problem::endless;
+    }
+    lexer.go_on();
+    for (int i = 0; i < 256; ++i) {
+      room.column_of[i] =
+          static_cast<unsigned char>(automaton_view::first_class +
+                                     (i < 128 ? lexer.classes.of_ascii[i] : 0));
+    }
+    goes_well();
+  }
+
+  constexpr automaton_counts counts() const noexcept {
+    return {lexer.states.count * lexer.width,
+            parser.states.count * parser.columns,
+            lexer.run_count,
+            rules.production_count,
+            gap_count,
+            rules.symbol_count + 1,
+            lexer.width,
+            parser.columns,
+            rules.end_of_text};
+  }
+
+private:
+  /// Whether the numbers in the tables are too small for these rules.
+  constexpr bool are_too_many() const noexcept {
+    constexpr int most = 0x7FFF;
+    return g.prod_count > most || rules.symbol_count > most ||
+           rules.length > most;
+  }
+  constexpr bool goes_well() noexcept {
+    if (lexer.overflow) {
+      problem = automaton_problem::overflow;
+    }
+    return problem == automaton_problem::nothing;
+  }
+
+  // Reductions
+
+  constexpr leaves leaves_of(const lr_production &one) const noexcept {
+    const int rule = rules.original[one.rule];
+    if (one.rule == 0 || rule >= g.sym_count || g.syms[rule].splice ||
+        g.syms[rule].inlined) {
+      return leaves::children;
+    }
+    return g.syms[rule].cond && g.prods[one.from].alias_off < 0 ? leaves::one
+                                                                : leaves::tree;
+  }
+  constexpr reduction reduction_of(const lr_production &one,
+                                   int gaps) noexcept {
+    if (gaps > 0xFF) {
+      problem = automaton_problem::overflow;
+    }
+    return {static_cast<std::int16_t>(one.length),
+            static_cast<std::int16_t>(one.rule),
+            static_cast<std::int16_t>(one.from),
+            static_cast<std::uint8_t>(gaps), leaves_of(one)};
+  }
+
+  /// Writes the gaps of a production, and the tokens that it has to take out
+  /// again, from the left to the right.
+  constexpr void write_gaps(const lr_production &one) noexcept {
+    int next = one.first_gap;
+    for (int at = 0; at <= one.length; ++at) {
+      for (; next < one.first_gap + one.gap_count && rules.gaps[next].at == at;
+           ++next) {
+        add_gap(rules.gaps[next]);
+      }
+      if (at < one.length && rules.symbols[one.first + at].is_late) {
+        add_gap({at, -1});
+      }
+    }
+  }
+  constexpr void add_gap(const lr_gap &gap) noexcept {
+    if (gap_count == room.rules.most_symbols) {
+      problem = automaton_problem::overflow;
+      return;
+    }
+    room.gaps[gap_count++] = gap;
+  }
+
+  /// Whether nobody sees that a production has been read.
+  constexpr bool changes_nothing(int production) const noexcept {
+    const lr_production &one = rules.productions[production];
+    const int start = rules.symbols[0].number;
+    if (one.length != 1 || has_gaps(production) || one.rule == start ||
+        one.rule == 0) {
+      return false;
+    }
+    const lr_symbol &symbol = rules.symbols[one.first];
+    const leaves what = room.reductions[production].what;
+    return what == leaves::children ||
+           (what == leaves::one && leaves_one(symbol));
+  }
+  constexpr bool has_gaps(int production) const noexcept {
+    return room.reductions[production].gap_count != 0;
+  }
+  /// Whether a production makes a tree of one token.
+  constexpr bool wraps(int production) const noexcept {
+    const lr_production &one = rules.productions[production];
+    const lr_symbol &symbol = rules.symbols[one.first];
+    const leaves what = room.reductions[production].what;
+    return production <= wrap_mask && one.rule != 0 && one.length == 1 &&
+           !has_gaps(production) && !rules.is_rule(symbol.number) &&
+           (what == leaves::tree || (what == leaves::one && symbol.is_dropped));
+  }
+  /// Whether a symbol leaves one node in the tree, whatever it reads.
+  constexpr bool leaves_one(const lr_symbol &symbol) const noexcept {
+    const int original = rules.original[symbol.number];
+    return !symbol.is_dropped && original < g.sym_count &&
+           !g.syms[original].splice && !g.syms[original].inlined;
+  }
+
+  /// An edge to a state that only reads such a production can go on at once.
+  constexpr void take_shortcuts() noexcept {
+    for (int i = 0; i < parser.edge_count; ++i) {
+      lr_edge &edge = parser.edges[i];
+      int end = parser.only_end(edge.to);
+      for (int n = rules.production_count;
+           n > 0 && end != none && changes_nothing(end); --n) {
+        edge.to = behind(edge.from, end);
+        end = parser.only_end(edge.to);
+      }
+    }
+  }
+  /// The state behind the rule of a production that begins in a state.
+  constexpr int behind(int from, int production) const noexcept {
+    const int rule = rules.productions[production].rule;
+    return parser.edges[parser.edge_from(from, rule)].to;
+  }
+
+  // Rows of the parser
+
+  /// Writes what the parser does before each token that it doesn't read at
+  /// once.
+  constexpr void write_row(int state) noexcept {
+    parser_cell *const row = room.rows + state * parser.columns;
+    if ((state + 1) * parser.columns > room.most_cells) {
+      problem = automaton_problem::overflow;
+      return;
+    }
+    if (!parser.waits(state)) {
+      row[0].then = ~parser.only_end(state) * (wrap_mask + 1);
+      return;
+    }
+    for (int i = 0; i < parser.words; ++i) {
+      room.wanted[i] = 0;
+    }
+    const int last = parser.first_edge[state + 1];
+    for (int i = parser.first_edge[state]; i < last; ++i) {
+      const int symbol = parser.edges[i].symbol;
+      if (!rules.is_rule(symbol)) {
+        room.wanted[symbol / 64] |= std::uint64_t{1} << (symbol % 64);
+      }
+    }
+    for (int i = parser.first_end[state]; i < parser.first_end[state + 1];
+         ++i) {
+      write_end(row, i);
+    }
+    row[0].then = lexer_state() * (wrap_mask + 1);
+  }
+
+  /// A cell with two things to do. The parser gives up there, as with a token
+  /// that can't come, but the lexer looks for it.
+  static constexpr parser_cell open_choice{0, 1};
+  static constexpr bool is_open(const parser_cell &cell) noexcept {
+    return cell.to == 0 && cell.then != 0;
+  }
+
+  constexpr void write_end(parser_cell *row, int end) noexcept {
+    const parser_cell here{~parser.ends[end].production, 0};
+    const std::uint64_t *const set = parser.set_after(end);
+    for (int i = 0; i < parser.words; ++i) {
+      const std::uint64_t open = set[i] & room.wanted[i];
+      for (std::uint64_t left = set[i]; left != 0; left &= left - 1) {
+        const int bit = lowest_bit(left);
+        row[i * 64 + bit] = (open >> bit & 1U) != 0 ? open_choice : here;
+      }
+      has_choice = has_choice || open != 0;
+      room.wanted[i] |= set[i];
+    }
+  }
+
+  /// Writes where the parser goes from a state with a symbol.
+  constexpr void write_edge(const lr_edge &edge) noexcept {
+    parser_cell &cell = room.rows[edge.from * parser.columns + edge.symbol];
+    if (is_open(cell)) {
+      return;
+    }
+    int to = edge.to;
+    const int end = rules.is_rule(edge.symbol) ? none : parser.only_end(to);
+    const bool is_tree = end != none && wraps(end);
+    if (is_tree) {
+      to = behind(edge.from, end);
+    }
+    const int row = to * parser.columns;
+    cell = {row * 2 + (edge.keeps ? 1 : 0),
+            room.rows[row].then + (is_tree ? end : 0)};
+  }
+
+  constexpr void add_wanted(int word) noexcept {
+    for (std::uint64_t left = room.wanted[word]; left != 0; left &= left - 1) {
+      const int symbol = word * 64 + lowest_bit(left);
+      if (symbol != rules.end_of_text) {
+        add_terminal(rules.original[symbol], true);
+      }
+    }
+  }
+  /// The state of the lexer that finds all tokens which the parser wants.
+  constexpr int lexer_state() noexcept {
+    lexer.begin_state();
+    for (int i = 0; i < parser.words; ++i) {
+      add_wanted(i);
+    }
+    for (int i = 0; i < g.ignored_count; ++i) {
+      const int symbol = rules.number[g.ignored[i]]; // or 0, which no set has
+      if ((room.wanted[symbol / 64] >> (symbol % 64) & 1U) == 0) {
+        add_terminal(g.ignored[i], false);
+      }
+    }
+    return lexer.end_state();
+  }
+  constexpr void add_terminal(int terminal, bool is_wanted) noexcept {
+    if (lexer.is_regular_terminal(terminal)) {
+      lexer.add_terminal(terminal, is_wanted);
+    } else {
+      problem = automaton_problem::irregular;
+    }
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#endif
+
+// The tables of the fast parser as a constant, and the memory for making them.
+//
+// Most grammars need a small part of what the worst one of the same length
+// would. So the first try gets what is usual, and the next one four times as
+// much.
+
+namespace ctparsing::detail {
+
+/// The sizes of the memory for making tables.
+struct automaton_sizes {
+  int grammar_symbols;
+  int parts;
+  int symbols;
+  int productions;
+  int items;
+  int states;
+  int edges;
+  int links;
+  int set_words;
+  int places;
+  int ways;
+  int lexer_states;
+  int lexer_edges;
+  int members;
+  int lexer_numbers;
+};
+
+inline constexpr int last_automaton_level = 2;
+inline constexpr int most_lexer_runs = 32;
+/// The number of a row has this much room in a cell of the parser.
+inline constexpr int most_lexer_numbers = (1 << (31 - wrap_bits)) - 1;
+
+/// In how many places all programs take a character.
+constexpr int places_of(const grammar_view &g) noexcept {
+  int count = 0;
+  for (int i = 0; i < g.code_count; ++i) {
+    const part &me = g.code[i];
+    const bool counts = me.kind == op::loop && me.has(simple);
+    const int rounds = me.b < 0 ? me.a : me.b;
+    count += me.kind == op::text                ? me.b
+             : counts && rounds <= most_counted ? rounds + 1
+                                                : 1;
+  }
+  return count;
+}
+
+constexpr automaton_sizes sizes_of(const grammar_view &g, int level) noexcept {
+  const int times = level == 0 ? 1 : level == 1 ? 4 : 16;
+  const int width = g.rhs_count + 16;
+  automaton_sizes sizes{};
+  sizes.grammar_symbols = g.sym_count + 1;
+  sizes.parts = g.code_count + 1;
+  sizes.symbols = 2 * g.sym_count + 3;
+  sizes.productions = (2 * g.prod_count + 16) * times;
+  sizes.items = 4 * width * times;
+  sizes.states = 2 * width * times;
+  sizes.edges = 6 * width * times;
+  sizes.links = 16 * width * times;
+  sizes.set_words = 3 * sizes.edges * (g.sym_count / 64 + 1);
+  sizes.places = places_of(g) + 1;
+  sizes.ways = (4 * sizes.places + 64) * times;
+  sizes.lexer_states = (2 * sizes.places + 32) * times;
+  sizes.lexer_edges = 4 * sizes.lexer_states;
+  sizes.members = 8 * sizes.lexer_states;
+  sizes.lexer_numbers = 64 * sizes.lexer_states;
+  if (sizes.lexer_numbers > most_lexer_numbers) {
+    sizes.lexer_numbers = most_lexer_numbers;
+  }
+  return sizes;
+}
+
+/// What is needed only while the tables are made.
+template <const automaton_sizes &Sizes> struct automaton_memory {
+  static constexpr auto many(int count) noexcept {
+    return static_cast<std::size_t>(count);
+  }
+
+  int number[2 * many(Sizes.grammar_symbols)]{};
+  int first_production[many(Sizes.symbols) + 1]{};
+  lr_production productions[many(Sizes.productions)]{};
+  lr_symbol symbols[many(Sizes.items)]{};
+  lr_symbol row[many(Sizes.items)]{};
+  lr_gap row_gaps[many(Sizes.items)]{};
+  lr_gap rule_gaps[many(Sizes.items)]{};
+  lr_place rule_places[many(Sizes.items)]{};
+  lr_choice choices[many(Sizes.items)]{};
+
+  int first_item[many(Sizes.states) + 1]{};
+  int older_state[many(Sizes.states) + 1]{};
+  int items[2 * many(Sizes.items)]{};
+  int first_edge[many(Sizes.states) + 1]{};
+  int first_end[many(Sizes.states) + 1]{};
+  lr_edge edges[many(Sizes.edges)]{};
+  lr_end ends[many(Sizes.edges)]{};
+  int all[many(Sizes.items)]{};
+  int next_in_chain[many(Sizes.items)]{};
+  int first_in_chain[many(Sizes.symbols)]{};
+  int last_in_chain[many(Sizes.symbols)]{};
+  int seen_symbol[many(Sizes.symbols)]{};
+  int expected[many(Sizes.symbols)]{};
+  bool can_be_empty[many(Sizes.symbols)]{};
+  int marks[many(Sizes.symbols)]{};
+  int first_tail[many(Sizes.productions)]{};
+  bool is_asked[many(Sizes.productions)]{};
+  std::uint64_t sets[many(Sizes.set_words)]{};
+  int first_link[3 * many(Sizes.edges)]{};
+  lr_link links[many(Sizes.links)]{};
+  int depth[3 * many(Sizes.edges)]{};
+  int asks[3 * many(Sizes.edges)]{};
+  int pending[3 * many(Sizes.edges)]{};
+
+  int first_member[many(Sizes.lexer_states) + 1]{};
+  int older_row[many(Sizes.lexer_states) + 1]{};
+  int members[many(Sizes.members)]{};
+  class_set run_sets[most_lexer_runs]{};
+  int place_of[many(Sizes.parts)]{};
+  int list_of[2 * many(Sizes.parts)]{};
+  lex_edge lexer_edges[many(Sizes.lexer_edges)]{};
+  std::uint32_t cell_to[many(Sizes.lexer_states)]{};
+  int edge_of[many(Sizes.states * (Sizes.symbols + 1))]{};
+  std::uint64_t wanted[many(Sizes.symbols) / 64 + 1]{};
+  int seen_part[many(Sizes.parts)]{};
+  int waiting[4 * many(Sizes.parts)]{};
+  lex_place places[many(Sizes.places)]{};
+  int last_row[many(Sizes.places)]{};
+  int first_way[many(Sizes.ways)]{};
+  lex_way ways[many(Sizes.ways)]{};
+  int first_list[many(Sizes.grammar_symbols)]{};
+
+  constexpr lr_rules_room for_rules(int *terminals) noexcept {
+    return {number,      terminals,         first_production,
+            productions, rule_gaps,         symbols,
+            row,         row_gaps,          rule_places,
+            choices,     Sizes.productions, Sizes.items};
+  }
+  constexpr lalr_room for_parser() noexcept {
+    return {{first_item, older_state, items, Sizes.states, 2 * Sizes.items},
+            first_edge,
+            first_end,
+            edges,
+            ends,
+            all,
+            next_in_chain,
+            first_in_chain,
+            last_in_chain,
+            seen_symbol,
+            expected,
+            can_be_empty,
+            marks,
+            first_tail,
+            is_asked,
+            sets,
+            first_link,
+            links,
+            depth,
+            asks,
+            pending,
+            edge_of,
+            Sizes.edges,
+            Sizes.links};
+  }
+  constexpr dfa_room for_lexer(std::uint32_t *rows, byte_run *runs) noexcept {
+    return {
+        {first_member, older_row, members, Sizes.lexer_states, Sizes.members},
+        rows,
+        runs,
+        run_sets,
+        lexer_edges,
+        cell_to,
+        place_of,
+        list_of,
+        seen_part,
+        waiting,
+        places,
+        last_row,
+        first_way,
+        ways,
+        first_list,
+        Sizes.lexer_numbers,
+        most_lexer_runs,
+        Sizes.lexer_edges,
+        Sizes.places,
+        Sizes.ways - 1};
+  }
+};
+
+/// The tables, with room for one element more than Counts says, because no
+/// array can be empty.
+template <const automaton_counts &Counts> struct automaton_tables {
+  static constexpr auto many(int count) noexcept {
+    return static_cast<std::size_t>(count) + 1;
+  }
+
+  automaton_problem problem = automaton_problem::overflow;
+  automaton_counts counts{};
+  std::uint32_t lexer[many(Counts.lexer_count)]{};
+  parser_cell parser[many(Counts.parser_count)]{};
+  byte_run runs[many(Counts.run_count)]{};
+  reduction reductions[many(Counts.reduction_count)]{};
+  int first_gap[many(Counts.reduction_count)]{};
+  lr_gap gaps[many(Counts.gap_count)]{};
+  int terminals[many(Counts.symbol_count)]{};
+  unsigned char column_of[256]{};
+  wide_classes wide{};
+
+  constexpr automaton_view view() const noexcept {
+    return {lexer,
+            counts.lexer_width,
+            column_of,
+            runs,
+            &wide,
+            parser,
+            counts.parser_width,
+            counts.end_of_text,
+            reductions,
+            first_gap,
+            gaps,
+            terminals};
+  }
+};
+
+/// As much room as the tables can need with memory of some sizes.
+constexpr automaton_counts most_of(const automaton_sizes &sizes) noexcept {
+  automaton_counts most{};
+  most.lexer_count = sizes.lexer_numbers;
+  most.parser_count = sizes.states * (sizes.symbols + 1);
+  most.run_count = most_lexer_runs;
+  most.reduction_count = sizes.productions;
+  most.gap_count = sizes.items;
+  most.symbol_count = sizes.symbols;
+  return most;
+}
+
+template <const automaton_sizes &Sizes, typename Tables>
+constexpr automaton_room room_of(automaton_memory<Sizes> &memory,
+                                 Tables &made) noexcept {
+  return {memory.for_rules(made.terminals),
+          memory.for_parser(),
+          memory.for_lexer(made.lexer, made.runs),
+          made.parser,
+          made.reductions,
+          made.first_gap,
+          made.gaps,
+          made.column_of,
+          memory.wanted,
+          Sizes.states * (Sizes.symbols + 1)};
+}
+
+/// Makes the tables of a grammar in memory that somebody else has.
+template <const automaton_sizes &Sizes, typename Tables>
+constexpr void make_tables(automaton_memory<Sizes> &memory, Tables &all,
+                           const grammar_view &g, int start) noexcept {
+  automaton_maker maker{room_of(memory, all), g};
+  maker.make(start);
+  all.problem = maker.problem;
+  if (all.problem == automaton_problem::nothing) {
+    all.counts = maker.counts();
+    all.wide = maker.lexer.classes.wide;
+  }
+}
+
+/// The sizes for a grammar with memory of some level.
+template <typename Grammar, int Level> struct automaton_level {
+  static constexpr automaton_sizes sizes = sizes_of(Grammar::view, Level);
+  static constexpr automaton_counts most = most_of(sizes);
+};
+
+/// Makes the tables while compiling, with little memory. Who needs more has to
+/// do it in a program.
+template <typename Grammar, int Start> struct automaton_attempt {
+  using level = automaton_level<Grammar, 0>;
+  static constexpr auto make() noexcept {
+    const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+    automaton_memory<level::sizes> memory{};
+    automaton_tables<level::most> all{};
+    make_tables(memory, all, tables.view(), Start);
+    return all;
+  }
+  static constexpr auto made = make();
+};
+
+/// The tables of a constant without the room that they don't use.
+template <const auto &Made, const automaton_counts &Counts>
+constexpr auto exact_automaton() noexcept {
+  const auto from = Made;
+  automaton_tables<Counts> to{};
+  to.problem = from.problem;
+  to.counts = from.counts;
+  copy_all(from.lexer, Counts.lexer_count, to.lexer);
+  copy_all(from.parser, Counts.parser_count, to.parser);
+  copy_all(from.runs, Counts.run_count, to.runs);
+  copy_all(from.reductions, Counts.reduction_count, to.reductions);
+  copy_all(from.first_gap, Counts.reduction_count, to.first_gap);
+  copy_all(from.gaps, Counts.gap_count, to.gaps);
+  copy_all(from.terminals, Counts.symbol_count, to.terminals);
+  copy_all(from.column_of, 256, to.column_of);
+  to.wide = from.wide;
+  return to;
+}
+
+/// The tables of a grammar for one of its rules.
+template <typename Grammar, int Start> struct automaton_def {
+  using attempt = automaton_attempt<Grammar, Start>;
+  static constexpr automaton_problem problem = attempt::made.problem;
+  static constexpr automaton_counts counts = attempt::made.counts;
+  static constexpr auto tables = exact_automaton<attempt::made, counts>();
+  static constexpr automaton_view view = tables.view();
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#endif
+
+// Where a program gets the tables of the fast parser from (automaton.hpp).
+//
+// For a small grammar, the compiler makes them. With a large one it would take
+// long, and compilers give up after a number of steps. So there the program
+// makes them itself when it first reads a text, with the same code.
+
+namespace ctparsing::detail {
+
+/// How large a grammar can be for the compiler: the symbols in its productions,
+/// and the places in its regexes. Each of them takes about 600 steps, and a few
+/// times as many if the grammar has many rules. Compilers give up after a
+/// million.
+inline constexpr int most_compiled = 300;
+
+/// Whether the program has to make the tables.
+template <typename Grammar, int Start> constexpr bool is_late() noexcept {
+  if constexpr (Grammar::view.rhs_count + places_of(Grammar::view) >
+                most_compiled) {
+    return true;
+  } else {
+    return automaton_def<Grammar, Start>::problem ==
+           automaton_problem::overflow;
+  }
+}
+
+/// The tables of a grammar on the heap.
+class heap_automaton {
+public:
+  template <typename Tables>
+  explicit heap_automaton(const Tables &made)
+      : lexer_(made.lexer, many(made.counts.lexer_count)),
+        parser_(made.parser, many(made.counts.parser_count)),
+        runs_(made.runs, many(made.counts.run_count)),
+        reductions_(made.reductions, many(made.counts.reduction_count)),
+        first_gap_(made.first_gap, many(made.counts.reduction_count)),
+        gaps_(made.gaps, many(made.counts.gap_count)),
+        terminals_(made.terminals, many(made.counts.symbol_count)),
+        column_of_(made.column_of, 256), wide_(made.wide),
+        view{lexer_.data(),
+             made.counts.lexer_width,
+             column_of_.data(),
+             runs_.data(),
+             &wide_,
+             parser_.data(),
+             made.counts.parser_width,
+             made.counts.end_of_text,
+             reductions_.data(),
+             first_gap_.data(),
+             gaps_.data(),
+             terminals_.data()} {}
+  heap_automaton(const heap_automaton &) = delete;
+  heap_automaton &operator=(const heap_automaton &) = delete;
+
+private:
+  static constexpr std::size_t many(int count) noexcept {
+    return static_cast<std::size_t>(count);
+  }
+
+  heap_array<std::uint32_t> lexer_;
+  heap_array<parser_cell> parser_;
+  heap_array<byte_run> runs_;
+  heap_array<reduction> reductions_;
+  heap_array<int> first_gap_;
+  heap_array<lr_gap> gaps_;
+  heap_array<int> terminals_;
+  heap_array<unsigned char> column_of_;
+  wide_classes wide_;
+
+public:
+  automaton_view view; ///< comes last, because it points to all the others
+};
+
+/// Makes the tables with more and more memory, until that is enough. Nobody
+/// deletes them, so they are still there when a program ends and its last
+/// objects read a text. Gives nullptr if the grammar needs the other parser.
+template <typename Grammar, int Start, int Level = 0>
+const automaton_view *make_late_tables() {
+  using level = automaton_level<Grammar, Level>;
+  heap_array<automaton_memory<level::sizes>> memory(1);
+  heap_array<automaton_tables<level::most>> made(1);
+  make_tables(*memory.data(), *made.data(), Grammar::view, Start);
+  if (made.data()->problem == automaton_problem::nothing) {
+    return &(new heap_automaton(*made.data()))->view;
+  }
+  if constexpr (Level < last_automaton_level) {
+    if (made.data()->problem == automaton_problem::overflow) {
+      return make_late_tables<Grammar, Start, Level + 1>();
+    }
+  }
+  return nullptr;
+}
+
+/// The tables of a grammar for its usual start rule, or nullptr.
+template <typename Grammar, int Start> const automaton_view *find_tables() {
+  if constexpr (Start == none) {
+    return nullptr;
+  } else if constexpr (is_late<Grammar, Start>()) {
+    static const automaton_view *const made =
+        make_late_tables<Grammar, Start>();
+    return made;
+  } else if constexpr (automaton_def<Grammar, Start>::problem ==
+                       automaton_problem::nothing) {
+    return &automaton_def<Grammar, Start>::view;
+  } else {
+    return nullptr;
+  }
+}
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__SHIFT_REDUCE__HPP
+#define CTPARSING__SHIFT_REDUCE__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstdint>
+#include <string_view>
+#endif
+
+// The fast parser. It goes from state to state by the tables of an automaton
+// (automaton.hpp), and makes the tree on its way.
+//
+// On a stack, it has the symbols that it has read. When all symbols of a
+// production lie on top, the rule takes their place. What they leave in the
+// tree waits beside the stack, until a tree takes it in. So the nodes come out
+// in the same order as from tree_builder.hpp, and their trees are the same.
+//
+// It gives up where the text is wrong. Earley's parser says then what could
+// have come there.
+//
+// All that it needs for a token is in the variables of one function, and nobody
+// else has a pointer to them. That lets the compiler keep them in registers. So
+// what is rarely needed stands in functions of their own, which get copies.
+
+#if defined(__GNUC__)
+#define CTPARSING_RARE __attribute__((noinline, cold))
+#elif defined(_MSC_VER)
+#define CTPARSING_RARE __declspec(noinline)
+#else
+#define CTPARSING_RARE
+#endif
+
+namespace ctparsing::detail {
+
+/// A symbol on the stack.
+struct stacked {
+  int row;   ///< the state of the parser behind it
+  int begin; ///< where it begins in the text
+  int first; ///< the first node that it leaves
+};
+
+/// How many elements of each kind.
+struct stack_counts {
+  int stacked;
+  int kids;
+  int nodes;
+};
+
+/// The memory of the fast parser.
+struct stack_room {
+  stacked *stack;
+  stored_node *kids; ///< the nodes that don't have a parent yet
+  stored_node *nodes;
+  stack_counts most;
+};
+
+/// Memory that stays as it is. Others give more when they are asked.
+struct fixed_room : stack_room {
+  constexpr stack_room grow(stack_counts /*used*/,
+                            stack_counts /*more*/) const noexcept {
+    return *this;
+  }
+};
+
+/// Finds tokens with the states of an automaton.
+struct token_finder {
+  automaton_view a;
+  const automaton_view *tables; ///< the same for other functions
+  const grammar_view *g;
+  const char *text;
+  const char *end;
+  const char *here;  ///< behind the token
+  const char *begin; ///< of the token
+
+  constexpr token_finder(const automaton_view &automaton,
+                         const grammar_view &grammar,
+                         std::string_view of) noexcept
+      : a{automaton}, tables{&automaton}, g{&grammar}, text{of.data()},
+        end{text + of.size()}, here{text}, begin{text} {}
+
+  /// Finds what matches at this place, and goes behind it. Gives the number in
+  /// the first column of its row, or 0.
+  CTLL_FORCE_INLINE constexpr int match(int first_row) noexcept {
+    begin = here;
+    std::uint32_t row = static_cast<std::uint32_t>(first_row);
+    while (here != end) {
+      const std::uint32_t cell = take_one(row);
+      if (cell == 0) {
+        break;
+      }
+      row = cell & cell_row;
+      if (cell < cell_run) {
+        continue;
+      }
+      if (cell >= cell_last) {
+        return static_cast<int>(row);
+      }
+      if (!is_constant_evaluated() && take_run(cell)) {
+        break;
+      }
+    }
+    const int found = static_cast<int>(a.lexer[row]);
+    return found != 0 ? found : match_again(first_row);
+  }
+
+private:
+  /// A character beyond ASCII.
+  struct wide_step {
+    int size; ///< 0 if nothing fits
+    std::uint32_t cell;
+  };
+  struct shorter_match {
+    int number;
+    const char *end;
+  };
+
+  CTLL_FORCE_INLINE constexpr std::uint32_t
+  column_of(char letter) const noexcept {
+    return a.column_of[static_cast<unsigned char>(letter)];
+  }
+
+  /// Goes over a character, and gives what the table says about it. If nothing
+  /// fits, that is 0, and this stays where it is.
+  CTLL_FORCE_INLINE constexpr std::uint32_t
+  take_one(std::uint32_t row) noexcept {
+    const std::uint32_t cell = a.lexer[row + column_of(*here)];
+    if (cell > static_cast<std::uint32_t>(a.lexer_width)) {
+      ++here;
+      return cell;
+    }
+    if (cell == 0) {
+      return 0;
+    }
+    const wide_step step = take_wide(*tables, *g, row, here, end);
+    here += step.size;
+    return step.cell;
+  }
+
+  /// Goes over the run that begins here. Says whether the match ends with it.
+  CTLL_FORCE_INLINE bool take_run(std::uint32_t cell) noexcept {
+    const run_end stop =
+        go_over(a.runs[(cell & cell_runs) / cell_run - 1], here, end);
+    here = stop.here;
+    return stop.is_known && (cell & cell_closed) != 0;
+  }
+
+  CTPARSING_RARE static constexpr wide_step
+  take_wide(const automaton_view &a, const grammar_view &g, std::uint32_t row,
+            const char *here, const char *end) noexcept {
+    const std::string_view rest{here, static_cast<std::size_t>(end - here)};
+    const character one = read_character(rest, 0);
+    const std::uint32_t cell =
+        a.lexer[row +
+                static_cast<std::uint32_t>(automaton_view::first_class +
+                                           a.wide->class_of(g, one.code))];
+    return {cell == 0 ? 0 : one.size, cell};
+  }
+
+  /// Something has begun to match and then did not. This goes the same way
+  /// again, to the last place where a terminal had matched.
+  CTPARSING_RARE static constexpr shorter_match
+  find_shorter(const automaton_view &a, const grammar_view &g, int first_row,
+               const char *begin, const char *stop) noexcept {
+    shorter_match last{0, begin};
+    std::uint32_t row = static_cast<std::uint32_t>(first_row);
+    for (const char *here = begin; here != stop;) {
+      wide_step step{
+          1, a.lexer[row + a.column_of[static_cast<unsigned char>(*here)]]};
+      if (step.cell == static_cast<std::uint32_t>(a.lexer_width)) {
+        step = take_wide(a, g, row, here, stop);
+      }
+      here += step.size;
+      row = step.cell & cell_row;
+      if (a.lexer[row] != 0) {
+        last = {static_cast<int>(a.lexer[row]), here};
+      }
+    }
+    return last;
+  }
+  CTLL_FORCE_INLINE constexpr int match_again(int first_row) noexcept {
+    const shorter_match found =
+        find_shorter(*tables, *g, first_row, begin, here);
+    here = found.end;
+    return found.number;
+  }
+};
+
+template <typename Room> struct shift_reduce : token_finder {
+  Room *room;
+  stack_room memory;
+  stack_counts used{0, 0, 0};
+  int row = 0;        ///< the state of the parser
+  int then = 0;       ///< what comes next, as in parser_cell
+  int last_end = 0;   ///< where the last token ends that has been read
+  int next_begin = 0; ///< and where the next one begins
+  int last_production = 0;
+  bool gave_up = false; ///< because there is no more memory
+
+  constexpr shift_reduce(const automaton_view &automaton,
+                         const grammar_view &grammar, std::string_view of,
+                         Room &with) noexcept
+      : token_finder{automaton, grammar, of}, room{&with}, memory{with} {}
+
+  /// Reads the text and makes its tree. Gives false if it can't.
+  CTLL_FORCE_INLINE constexpr bool run() {
+    int symbol = 0; ///< of a token that has been found, but not read yet
+    push({0, 0, 0});
+    then = a.parser[0].then >> wrap_bits;
+    while (!gave_up) {
+      if (then < 0) {
+        reduce(~then);
+        continue;
+      }
+      symbol = symbol != 0 ? symbol : find_token();
+      const parser_cell cell = a.parser[row + symbol];
+      if (cell.to > 0) {
+        shift(symbol, cell);
+        symbol = 0;
+      } else if (cell.to < ~0) {
+        then = cell.to;
+      } else {
+        return cell.to != 0 && finish();
+      }
+    }
+    return false;
+  }
+
+private:
+  /// Finds the next token that the parser can use, and gives its symbol. At the
+  /// end of the text, that is the end. Gives 0 if nothing fits.
+  CTLL_FORCE_INLINE constexpr int find_token() noexcept {
+    int found = 0;
+    do {
+      if (here == end) {
+        next_begin = static_cast<int>(here - text);
+        return a.end_of_text;
+      }
+      found = match(then);
+    } while (found % 2 != 0 && a.parser[row + found / 2].to == 0);
+    next_begin = static_cast<int>(begin - text);
+    return found / 2;
+  }
+
+  CTLL_FORCE_INLINE constexpr void get_room(stack_counts more) {
+    memory = room->grow(used, more);
+    gave_up = memory.most.stacked - used.stacked < more.stacked ||
+              memory.most.kids - used.kids < more.kids ||
+              memory.most.nodes - used.nodes < more.nodes;
+  }
+
+  CTLL_FORCE_INLINE constexpr void push(const stacked &one) {
+    if (used.stacked == memory.most.stacked) {
+      get_room({1, 0, 0});
+      if (gave_up) {
+        return;
+      }
+    }
+    memory.stack[used.stacked++] = one;
+  }
+
+  /// Reads a token. A rule that has nothing else makes its tree at once.
+  CTLL_FORCE_INLINE constexpr void shift(int symbol, parser_cell cell) {
+    row = cell.to >> 1;
+    then = cell.then >> wrap_bits;
+    push({row, next_begin, used.kids});
+    last_end = static_cast<int>(here - text);
+    if (cell.to % 2 != 0) {
+      add_kid({a.terminals[symbol], next_begin, last_end, 0, 0, none});
+    }
+    if ((cell.then & wrap_mask) != 0) {
+      last_production = a.reductions[cell.then & wrap_mask].production;
+      add_tree(next_begin, used.kids - cell.to % 2);
+    }
+  }
+
+  /// A rule takes the place of its symbols.
+  CTLL_FORCE_INLINE constexpr void reduce(int number) {
+    const reduction one = a.reductions[number];
+    if (one.length == 0) {
+      push({0, next_begin, used.kids});
+    } else {
+      used.stacked -= one.length - 1;
+    }
+    if (one.gap_count != 0) {
+      fill_gaps(a.first_gap[number], one);
+    }
+    if (gave_up) {
+      return;
+    }
+    stacked &self = memory.stack[used.stacked - 1];
+    last_production = one.production;
+    if (one.what == leaves::tree ||
+        (one.what == leaves::one && used.kids - self.first != 1)) {
+      add_tree(self.begin, self.first);
+    }
+    const parser_cell cell =
+        a.parser[memory.stack[used.stacked - 2].row + one.rule];
+    row = cell.to >> 1;
+    then = cell.then >> wrap_bits;
+    self.row = row;
+  }
+
+  // The tree
+
+  CTLL_FORCE_INLINE constexpr void add_kid(const stored_node &kid) {
+    if (used.kids == memory.most.kids) {
+      get_room({0, 1, 0});
+      if (gave_up) {
+        return;
+      }
+    }
+    memory.kids[used.kids++] = kid;
+  }
+
+  /// The nodes from `first` on become the children of a tree from the last
+  /// production.
+  CTLL_FORCE_INLINE constexpr void add_tree(int from, int first) {
+    const int count = used.kids - first;
+    const int first_node = used.nodes;
+    // One more is for the root.
+    if (memory.most.nodes - used.nodes <= count) {
+      get_room({0, 0, count + 1});
+      if (gave_up) {
+        return;
+      }
+    }
+    for (int i = first; i < used.kids; ++i) {
+      place(memory.kids[i]);
+    }
+    used.kids = first;
+    add_kid({~last_production, from, from < last_end ? last_end : from,
+             first_node, count, none});
+  }
+
+  /// Gives a node its place, which is what its children need to know.
+  CTLL_FORCE_INLINE constexpr void place(const stored_node &kid) noexcept {
+    for (int i = 0; i < kid.count; ++i) {
+      memory.nodes[kid.first + i].parent = used.nodes;
+    }
+    memory.nodes[used.nodes++] = kid;
+  }
+
+  /// Puts a None wherever an optional part isn't there, and takes out the
+  /// tokens that only other productions want.
+  CTLL_FORCE_INLINE constexpr void fill_gaps(int first_gap,
+                                             const reduction &one) {
+    for (int i = one.gap_count - 1; i >= 0 && !gave_up; --i) {
+      const lr_gap gap = a.gaps[first_gap + i];
+      const stacked next = gap.at == one.length
+                               ? stacked{0, next_begin, used.kids}
+                               : memory.stack[used.stacked - 1 + gap.at];
+      if (memory.most.kids - used.kids < gap.nones) {
+        get_room({0, gap.nones, 0});
+      }
+      if (!gave_up) {
+        fill_gap(memory.kids, used.kids, next, gap.nones);
+        used.kids += gap.nones;
+      }
+    }
+  }
+  /// Puts some None in front of the nodes that a symbol leaves. If that is less
+  /// than none, it takes the token out.
+  CTPARSING_RARE static constexpr void
+  fill_gap(stored_node *kids, int count, stacked symbol, int nones) noexcept {
+    for (int i = symbol.first + 1; nones < 0 && i < count; ++i) {
+      kids[i - 1] = kids[i];
+    }
+    for (int i = count - 1; nones > 0 && i >= symbol.first; --i) {
+      kids[i + nones] = kids[i];
+    }
+    for (int i = 0; i < nones; ++i) {
+      kids[symbol.first + i] = {no_part, symbol.begin, symbol.begin, 0,
+                                0,       none};
+    }
+  }
+
+  /// A start rule that left its children, or none at all, is a tree as well.
+  CTLL_FORCE_INLINE constexpr bool finish() {
+    if (used.kids != 1) {
+      add_tree(memory.stack[1].begin, 0);
+    }
+    if (!gave_up) {
+      place(memory.kids[0]);
+    }
+    return !gave_up;
+  }
+};
+
+/// Reads a text and makes its tree in some memory. Gives the number of nodes: 0
+/// if the text is wrong, and none if the memory isn't enough.
+template <typename Room>
+constexpr int read_fast(const automaton_view &a, const grammar_view &g,
+                        std::string_view text, Room &room) {
+  shift_reduce<Room> parser{a, g, text, room};
+  const bool is_right = parser.run();
+  return is_right ? parser.used.nodes : parser.gave_up ? none : 0;
+}
+
+} // namespace ctparsing::detail
+
+#endif
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -9390,12 +12621,83 @@ using constant_tree = basic_node<detail::array_memory<Length>>;
 #include <vector>
 #endif
 
-// How a text becomes a tree that owns its nodes. Nobody knows how much memory
-// that takes, so it begins with a guess, and begins again with more.
+// How a text becomes a tree that owns its nodes.
+//
+// Earley's parser reads every text. Where a grammar has tables for the fast
+// parser, a program that runs asks that one first. What it can't read either is
+// wrong, or Earley's parser knows better, and words the error.
 
 namespace ctparsing::detail {
 
 inline constexpr std::size_t most_ints = 0x7FFFFFFF;
+
+// The fast parser
+
+/// The memory of the fast parser. Most texts aren't deep, so the stack begins
+/// with a few elements that need no heap.
+struct growing_room : stack_room {
+  static constexpr int few = 64;
+  stacked few_stacked[few];
+  stored_node few_kids[few];
+  heap_array<stacked> more_stacked{};
+  heap_array<stored_node> more_kids{};
+  heap_array<stored_node> tree;
+
+  explicit growing_room(int first) : tree(static_cast<std::size_t>(first)) {
+    stack = few_stacked;
+    kids = few_kids;
+    nodes = tree.data();
+    most = {few, few, first};
+  }
+  growing_room(const growing_room &) = delete;
+  growing_room &operator=(const growing_room &) = delete;
+
+  stack_room grow(stack_counts used, stack_counts more) {
+    make_room(more_stacked, stack, most.stacked, used.stacked, more.stacked);
+    make_room(more_kids, kids, most.kids, used.kids, more.kids);
+    make_room(tree, nodes, most.nodes, used.nodes, more.nodes);
+    return *this;
+  }
+
+private:
+  /// Makes an array twice as long as it has to be, if it is too short and ints
+  /// can still count its elements.
+  template <typename T>
+  static void make_room(heap_array<T> &longer, T *&all, int &size, int used,
+                        int more) {
+    const std::size_t wanted =
+        2 * (static_cast<std::size_t>(used) + static_cast<std::size_t>(more));
+    if (size - used >= more || wanted > most_ints) {
+      return;
+    }
+    heap_array<T> made(wanted);
+    made.copy(all, static_cast<std::size_t>(used));
+    longer = static_cast<heap_array<T> &&>(made);
+    all = longer.data();
+    size = static_cast<int>(wanted);
+  }
+};
+
+/// Reads the text of a tree with the tables of its grammar. Says whether that
+/// gave a tree. A template only so that nobody pays for it who doesn't use it.
+template <typename Tree>
+bool read_with_tables(Tree &tree, const automaton_view &a) {
+  const std::string_view text = tree.text.view();
+  if (text.size() > most_ints) {
+    return false;
+  }
+  growing_room room(static_cast<int>(text.size() / 8) + 64);
+  const int count = read_fast(a, *tree.grammar, text, room);
+  if (count <= 0) {
+    return false;
+  }
+  tree.nodes = static_cast<heap_array<stored_node> &&>(room.tree);
+  tree.nodes.shorten(static_cast<std::size_t>(count));
+  tree.id = count - 1;
+  return true;
+}
+
+// Earley's parser
 
 /// Makes the tree of what a parser has read. Gives false if that isn't possible
 /// with any amount of memory.
@@ -9451,10 +12753,16 @@ inline constexpr parse_failure no_start{perr::no_start};
 
 /// Reads the text of a tree on the heap. The start rule is `none` if the
 /// grammar doesn't have it.
-template <typename Grammar>
+template <typename Grammar, int Usual>
 CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree, int start) {
   if (start == none) {
     return no_start;
+  }
+  if (!is_constant_evaluated() && start == Usual) {
+    const automaton_view *const tables = find_tables<Grammar, Usual>();
+    if (tables != nullptr && read_with_tables(tree, *tables)) {
+      return {};
+    }
   }
   const parse_failure failure =
       parse_on_heap(tree.nodes, Grammar::view, tree.text.view(), start);
@@ -9764,6 +13072,7 @@ class lark {
 #endif
   static constexpr std::string_view start_rule =
       detail::bytes_of<start_name>::view;
+  static constexpr int usual_start = def::view.find_rule(start_rule);
 
   static constexpr std::size_t longest_literal = 1024;
 
@@ -9865,8 +13174,11 @@ private:
   static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
   read_on_heap(detail::tree_text text, std::string_view from) {
     detail::heap_tree tree{&def::view, static_cast<detail::tree_text &&>(text)};
+    const bool is_usual =
+        from.data() == start_rule.data() && from.size() == start_rule.size();
+    const int rule = is_usual ? usual_start : def::view.find_rule(from);
     const detail::parse_failure failure =
-        detail::read_text<def>(tree, def::view.find_rule(from));
+        detail::read_text<def, usual_start>(tree, rule);
     const std::size_t length = tree.text.view().size();
     return {static_cast<detail::heap_tree &&>(tree), {failure, length, from}};
   }

@@ -3,8 +3,10 @@
 
 #include "earley.hpp"
 #include "heap_array.hpp"
+#include "late_automaton.hpp"
 #include "parse_memory.hpp"
 #include "parse_tree.hpp"
+#include "shift_reduce.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -12,12 +14,83 @@
 #include <vector>
 #endif
 
-// How a text becomes a tree that owns its nodes. Nobody knows how much memory
-// that takes, so it begins with a guess, and begins again with more.
+// How a text becomes a tree that owns its nodes.
+//
+// Earley's parser reads every text. Where a grammar has tables for the fast
+// parser, a program that runs asks that one first. What it can't read either is
+// wrong, or Earley's parser knows better, and words the error.
 
 namespace ctparsing::detail {
 
 inline constexpr std::size_t most_ints = 0x7FFFFFFF;
+
+// The fast parser
+
+/// The memory of the fast parser. Most texts aren't deep, so the stack begins
+/// with a few elements that need no heap.
+struct growing_room : stack_room {
+  static constexpr int few = 64;
+  stacked few_stacked[few];
+  stored_node few_kids[few];
+  heap_array<stacked> more_stacked{};
+  heap_array<stored_node> more_kids{};
+  heap_array<stored_node> tree;
+
+  explicit growing_room(int first) : tree(static_cast<std::size_t>(first)) {
+    stack = few_stacked;
+    kids = few_kids;
+    nodes = tree.data();
+    most = {few, few, first};
+  }
+  growing_room(const growing_room &) = delete;
+  growing_room &operator=(const growing_room &) = delete;
+
+  stack_room grow(stack_counts used, stack_counts more) {
+    make_room(more_stacked, stack, most.stacked, used.stacked, more.stacked);
+    make_room(more_kids, kids, most.kids, used.kids, more.kids);
+    make_room(tree, nodes, most.nodes, used.nodes, more.nodes);
+    return *this;
+  }
+
+private:
+  /// Makes an array twice as long as it has to be, if it is too short and ints
+  /// can still count its elements.
+  template <typename T>
+  static void make_room(heap_array<T> &longer, T *&all, int &size, int used,
+                        int more) {
+    const std::size_t wanted =
+        2 * (static_cast<std::size_t>(used) + static_cast<std::size_t>(more));
+    if (size - used >= more || wanted > most_ints) {
+      return;
+    }
+    heap_array<T> made(wanted);
+    made.copy(all, static_cast<std::size_t>(used));
+    longer = static_cast<heap_array<T> &&>(made);
+    all = longer.data();
+    size = static_cast<int>(wanted);
+  }
+};
+
+/// Reads the text of a tree with the tables of its grammar. Says whether that
+/// gave a tree. A template only so that nobody pays for it who doesn't use it.
+template <typename Tree>
+bool read_with_tables(Tree &tree, const automaton_view &a) {
+  const std::string_view text = tree.text.view();
+  if (text.size() > most_ints) {
+    return false;
+  }
+  growing_room room(static_cast<int>(text.size() / 8) + 64);
+  const int count = read_fast(a, *tree.grammar, text, room);
+  if (count <= 0) {
+    return false;
+  }
+  tree.nodes = static_cast<heap_array<stored_node> &&>(room.tree);
+  tree.nodes.shorten(static_cast<std::size_t>(count));
+  tree.id = count - 1;
+  return true;
+}
+
+// Earley's parser
 
 /// Makes the tree of what a parser has read. Gives false if that isn't possible
 /// with any amount of memory.
@@ -73,10 +146,16 @@ inline constexpr parse_failure no_start{perr::no_start};
 
 /// Reads the text of a tree on the heap. The start rule is `none` if the
 /// grammar doesn't have it.
-template <typename Grammar>
+template <typename Grammar, int Usual>
 CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree, int start) {
   if (start == none) {
     return no_start;
+  }
+  if (!is_constant_evaluated() && start == Usual) {
+    const automaton_view *const tables = find_tables<Grammar, Usual>();
+    if (tables != nullptr && read_with_tables(tree, *tables)) {
+      return {};
+    }
   }
   const parse_failure failure =
       parse_on_heap(tree.nodes, Grammar::view, tree.text.view(), start);

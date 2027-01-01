@@ -88,6 +88,7 @@ class lark {
 #endif
   static constexpr std::string_view start_rule =
       detail::bytes_of<start_name>::view;
+  static constexpr int usual_start = def::view.find_rule(start_rule);
 
   static constexpr std::size_t longest_literal = 1024;
 
@@ -189,8 +190,11 @@ private:
   static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
   read_on_heap(detail::tree_text text, std::string_view from) {
     detail::heap_tree tree{&def::view, static_cast<detail::tree_text &&>(text)};
+    const bool is_usual =
+        from.data() == start_rule.data() && from.size() == start_rule.size();
+    const int rule = is_usual ? usual_start : def::view.find_rule(from);
     const detail::parse_failure failure =
-        detail::read_text<def>(tree, def::view.find_rule(from));
+        detail::read_text<def, usual_start>(tree, rule);
     const std::size_t length = tree.text.view().size();
     return {static_cast<detail::heap_tree &&>(tree), {failure, length, from}};
   }
