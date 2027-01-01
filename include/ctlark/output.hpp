@@ -7,6 +7,8 @@
 #include <string_view>
 #endif
 
+#include "text.hpp"
+
 // Code that writes text hands it to a sink, which is anything with a function
 // put(). So the same code can count characters, fill an array with them, or
 // compare them with what they should be.
@@ -122,7 +124,7 @@ template <const auto &Text> struct bytes_of {
     const auto from = Text; // GCC 9 would copy it for each element
     array filled{};
     for (std::size_t i = 0; i < size; ++i) {
-      filled.content[i] = static_cast<char>(from[i]);
+      filled.content[i] = char_of(static_cast<int>(from[i]));
     }
     return filled;
   }
