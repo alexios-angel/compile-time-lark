@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <ctparsing.hpp>
 #include <ctparsing/automaton_memory.hpp>
-#include <ctparsing/parse_tree.hpp>
+#include <ctparsing/read_text.hpp>
 #include <ctparsing/shift_reduce.hpp>
 #include <gtest/gtest.h>
 #include <iostream>
@@ -420,7 +420,7 @@ struct tally {
 /// only be right at another one.
 void compare(const automaton_view &a, const grammar_view &g, int start,
              const std::string &text, tally &all) {
-  std::vector<stored_node> slow;
+  heap_array<stored_node> slow{};
   const parse_failure failure = parse_on_heap(slow, g, text, start);
   ASSERT_NE(failure.kind, perr::overflow);
   constexpr int size = 4000;

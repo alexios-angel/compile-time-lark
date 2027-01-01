@@ -391,19 +391,21 @@ constexpr ctparsing::lark<grammar, "sum"> sums;       // starts with the rule `s
 parser.parse(text, "sum")                             // this one time
 ```
 
-There are three ways to hand over a text:
+There are several ways to hand over a text:
 
 | | When | What it gives |
 |------|-----------|-----------|
 | `parser.parse("1 + 2")` | while compiling as well as running. A literal of at most 1,023 bytes, whose tree has no more than about two nodes for each byte | a tree that owns everything, in arrays. It can be a constant |
 | `parser.parse(text)` | while running. A `std::string`, a `std::string_view` or a buffer of any length. From C++20 on also inside of a constant | a `ctparsing::parse_tree`, which owns everything, on the heap |
+| `parser.parse(std::move(text))` | while running, with a `std::string` that you don't need any more | the same, and the tree takes your text over without a copy |
+| `parser.parse(ctparsing::borrowed{text})` | while running, with a text that stays where it is for as long as you use the tree, such as a file in memory | the same, but the tree only looks at your text |
 | `parser.parse<"1 + 2">()` | always while compiling | a `ctparsing::node`, which looks into that constant |
 
 `parser.matches<"1 + 2">` is a `bool`: whether the text fits.
 
 ### Trees and tokens
 
-All three give a tree or a token, with the names that Python's lark gives to everything:
+All of them give a tree or a token, with the names that Python's lark gives to everything:
 
 | | |
 |------|-----------|

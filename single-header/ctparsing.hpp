@@ -9104,10 +9104,210 @@ basic_node<Memory>::children() const & noexcept {
 #ifndef CTPARSING__PARSE_TREE__HPP
 #define CTPARSING__PARSE_TREE__HPP
 
+#ifndef CTPARSING__HEAP_ARRAY__HPP
+#define CTPARSING__HEAP_ARRAY__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <cstring>
+#endif
+
+// An array on the heap. Unlike a std::vector, it gives its elements no values:
+// with millions of nodes, that would take longer than reading some texts.
+
+namespace ctparsing::detail {
+
+template <typename T> class heap_array {
+public:
+  constexpr heap_array() noexcept = default;
+  /// Nobody may read an element before it has got a value.
+  CTPARSING_CONSTEXPR_VECTOR explicit heap_array(std::size_t size)
+      : all_(new T[size]), size_(size) {}
+  CTPARSING_CONSTEXPR_VECTOR heap_array(const T *from, std::size_t size)
+      : heap_array(size) {
+    copy(from, size);
+  }
+  CTPARSING_CONSTEXPR_VECTOR heap_array(const heap_array &other)
+      : heap_array(other.all_, other.size_) {}
+  constexpr heap_array(heap_array &&other) noexcept { swap(other); }
+  CTPARSING_CONSTEXPR_VECTOR heap_array &operator=(heap_array other) noexcept {
+    swap(other);
+    return *this;
+  }
+  CTPARSING_CONSTEXPR_VECTOR ~heap_array() { delete[] all_; }
+
+  constexpr T *data() noexcept { return all_; }
+  constexpr const T *data() const noexcept { return all_; }
+  constexpr std::size_t size() const noexcept { return size_; }
+
+  /// Gets another size, and keeps its first elements.
+  CTPARSING_CONSTEXPR_VECTOR void resize(std::size_t size, std::size_t kept) {
+    heap_array other(size);
+    other.copy(all_, kept);
+    swap(other);
+  }
+  /// Keeps only its first elements, and gives memory back if that is much.
+  CTPARSING_CONSTEXPR_VECTOR void shorten(std::size_t size) {
+    if (size < size_ / 2) {
+      resize(size, size);
+    }
+    size_ = size;
+  }
+
+  /// Gives its first elements their values.
+  constexpr void copy(const T *from, std::size_t count) noexcept {
+    if (!is_constant_evaluated() && count > 0) {
+      std::memcpy(all_, from, count * sizeof(T));
+      return;
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+      all_[i] = from[i];
+    }
+  }
+
+private:
+  T *all_ = nullptr;
+  std::size_t size_ = 0;
+
+  constexpr void swap(heap_array &other) noexcept {
+    T *const all = all_;
+    const std::size_t size = size_;
+    all_ = other.all_;
+    size_ = other.size_;
+    other.all_ = all;
+    other.size_ = size;
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
+#ifndef CTPARSING__TREE_TEXT__HPP
+#define CTPARSING__TREE_TEXT__HPP
+
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
-#include <vector>
+#include <type_traits>
+#endif
+
+// The text of a tree. Its nodes only say where they are in the text, so it has
+// to be there for as long as the tree is. Most trees get a copy. With a long
+// text, that can take longer than reading it, so there are two other ways:
+//
+//   parser.parse(std::move(text));                // the tree takes it over
+//   parser.parse(ctparsing::borrowed{file_view}); // it stays where it is
+
+namespace ctparsing {
+
+namespace detail {
+
+/// Whether a tree can take over an object with a text: only one that nobody
+/// else needs any more, and that has more than a pointer to the text.
+template <typename Text>
+inline constexpr bool hands_over_a_text =
+    !std::is_reference_v<Text> && !std::is_const_v<Text> &&
+    std::is_convertible_v<const Text &, std::string_view> &&
+    !std::is_trivially_copyable_v<Text>;
+
+} // namespace detail
+
+/// A text that stays as it is, and where it is, for as long as somebody uses
+/// its tree. The tree only looks at it.
+CTLL_EXPORT class borrowed {
+public:
+  explicit constexpr borrowed(
+      std::string_view text CTPARSING_LIFETIMEBOUND) noexcept
+      : text_(text) {}
+  template <typename Text,
+            std::enable_if_t<detail::hands_over_a_text<Text>, int> = 0>
+  explicit borrowed(Text &&text) = delete; // It would be gone after this line.
+
+  constexpr std::string_view text() const noexcept { return text_; }
+
+private:
+  std::string_view text_;
+};
+
+namespace detail {
+
+template <typename Text>
+inline constexpr bool needs_no_copy =
+    hands_over_a_text<Text> ||
+    std::is_same_v<std::remove_cv_t<std::remove_reference_t<Text>>, borrowed>;
+
+struct text_owner {
+  CTPARSING_CONSTEXPR_VECTOR text_owner() noexcept = default;
+  text_owner(const text_owner &) = delete;
+  text_owner &operator=(const text_owner &) = delete;
+  virtual CTPARSING_CONSTEXPR_VECTOR ~text_owner() = default;
+};
+template <typename Text> struct owner_of final : text_owner {
+  Text text;
+
+  CTPARSING_CONSTEXPR_VECTOR explicit owner_of(Text &&from)
+      : text(static_cast<Text &&>(from)) {}
+};
+
+class tree_text {
+public:
+  constexpr tree_text() noexcept = default;
+  CTPARSING_CONSTEXPR_VECTOR explicit tree_text(std::string_view text)
+      : copy_(text.data(), text.size()), text_(copy_.data(), text.size()) {}
+  explicit constexpr tree_text(borrowed text) noexcept : text_(text.text()) {}
+  template <typename Text, std::enable_if_t<hands_over_a_text<Text>, int> = 0>
+  CTPARSING_CONSTEXPR_VECTOR explicit tree_text(Text &&text) {
+    if (is_constant_evaluated()) {
+      *this = tree_text{static_cast<std::string_view>(text)};
+      return;
+    }
+    auto *const owner = new owner_of<Text>(static_cast<Text &&>(text));
+    owner_ = owner;
+    text_ = owner->text;
+  }
+
+  /// A copy has a text of its own.
+  CTPARSING_CONSTEXPR_VECTOR tree_text(const tree_text &other)
+      : tree_text(other.text_) {}
+  CTPARSING_CONSTEXPR_VECTOR tree_text(tree_text &&other) noexcept {
+    swap(other);
+  }
+  CTPARSING_CONSTEXPR_VECTOR tree_text &operator=(tree_text other) noexcept {
+    swap(other);
+    return *this;
+  }
+  CTPARSING_CONSTEXPR_VECTOR ~tree_text() { delete owner_; }
+
+  CTPARSING_CONSTEXPR_VECTOR std::string_view view() const noexcept {
+    return text_;
+  }
+
+private:
+  heap_array<char> copy_{};
+  text_owner *owner_ = nullptr;
+  std::string_view text_{};
+
+  CTPARSING_CONSTEXPR_VECTOR void swap(tree_text &other) noexcept {
+    heap_array<char> copy = static_cast<heap_array<char> &&>(copy_);
+    copy_ = static_cast<heap_array<char> &&>(other.copy_);
+    other.copy_ = static_cast<heap_array<char> &&>(copy);
+    text_owner *const owner = owner_;
+    owner_ = other.owner_;
+    other.owner_ = owner;
+    const std::string_view text = text_;
+    text_ = other.text_;
+    other.text_ = text;
+  }
+};
+
+} // namespace detail
+
+} // namespace ctparsing
+
+#endif
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
 #endif
 
 // Trees that own all that belongs to them, with a copy of the text. One is made
@@ -9137,34 +9337,36 @@ template <std::size_t Length> struct array_memory {
   }
 };
 
-// What uses a std::vector is a template, so that nobody pays for it who doesn't
-// use it.
-
 /// A tree with its text, both on the heap.
-template <typename Node> struct basic_heap_tree {
+struct heap_tree {
   const grammar_view *grammar = nullptr;
   int id = none;
-  std::vector<Node> nodes{};
-  std::vector<char> text{};
+  heap_array<stored_node> nodes{};
+  tree_text text{};
   line_marks marks{};
 
-  CTPARSING_CONSTEXPR_VECTOR basic_heap_tree() noexcept = default;
+  CTPARSING_CONSTEXPR_VECTOR heap_tree() noexcept = default;
+  CTPARSING_CONSTEXPR_VECTOR heap_tree(const grammar_view *of,
+                                       tree_text with) noexcept
+      : grammar(of), text(static_cast<tree_text &&>(with)),
+        marks(text.view().size()) {}
   /// A copy of a tree, with all that lies before its root. That is more than
   /// what belongs to it, but never less.
-  CTPARSING_CONSTEXPR_VECTOR explicit basic_heap_tree(const place &root)
+  CTPARSING_CONSTEXPR_VECTOR explicit heap_tree(const place &root)
       : grammar(root.grammar), id(root.id),
-        nodes(root.nodes, root.nodes + id + 1),
-        text(root.text, root.text + root.nodes[id].end), marks(text.size()) {}
+        nodes(root.nodes, static_cast<std::size_t>(id) + 1),
+        text(std::string_view{root.text,
+                              static_cast<std::size_t>(root.nodes[id].end)}),
+        marks(text.view().size()) {}
 
   CTPARSING_CONSTEXPR_VECTOR place where() const noexcept {
-    return {grammar, text.data(), nodes.data(), &marks, id};
+    return {grammar, text.view().data(), nodes.data(), &marks, id};
   }
-  CTPARSING_CONSTEXPR_VECTOR basic_heap_tree rooted(int other) && noexcept {
+  CTPARSING_CONSTEXPR_VECTOR heap_tree rooted(int other) && noexcept {
     id = other;
-    return static_cast<basic_heap_tree &&>(*this);
+    return static_cast<heap_tree &&>(*this);
   }
 };
-using heap_tree = basic_heap_tree<stored_node>;
 
 } // namespace detail
 
@@ -9175,28 +9377,45 @@ CTLL_EXPORT using parse_tree = basic_node<detail::heap_tree>;
 CTLL_EXPORT template <std::size_t Length>
 using constant_tree = basic_node<detail::array_memory<Length>>;
 
-namespace detail {
+} // namespace ctparsing
+
+#endif
+#ifndef CTPARSING__READ_TEXT__HPP
+#define CTPARSING__READ_TEXT__HPP
+
+#ifndef CTPARSING_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+#endif
+
+// How a text becomes a tree that owns its nodes. Nobody knows how much memory
+// that takes, so it begins with a guess, and begins again with more.
+
+namespace ctparsing::detail {
+
+inline constexpr std::size_t most_ints = 0x7FFFFFFF;
 
 /// Makes the tree of what a parser has read. Gives false if that isn't possible
 /// with any amount of memory.
 template <typename Parser>
-CTPARSING_CONSTEXPR_VECTOR bool build_on_heap(std::vector<stored_node> &nodes,
+CTPARSING_CONSTEXPR_VECTOR bool build_on_heap(heap_array<stored_node> &nodes,
                                               const Parser &p) {
   for (int level = 0;; ++level) {
     const std::size_t size =
         size_at(2 * static_cast<std::uint64_t>(p.token_count) + 64, level);
-    if (size > 0x7FFFFFFF) {
+    if (size > most_ints) {
       return false;
     }
     std::vector<task> tasks(size);
     std::vector<stored_node> kids(size);
-    nodes.resize(size);
+    nodes = heap_array<stored_node>(size);
     tree_builder<Parser> builder{
         p, {size, tasks.data(), kids.data(), nodes.data()}};
     builder.build();
     if (!builder.overflow) {
-      nodes.resize(static_cast<std::size_t>(builder.node_count));
-      nodes.shrink_to_fit();
+      nodes.shorten(static_cast<std::size_t>(builder.node_count));
       return true;
     }
   }
@@ -9205,7 +9424,7 @@ CTPARSING_CONSTEXPR_VECTOR bool build_on_heap(std::vector<stored_node> &nodes,
 /// Reads a text, with more and more memory until that is enough.
 template <typename Tracer = null_tracer>
 CTPARSING_CONSTEXPR_VECTOR parse_failure
-parse_on_heap(std::vector<stored_node> &nodes, const grammar_view &g,
+parse_on_heap(heap_array<stored_node> &nodes, const grammar_view &g,
               std::string_view text, int start) {
   parse_failure failure{};
   for (int level = 0;; ++level) {
@@ -9230,23 +9449,20 @@ parse_on_heap(std::vector<stored_node> &nodes, const grammar_view &g,
 
 inline constexpr parse_failure no_start{perr::no_start};
 
-/// Reads a text into a tree on the heap. The start rule is `none` if the
+/// Reads the text of a tree on the heap. The start rule is `none` if the
 /// grammar doesn't have it.
 template <typename Grammar>
-CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree,
-                                                   std::string_view text,
-                                                   int start) {
-  tree.grammar = &Grammar::view;
-  tree.text.assign(text.begin(), text.end());
-  tree.marks = line_marks{text.size()};
+CTPARSING_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree, int start) {
   if (start == none) {
     return no_start;
   }
   const parse_failure failure =
-      parse_on_heap(tree.nodes, Grammar::view, text, start);
+      parse_on_heap(tree.nodes, Grammar::view, tree.text.view(), start);
   tree.id = static_cast<int>(tree.nodes.size()) - 1;
   return failure;
 }
+
+// Literals
 
 /// The sizes of the memory for all literals that are about as long.
 template <typename Grammar, std::size_t Length, int Level>
@@ -9284,7 +9500,7 @@ constexpr parse_failure read_with_arrays(array_memory<Length> &tree,
 template <typename Grammar, std::size_t Length>
 parse_failure read_with_heap(array_memory<Length> &tree, std::string_view text,
                              int start) {
-  std::vector<stored_node> nodes{};
+  heap_array<stored_node> nodes{};
   parse_failure failure = parse_on_heap(nodes, Grammar::view, text, start);
   keep(tree, failure, nodes.data(), static_cast<int>(nodes.size()));
   return failure;
@@ -9309,9 +9525,7 @@ constexpr parse_failure read_text(array_memory<Length> &tree,
              : failure;
 }
 
-} // namespace detail
-
-} // namespace ctparsing
+} // namespace ctparsing::detail
 
 #endif
 #ifndef CTPARSING__UNEXPECTED__HPP
@@ -9472,6 +9686,7 @@ constexpr void report(const place &root, const failure_format &format) {
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
+#include <type_traits>
 #endif
 
 // The parser as an object, with the names that things have in Python's lark:
@@ -9522,6 +9737,13 @@ public:
   constexpr printed<detail::place, detail::failure_format>
   message() const noexcept {
     return {tree_.where(), format_};
+  }
+
+  /// Throws if there is no tree. parse() needs that.
+  constexpr void check() const {
+    if (!*this) {
+      detail::report(tree_.where(), format_);
+    }
   }
 
 private:
@@ -9592,12 +9814,20 @@ public:
   /// The tree of a text. Throws unexpected_input if it doesn't match.
   static CTPARSING_CONSTEXPR_VECTOR parse_tree
   parse(std::string_view text, std::string_view from = start_rule) {
-    return read<detail::heap_tree>(text, from);
+    return checked(try_parse(text, from));
   }
   template <std::size_t Length>
   static CTPARSING_CONSTEXPR_VECTOR parse_tree
   parse(char (&text)[Length], std::string_view from = start_rule) {
-    return parse(std::string_view{text}, from);
+    return checked(try_parse(text, from));
+  }
+  /// The same without a copy of the text. The tree takes over a std::string
+  /// that nobody else needs, and only looks at what is `borrowed`.
+  template <typename Text,
+            std::enable_if_t<detail::needs_no_copy<Text>, int> = 0>
+  static CTPARSING_CONSTEXPR_VECTOR parse_tree
+  parse(Text &&text, std::string_view from = start_rule) {
+    return checked(try_parse(static_cast<Text &&>(text), from));
   }
   /// The tree of a literal, which can be a constant. That stops the compiler if
   /// the text doesn't match.
@@ -9611,12 +9841,18 @@ public:
   /// The tree of a text, or what is wrong with it. Doesn't throw for a text.
   static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
   try_parse(std::string_view text, std::string_view from = start_rule) {
-    return try_to_read<detail::heap_tree>(text, from);
+    return read_on_heap(detail::tree_text{text}, from);
   }
   template <std::size_t Length>
   static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
   try_parse(char (&text)[Length], std::string_view from = start_rule) {
     return try_parse(std::string_view{text}, from);
+  }
+  template <typename Text,
+            std::enable_if_t<detail::needs_no_copy<Text>, int> = 0>
+  static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
+  try_parse(Text &&text, std::string_view from = start_rule) {
+    return read_on_heap(detail::tree_text{static_cast<Text &&>(text)}, from);
   }
   template <std::size_t Length>
   static constexpr parsed<memory_for<Length>>
@@ -9626,6 +9862,20 @@ public:
   }
 
 private:
+  static CTPARSING_CONSTEXPR_VECTOR parsed<detail::heap_tree>
+  read_on_heap(detail::tree_text text, std::string_view from) {
+    detail::heap_tree tree{&def::view, static_cast<detail::tree_text &&>(text)};
+    const detail::parse_failure failure =
+        detail::read_text<def>(tree, def::view.find_rule(from));
+    const std::size_t length = tree.text.view().size();
+    return {static_cast<detail::heap_tree &&>(tree), {failure, length, from}};
+  }
+  static CTPARSING_CONSTEXPR_VECTOR parse_tree
+  checked(parsed<detail::heap_tree> made) {
+    made.check();
+    return *static_cast<parsed<detail::heap_tree> &&>(made);
+  }
+
   template <typename Memory>
   static constexpr detail::parse_failure
   fill(Memory &tree, std::string_view text, std::string_view from) {
