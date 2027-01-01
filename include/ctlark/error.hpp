@@ -17,9 +17,8 @@ namespace ctlark {
 /// What ctlark throws when something goes wrong while a program runs.
 CTLL_EXPORT class lark_error : public std::exception {
 public:
-  explicit lark_error(std::string_view message)
-      : message_(message.begin(), message.end()) {
-    message_.push_back('\0');
+  explicit lark_error(std::string_view message) : message_(message.size() + 1) {
+    message.copy(message_.data(), message.size());
   }
   const char *what() const noexcept override { return message_.data(); }
 
@@ -34,7 +33,9 @@ struct keep_sink {
   std::vector<char> text;
 
   void put(std::string_view more) {
-    text.insert(text.end(), more.begin(), more.end());
+    const std::size_t size = text.size();
+    text.resize(size + more.size());
+    more.copy(text.data() + size, more.size());
   }
   std::string_view view() const noexcept {
     return std::string_view{text.data(), text.size()};

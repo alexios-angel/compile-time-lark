@@ -140,9 +140,10 @@ template <const parse_sizes &Sizes> struct parser_memory {
   }
 };
 
-/// The memory of a parser on the heap.
-struct heap_memory {
-  std::vector<int> numbers;
+/// The memory of a parser on the heap. A template only so that nobody pays for
+/// it who doesn't use it.
+template <typename Int> struct heap_memory {
+  std::vector<Int> numbers;
   std::vector<std::uint64_t> dead;
 
   CTLARK_CONSTEXPR_VECTOR explicit heap_memory(const parse_sizes &sizes)

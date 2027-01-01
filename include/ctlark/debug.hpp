@@ -150,11 +150,13 @@ CTLL_EXPORT struct runtime_result {
 
 namespace detail {
 
-/// Gives false when it needs more memory.
-inline bool run_on_heap(runtime_result &out, const grammar_view &g,
-                        std::string_view in, int start, int level) {
+/// Gives false when it needs more memory. A template only so that nobody pays
+/// for it who doesn't use it.
+template <typename Result>
+bool run_on_heap(Result &out, const grammar_view &g, std::string_view in,
+                 int start, int level) {
   const parse_sizes sizes = sizes_for(g, in.size(), level);
-  heap_memory memory{sizes};
+  heap_memory<int> memory{sizes};
   parser<> p{g, in, memory.room(sizes)};
   p.run(start);
   out.error = info_of(g, p.failure, in);

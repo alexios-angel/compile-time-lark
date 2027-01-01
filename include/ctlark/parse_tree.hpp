@@ -38,43 +38,48 @@ template <std::size_t Length> struct array_memory {
   }
 };
 
+// What uses a std::vector is a template, so that nobody pays for it who doesn't
+// use it.
+
 /// A mark for each `mark_distance` bytes of a text.
-CTLARK_CONSTEXPR_VECTOR std::vector<source_position>
-marks_of(std::string_view text) {
-  std::vector<source_position> marks{};
-  source_position at{};
-  for (std::size_t i = 0; i <= text.size(); i += mark_distance) {
-    at = locate(text, i, at);
-    marks.push_back(at);
+template <typename Position>
+CTLARK_CONSTEXPR_VECTOR std::vector<Position> marks_of(std::string_view text) {
+  std::vector<Position> marks(text.size() / mark_distance + 1);
+  Position at{};
+  for (std::size_t i = 0; i < marks.size(); ++i) {
+    at = locate(text, i * mark_distance, at);
+    marks[i] = at;
   }
   return marks;
 }
 
 /// A tree with its text, both on the heap.
-struct heap_tree {
+template <typename Node> struct basic_heap_tree {
   const grammar_view *grammar = nullptr;
   int id = none;
-  std::vector<stored_node> nodes{};
+  std::vector<Node> nodes{};
   std::vector<char> text{};
   std::vector<source_position> marks{};
 
-  CTLARK_CONSTEXPR_VECTOR heap_tree() noexcept = default;
+  CTLARK_CONSTEXPR_VECTOR basic_heap_tree() noexcept = default;
   /// A copy of a tree, with all that lies before its root. That is more than
   /// what belongs to it, but never less.
-  CTLARK_CONSTEXPR_VECTOR explicit heap_tree(const place &root)
+  CTLARK_CONSTEXPR_VECTOR explicit basic_heap_tree(const place &root)
       : grammar(root.grammar), id(root.id),
         nodes(root.nodes, root.nodes + id + 1),
         text(root.text, root.text + root.nodes[id].end),
-        marks(marks_of(std::string_view{text.data(), text.size()})) {}
+        marks(marks_of<source_position>(
+            std::string_view{text.data(), text.size()})) {}
 
   CTLARK_CONSTEXPR_VECTOR place where() const noexcept {
     return {grammar, text.data(), nodes.data(), marks.data(), id};
   }
-  CTLARK_CONSTEXPR_VECTOR heap_tree rooted(int other) && noexcept {
+  CTLARK_CONSTEXPR_VECTOR basic_heap_tree rooted(int other) && noexcept {
     id = other;
-    return static_cast<heap_tree &&>(*this);
+    return static_cast<basic_heap_tree &&>(*this);
   }
 };
+using heap_tree = basic_heap_tree<stored_node>;
 
 } // namespace detail
 
@@ -86,8 +91,6 @@ CTLL_EXPORT template <std::size_t Length>
 using constant_tree = basic_node<detail::array_memory<Length>>;
 
 namespace detail {
-
-// These are templates only so that nobody pays for them who doesn't use them.
 
 /// Makes the tree of what a parser has read. Gives false if that isn't possible
 /// with any amount of memory.
@@ -126,7 +129,7 @@ parse_on_heap(std::vector<stored_node> &nodes, const grammar_view &g,
       failure.kind = perr::overflow;
       return failure;
     }
-    heap_memory memory{sizes};
+    heap_memory<int> memory{sizes};
     parser<Tracer> p{g, text, memory.room(sizes)};
     p.run(start);
     failure = p.failure;
@@ -150,7 +153,7 @@ CTLARK_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree,
                                                 int start) {
   tree.grammar = &Grammar::view;
   tree.text.assign(text.begin(), text.end());
-  tree.marks = marks_of(text);
+  tree.marks = marks_of<source_position>(text);
   if (start == none) {
     return no_start;
   }
