@@ -25,7 +25,7 @@ namespace ctparsing::detail {
 /// Where a program takes a character.
 struct lex_place {
   int terminal;
-  int ways;        ///< the number of its list
+  int ways;        ///< the number of its list, or ~the only place that is next
   class_set takes; ///< the classes of these characters
 };
 
@@ -36,14 +36,21 @@ struct lex_way {
 };
 inline constexpr int match_end = -1;
 
+/// Some classes lead from a state to another one.
+struct lex_edge {
+  int from;
+  int to;
+  class_set with;
+};
+
 /// The memory for making the states, which belongs to somebody else.
 struct dfa_room {
   rows_room states;    ///< see lexer_maker::end_row
   std::uint32_t *rows; ///< the table that comes out of this
   byte_run *runs;      ///< and its runs,
   class_set *run_sets; ///< each with its classes
-  int *run_of_row; ///< for each state: 1 + the run that it begins with, or 0
-  bool *is_closed; ///< and whether there is no other way to go on
+  lex_edge *edges;
+  std::uint32_t *cell_to; ///< what leads to each state
   // For each part of a program:
   int *place_of; ///< its first place
   int *list_of;  ///< 1 + the list of ways from it. After those of all parts
@@ -59,6 +66,7 @@ struct dfa_room {
       first_list; ///< of each terminal: the places that it begins with, or none
   int most_numbers; ///< in the table
   int most_runs;
+  int most_edges;
   int most_places;
   int most_ways; ///< and as many lists
 };
@@ -78,6 +86,7 @@ struct lexer_maker : dfa_room {
   unique_rows states{dfa_room::states};
   int width = 0; ///< of a row in the table
   int run_count = 0;
+  int edge_count = 0;
   int place_count = 0;
   int way_count = 0;
   int list_count = 0;
@@ -128,10 +137,8 @@ struct lexer_maker : dfa_room {
     for (int i = look_closer + 1; i < states.count && !overflow; ++i) {
       go_on_from(i);
     }
-    for (int i = 2 * width; i < states.count * width && !overflow; ++i) {
-      if (rows[i] > static_cast<std::uint32_t>(width) && i % width != 0) {
-        rows[i] = with_run(rows[i]);
-      }
+    for (int i = 0; i < edge_count && !overflow; ++i) {
+      write_edge(edges[i]);
     }
   }
 
@@ -246,9 +253,7 @@ private:
     if (me.kind == op::text) {
       const int last = last_place_of(i);
       for (int at = first; at < last; ++at) {
-        places[at].ways = begin_list();
-        add_way(at + 1);
-        end_list();
+        places[at].ways = ~(at + 1);
       }
       places[last].ways = list_from(me.next);
     } else if (me.kind == op::one_of) {
@@ -446,17 +451,19 @@ private:
   constexpr void go_on_from(int state) noexcept {
     const int first = states.first[state] + 1;
     const int last = states.first[state + 1];
-    std::uint32_t *const made = rows + state * width;
     if ((state + 1) * width > most_numbers) {
       overflow = true;
       return;
     }
-    made[0] = match_number(states.members[first - 1] - 1);
+    const std::uint32_t match = match_number(states.members[first - 1] - 1);
+    rows[state * width] = match;
+    cell_to[state] = first == last ? cell_last | match
+                                   : static_cast<std::uint32_t>(state * width);
     class_set left{};
     for (int i = first; i < last; ++i) {
       left.add(places[states.members[i] / 2].takes);
     }
-    bool is_first = true;
+    const int edges_before = edge_count;
     while (!left.is_empty() && !overflow) {
       chosen = left.first();
       same = left;
@@ -467,30 +474,34 @@ private:
       const int to = end_row();
       left.remove(same);
       if (to == state) {
-        run_of_row[state] = run_over(same);
-        is_closed[state] = is_first && left.is_empty() && !is_split(same);
+        const bool is_all = left.is_empty() && edge_count == edges_before;
+        begin_with_run(state, is_all);
       }
-      is_first = false;
-      write_all(made + automaton_view::first_class, cell_to(to));
+      add_edge(state, to);
     }
   }
-  /// Writes where a row goes with all classes that do the same.
-  constexpr void write_all(std::uint32_t *columns, std::uint32_t to) noexcept {
-    for (class_set some = same; !some.is_empty();) {
-      const int one = some.first();
-      columns[one] = to;
-      if (one >= classes.wide.first_named) {
-        // What comes first of such a character is one byte of it.
-        columns[0] = static_cast<std::uint32_t>(look_closer * width);
-      }
-      some.take(one);
+  constexpr void add_edge(int from, int to) noexcept {
+    if (edge_count == most_edges) {
+      overflow = true;
+      return;
     }
+    edges[edge_count++] = {from, to, same};
   }
-  constexpr std::uint32_t cell_to(int state) const noexcept {
-    const int first = states.first[state];
-    return states.first[state + 1] == first + 1 && state != dead
-               ? cell_last | match_number(states.members[first] - 1)
-               : static_cast<std::uint32_t>(state * width);
+  /// Writes where a row goes with all classes of an edge.
+  constexpr void write_edge(const lex_edge &edge) noexcept {
+    std::uint32_t *const row_of = rows + edge.from * width;
+    std::uint32_t *const columns = row_of + automaton_view::first_class;
+    const std::uint32_t to = cell_to[edge.to];
+    for (std::uint64_t bits = edge.with.low; bits != 0; bits &= bits - 1) {
+      columns[lowest_bit(bits)] = to;
+    }
+    for (std::uint64_t bits = edge.with.high; bits != 0; bits &= bits - 1) {
+      columns[64 + lowest_bit(bits)] = to;
+    }
+    if (has_wide(edge.with)) {
+      // What comes first of such a character is one byte of it.
+      columns[0] = static_cast<std::uint32_t>(look_closer * width);
+    }
   }
   constexpr std::uint32_t match_number(int terminal) const noexcept {
     return static_cast<std::uint32_t>(
@@ -499,27 +510,31 @@ private:
             : symbol_of[terminal] * 2 + (g.syms[terminal].ignored ? 1 : 0));
   }
 
-  /// Adds to the number of a row that a run begins there.
-  constexpr std::uint32_t with_run(std::uint32_t cell) const noexcept {
-    if (cell >= cell_run) {
-      return cell;
+  /// A state that a row leads to again begins with a run. If that is all that
+  /// the row does, the match ends with the run.
+  constexpr void begin_with_run(int state, bool is_all) noexcept {
+    const int run = run_over(same);
+    if (run != 0) {
+      const bool is_closed = is_all && (!has_wide(same) || has_all_wide(same));
+      cell_to[state] = static_cast<std::uint32_t>(state * width) +
+                       static_cast<std::uint32_t>(run) * cell_run +
+                       (is_closed ? +cell_closed : 0U);
     }
-    const int state = static_cast<int>(cell) / width;
-    const auto run = static_cast<std::uint32_t>(run_of_row[state]);
-    return cell + run * cell_run +
-           (run != 0 && is_closed[state] ? +cell_closed : 0U);
   }
 
-  /// Whether a set has some of the classes beyond ASCII, but not all.
-  constexpr bool is_split(const class_set &set) const noexcept {
+  /// Whether a set has some of the classes beyond ASCII. They are the last
+  /// ones.
+  constexpr bool has_wide(const class_set &set) const noexcept {
     const int first = classes.wide.first_named;
-    bool some = false;
+    return first < 64 ? (set.low >> first | set.high) != 0
+                      : set.high >> (first - 64) != 0;
+  }
+  constexpr bool has_all_wide(const class_set &set) const noexcept {
     bool all = true;
-    for (int i = first; i < classes.count; ++i) {
-      some = some || set.has(i);
+    for (int i = classes.wide.first_named; i < classes.count; ++i) {
       all = all && set.has(i);
     }
-    return some && !all;
+    return all;
   }
 
   /// 1 + the number of the run over some classes, or 0 if the processor can't
@@ -545,17 +560,17 @@ private:
         inside.add(classes.ascii[i]);
       }
     }
-    bool others = true;
-    for (int i = classes.wide.first_named; i < classes.count; ++i) {
-      others = others && over.has(i);
-    }
-    return run_of(inside, others);
+    return run_of(inside, has_all_wide(over));
   }
 
   /// Adds what comes behind a place, if it takes the chosen class.
   constexpr void go_behind(int member) noexcept {
-    const lex_place from = places[member / 2];
+    const lex_place &from = places[member / 2];
     if (from.terminal == done || !tells(from.takes)) {
+      return;
+    }
+    if (from.ways < 0) {
+      add_place(~from.ways, member % 2 == 0);
       return;
     }
     for (int i = first_way[from.ways];
@@ -575,11 +590,9 @@ private:
   /// one lead to another state.
   constexpr bool tells(const class_set &set) noexcept {
     const bool has = set.has(chosen);
-    if (has) {
-      same.keep(set);
-    } else {
-      same.remove(set);
-    }
+    const std::uint64_t others = has ? 0 : ~std::uint64_t{0};
+    same.low &= set.low ^ others;
+    same.high &= set.high ^ others;
     return has;
   }
   /// The classes that fit a look at the character before.

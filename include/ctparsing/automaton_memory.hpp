@@ -29,6 +29,7 @@ struct automaton_sizes {
   int places;
   int ways;
   int lexer_states;
+  int lexer_edges;
   int members;
   int lexer_numbers;
 };
@@ -68,6 +69,7 @@ constexpr automaton_sizes sizes_of(const grammar_view &g, int level) noexcept {
   sizes.places = places_of(g) + 1;
   sizes.ways = (4 * sizes.places + 64) * times;
   sizes.lexer_states = (2 * sizes.places + 32) * times;
+  sizes.lexer_edges = 4 * sizes.lexer_states;
   sizes.members = 8 * sizes.lexer_states;
   sizes.lexer_numbers = 64 * sizes.lexer_states;
   if (sizes.lexer_numbers > most_lexer_numbers) {
@@ -119,8 +121,8 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
   class_set run_sets[most_lexer_runs]{};
   int place_of[many(Sizes.parts)]{};
   int list_of[2 * many(Sizes.parts)]{};
-  int run_of_row[many(Sizes.lexer_states)]{};
-  bool is_closed[many(Sizes.lexer_states)]{};
+  lex_edge lexer_edges[many(Sizes.lexer_edges)]{};
+  std::uint32_t cell_to[many(Sizes.lexer_states)]{};
   int edge_of[many(Sizes.states * (Sizes.symbols + 1))]{};
   int seen_part[many(Sizes.parts)]{};
   int waiting[4 * many(Sizes.parts)]{};
@@ -165,8 +167,8 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
         rows,
         runs,
         run_sets,
-        run_of_row,
-        is_closed,
+        lexer_edges,
+        cell_to,
         place_of,
         list_of,
         seen_part,
@@ -178,6 +180,7 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
         first_list,
         Sizes.lexer_numbers,
         most_lexer_runs,
+        Sizes.lexer_edges,
         Sizes.places,
         Sizes.ways - 1};
   }
