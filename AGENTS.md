@@ -42,6 +42,9 @@
   need more than one token to know how to go on. `lr_rules.hpp` writes the rules for it, `lalr.hpp`
   makes the states of a parser from them, and `dfa.hpp` those of a lexer, which knows characters only
   as the classes of `char_classes.hpp`. `automaton_memory.hpp` has the memory for all of it.
+- `include/ctparsing/shift_reduce.hpp` is the fast parser that reads a text with these tables. Where
+  it makes a tree, that is the one of Earley's parser. `tests/automaton.cpp` compares both, and with
+  `--gtest_random_seed=1` and so on it makes up other grammars.
 - `include/ctparsing/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctparsing/byte_run.hpp` goes over many bytes at once, in a program that runs.

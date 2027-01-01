@@ -1,13 +1,36 @@
-// Which grammars have tables for a fast parser, and how many states that takes.
+// The fast parser (shift_reduce.hpp) has to say the same as Earley's.
 #include "check.hpp"
+#include <cstddef>
 #include <ctparsing.hpp>
 #include <ctparsing/automaton_memory.hpp>
+#include <ctparsing/parse_tree.hpp>
+#include <ctparsing/shift_reduce.hpp>
+#include <gtest/gtest.h>
+#include <iostream>
+#include <memory>
+#include <random>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace {
 
 using namespace ctparsing::detail;
 
-// Fixed grammars
+/// Whether two parsers have made the same nodes.
+constexpr bool are_same(const stored_node *one, const stored_node *other,
+                        int count) {
+  int i = 0;
+  while (i < count && one[i].what == other[i].what &&
+         one[i].begin == other[i].begin && one[i].end == other[i].end &&
+         (one[i].count == 0 || one[i].first == other[i].first) &&
+         one[i].count == other[i].count && one[i].parent == other[i].parent) {
+    ++i;
+  }
+  return i == count;
+}
+
+// Fixed grammars and texts
 
 constexpr int find_start(const grammar_view &g) {
   const int start = g.find_rule("start");
@@ -22,6 +45,25 @@ template <CTPARSING_STRING_INPUT grammar>
 inline constexpr int states_of = tables_of<grammar>::counts.parser_count /
                                  tables_of<grammar>::counts.parser_width;
 
+/// Whether both parsers make the same tree of a text, or none.
+template <CTPARSING_STRING_INPUT grammar, std::size_t Length>
+constexpr bool agree_on(const char (&text)[Length]) {
+  const std::string_view in{text, Length - 1};
+  array_memory<Length> slow{};
+  const parse_failure failure =
+      read_text<grammar_def<grammar>>(slow, in, start_of<grammar>);
+  constexpr int size = 2 * static_cast<int>(Length) + 20;
+  stacked stack[size]{};
+  stored_node kids[size]{};
+  stored_node nodes[size]{};
+  fixed_room room{{stack, kids, nodes, {size, size, size}}};
+  const int count =
+      read_fast(tables_of<grammar>::view, grammar_def<grammar>::view, in, room);
+  return failure.kind == perr::nothing
+             ? count == slow.id + 1 && are_same(nodes, slow.nodes, count)
+             : count == 0;
+}
+
 constexpr ctll::fixed_string json = R"x(
 ?start: value
 ?value: object | array | string | SIGNED_NUMBER -> number
@@ -34,6 +76,16 @@ string: ESCAPED_STRING
 %ignore WS
 )x";
 CHECK(states_of<json> == 34); // Python's lark has as many
+CHECK(agree_on<json>(R"( {"a": [1, -2.5e3, "b\"c"], "d": {}, "e": null} )"));
+CHECK(agree_on<json>("[]"));
+CHECK(agree_on<json>("[[[]], [true, false]]"));
+CHECK(agree_on<json>("\"\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x98\x80\""));
+CHECK(agree_on<json>("\"\xC3\""));
+CHECK(agree_on<json>(""));
+CHECK(agree_on<json>("[1, 2"));
+CHECK(agree_on<json>("[1,, 2]"));
+CHECK(agree_on<json>("[1] 2"));
+CHECK(agree_on<json>("tru"));
 
 constexpr ctll::fixed_string calculator = R"x(
 ?start: sum
@@ -43,6 +95,10 @@ constexpr ctll::fixed_string calculator = R"x(
 %ignore " "
 )x";
 CHECK(states_of<calculator> == 17);
+CHECK(agree_on<calculator>("1 + 2 * 3 - -(4 - 5)"));
+CHECK(agree_on<calculator>("((((7))))"));
+CHECK(agree_on<calculator>("1 + "));
+CHECK(agree_on<calculator>("   "));
 
 // A token of one rule is only known to be one when the next token comes.
 constexpr ctll::fixed_string late = R"(
@@ -50,6 +106,9 @@ start: one~2 "b"~2 | "c"
 !one: "c"
 )";
 CHECK(states_of<late> == 8);
+CHECK(agree_on<late>("c"));
+CHECK(agree_on<late>("ccbb"));
+CHECK(agree_on<late>("cc"));
 
 constexpr ctll::fixed_string gaps = R"(
 start: [["b" | "c" X] "b"~2 Y* | three "a" | Y~2] [X]
@@ -58,6 +117,53 @@ X: "x"
 Y: "y"
 )";
 CHECK(states_of<gaps> == 28);
+CHECK(agree_on<gaps>(""));
+CHECK(agree_on<gaps>("x"));
+CHECK(agree_on<gaps>("yyx"));
+CHECK(agree_on<gaps>("bb"));
+CHECK(agree_on<gaps>("cxbbyy"));
+CHECK(agree_on<gaps>("bbbyy"));
+CHECK(agree_on<gaps>("za"));
+
+constexpr ctll::fixed_string holes = R"(
+start: [X] "a" Y Y [X X] Y
+X: "x"
+Y: "y"
+)";
+CHECK(agree_on<holes>("ayyy"));
+CHECK(agree_on<holes>("xayyxxy"));
+CHECK(agree_on<holes>("xayyxy"));
+
+constexpr ctll::fixed_string nothing = R"(
+start: X empty one X
+empty:
+?one: "a" | "a" "b" | X X | X "b"
+X: "x"
+%ignore " "
+)";
+CHECK(agree_on<nothing>("x  a x"));
+CHECK(agree_on<nothing>("x ab x"));
+CHECK(agree_on<nothing>("x xb x"));
+CHECK(agree_on<nothing>("x  xx x"));
+
+// Without a tree of its own, a rule gets one only as the start.
+constexpr ctll::fixed_string bare = R"(
+_start: "a" | X | X X
+X: "x"
+)";
+CHECK(agree_on<bare>("a"));
+CHECK(agree_on<bare>("x"));
+CHECK(agree_on<bare>("xx"));
+
+// A space is a token in front of "a", and nothing anywhere else.
+constexpr ctll::fixed_string spaces = R"(
+start: "b"? (SPACE "a")+
+SPACE: " "
+%ignore SPACE
+)";
+CHECK(agree_on<spaces>(" a  a"));
+CHECK(agree_on<spaces>(" b a "));
+CHECK(agree_on<spaces>("ba"));
 
 // "abab" looks like the beginning of LONG, and then isn't.
 constexpr ctll::fixed_string shorter = R"(
@@ -67,6 +173,18 @@ LONG: /(ab)+c/
 B: "b"
 )";
 CHECK(states_of<shorter> == 9);
+CHECK(agree_on<shorter>("abab"));
+CHECK(agree_on<shorter>("ababc"));
+CHECK(agree_on<shorter>("aababcb"));
+
+constexpr ctll::fixed_string names = R"(
+start: ("if" name | name)*
+name: /[^\W\d]\w*/
+%ignore /\s+/
+)";
+CHECK(agree_on<names>("if iffy \xC3\xA9t\xC3\xA9 if x1 \xCE\xB1\xCE\xB2"));
+CHECK(agree_on<names>("if \xE2\x82\xAC"));
+CHECK(agree_on<names>(""));
 
 // What the fast parser doesn't take
 
@@ -110,4 +228,217 @@ s: t
 t:
 )";
 CHECK(problem_of<one_by_one> == automaton_problem::hard);
+
+// Random grammars and texts
+
+constexpr std::size_t longest = 400;
+constexpr automaton_sizes sizes{
+    700,   1400,   1500, 2000, 8000, 2000,  12000,
+    30000, 0xFFFF, 1000, 8000, 2000, 30000, 0xFFFF,
+};
+constexpr automaton_counts most = most_of(sizes);
+
+class writer {
+public:
+  explicit writer(unsigned seed) : random_(seed) {}
+
+  int below(int count) {
+    return static_cast<int>(random_() % static_cast<unsigned>(count));
+  }
+
+  std::string grammar() {
+    std::string text;
+    for (int i = 0; i < rule_count; ++i) {
+      static const char *const marks[] = {"", "", "", "?", "!"};
+      text += std::string(marks[below(5)]) + names[i] + ": " +
+              alternatives(2, true) + "\n";
+    }
+    text += "X: \"x\"\nY: /y+/\nZ: /[xz]/\n";
+    return text + (below(2) == 0 ? "%ignore \" \"\n" : "");
+  }
+
+  /// A text that a rule takes, if nobody changes it.
+  std::string text(const grammar_view &g, int start) {
+    std::string made;
+    left_ = 40;
+    add(g, start, made);
+    for (int i = below(4); i == 1 || i == 2; i = below(4)) {
+      const auto at =
+          static_cast<std::size_t>(below(static_cast<int>(made.size()) + 1));
+      if (i == 1 && at < made.size()) {
+        made.erase(at, 1);
+      } else {
+        made.insert(at, 1, "abcxyz "[below(7)]);
+      }
+    }
+    return made;
+  }
+
+private:
+  static constexpr int rule_count = 4;
+  static constexpr const char *names[rule_count] = {"start", "one", "_two",
+                                                    "three"};
+  std::mt19937 random_;
+  int left_ = 0;
+
+  std::string alternatives(int depth, bool has_names) {
+    std::string all;
+    for (int i = below(3); i >= 0; --i) {
+      for (int k = below(7) == 0 ? 0 : 1 + below(3); k > 0; --k) {
+        all += term(depth) + " ";
+      }
+      all += has_names && below(5) == 0 ? "-> named " : "";
+      all += i > 0 ? "| " : "";
+    }
+    return all;
+  }
+  std::string term(int depth) {
+    static const char *const counts[] = {"",  "",  "",   "",     "?",
+                                         "*", "+", "~2", "~1..2"};
+    const int which = below(depth > 0 ? 13 : 10);
+    if (which == 12) {
+      return "[" + alternatives(depth - 1, false) + "]";
+    }
+    const std::string one = which < 3 ? std::string("\"") + "abc"[which] + "\""
+                            : which < 6 ? std::string(1, "XYZ"[which - 3])
+                            : which < 10
+                                ? names[which - 6]
+                                : "(" + alternatives(depth - 1, false) + ")";
+    return one + counts[below(9)];
+  }
+
+  void add(const grammar_view &g, int symbol, std::string &made) {
+    if (g.syms[symbol].terminal) {
+      const std::string_view name = g.name_of(symbol);
+      made += name == "Y"
+                  ? std::string(static_cast<std::size_t>(1 + below(2)), 'y')
+              : name == "Z" ? std::string(1, "xz"[below(2)])
+                            : std::string(g.pool_view(g.syms[symbol].lit_off,
+                                                      g.syms[symbol].lit_len));
+      made += below(6) == 0 ? " " : "";
+      return;
+    }
+    std::vector<int> all;
+    for (int p = g.syms[symbol].first_prod; p != 0; p = g.prods[p - 1].next) {
+      all.push_back(p - 1);
+    }
+    if (--left_ < 0) {
+      return; // this leaves something out, which is a mistake like any other
+    }
+    const cprod &one = g.prods[all[static_cast<std::size_t>(
+        below(static_cast<int>(all.size())))]];
+    for (int i = 0; i < one.rhs_len; ++i) {
+      add(g, g.rhs_pool[one.rhs_off + i], made);
+    }
+  }
+};
+
+struct tally {
+  int grammars = 0;
+  int automatons = 0;
+  int too_large = 0;
+  int texts = 0;
+  int trees = 0;
+  int given_up = 0; ///< although there is a tree
+};
+
+/// Reads a text with both parsers. The fast one may give up too early: a state
+/// stands for several places in a grammar, so it can take a token that would
+/// only be right at another one.
+void compare(const automaton_view &a, const grammar_view &g, int start,
+             const std::string &text, tally &all) {
+  std::vector<stored_node> slow;
+  const parse_failure failure = parse_on_heap(slow, g, text, start);
+  ASSERT_NE(failure.kind, perr::overflow);
+  constexpr int size = 4000;
+  std::vector<stacked> stack(size);
+  std::vector<stored_node> kids(size);
+  std::vector<stored_node> nodes(size);
+  fixed_room room{
+      {stack.data(), kids.data(), nodes.data(), {size, size, size}}};
+  const int count = read_fast(a, g, text, room);
+  ASSERT_NE(count, none);
+  ++all.texts;
+  all.given_up += count == 0 && failure.kind == perr::nothing ? 1 : 0;
+  if (count > 0) {
+    ++all.trees;
+    ASSERT_EQ(failure.kind, perr::nothing) << text;
+    ASSERT_EQ(static_cast<std::size_t>(count), slow.size()) << text;
+    ASSERT_TRUE(are_same(nodes.data(), slow.data(), count)) << text;
+  }
+}
+
+void try_grammar(unsigned seed, tally &all) {
+  writer random{seed};
+  const std::string text = random.grammar();
+  if (text.size() > longest) {
+    return;
+  }
+  SCOPED_TRACE(text);
+  const auto made = std::make_unique<made_grammar<limits_for<longest>>>(
+      compile_tables<longest>(text));
+  if (!made->ok) {
+    return;
+  }
+  ++all.grammars;
+  const grammar_view g = made->view();
+  const int start = g.find_rule("start");
+  const auto memory = std::make_unique<automaton_memory<sizes>>();
+  const auto tables = std::make_unique<automaton_tables<most>>();
+  automaton_maker maker{room_of(*memory, *tables), g};
+  maker.make(start);
+  ASSERT_NE(maker.problem, automaton_problem::irregular);
+  if (maker.problem != automaton_problem::nothing) {
+    all.too_large += maker.problem == automaton_problem::overflow ? 1 : 0;
+    return;
+  }
+  ++all.automatons;
+  tables->counts = maker.counts();
+  tables->wide = maker.lexer.classes.wide;
+  for (int i = 0; i < 20 && !testing::Test::HasFatalFailure(); ++i) {
+    compare(tables->view(), g, start, random.text(g, start), all);
+  }
+}
+
 } // namespace
+
+constexpr ctll::fixed_string anything = R"(
+start: LINE | LINE "\n" ALL
+LINE: /[^\n]+/
+ALL: /(.|\n)+/
+)";
+
+// A program that runs goes over many bytes at once.
+TEST(Automaton, StopsInLongRowsWhereEarleyStops) {
+  const grammar_view g = grammar_def<anything>::view;
+  tally all{};
+  for (const char byte : {'\n', '\0', 'a', '\x7F', '\x80', '\xFF'}) {
+    for (std::size_t at = 0; at < 130; ++at) {
+      std::string text(200, 'x');
+      text[at] = byte;
+      compare(tables_of<anything>::view, g, start_of<anything>, text, all);
+      text[150] = '\n';
+      compare(tables_of<anything>::view, g, start_of<anything>, text, all);
+    }
+  }
+  EXPECT_EQ(all.texts, 1560);
+  EXPECT_GT(all.trees, 1000);
+  EXPECT_EQ(all.given_up, 0);
+}
+
+// --gtest_random_seed=1 and so on try other grammars.
+TEST(Automaton, SaysWhatEarleySays) {
+  tally all{};
+  const auto first = static_cast<unsigned>(GTEST_FLAG_GET(random_seed)) * 1000;
+  for (unsigned i = 0; i < 1000 && !HasFatalFailure(); ++i) {
+    try_grammar(first + i, all);
+  }
+  std::cout << all.grammars << " grammars, " << all.automatons
+            << " of them for the fast parser and " << all.too_large
+            << " too large, " << all.texts << " texts, " << all.trees
+            << " trees, and " << all.given_up << " given up too early\n";
+  EXPECT_LT(all.too_large * 20, all.grammars);
+  EXPECT_GT(all.automatons, 50);
+  EXPECT_GT(all.trees, 500);
+  EXPECT_LT(all.given_up * 1000, all.trees);
+}
