@@ -106,6 +106,7 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
   int seen_symbol[many(Sizes.symbols)]{};
   int expected[many(Sizes.symbols)]{};
   bool can_be_empty[many(Sizes.symbols)]{};
+  int marks[many(Sizes.symbols)]{};
   std::uint64_t sets[many(Sizes.set_words)]{};
   int first_link[many(Sizes.edges)]{};
   lr_link links[many(Sizes.links)]{};
@@ -148,6 +149,7 @@ template <const automaton_sizes &Sizes> struct automaton_memory {
             seen_symbol,
             expected,
             can_be_empty,
+            marks,
             sets,
             first_link,
             links,

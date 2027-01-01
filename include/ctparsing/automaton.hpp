@@ -8,8 +8,9 @@
 #include <cstdint>
 #endif
 
-// The tables of the fast parser (shift_reduce.hpp). automaton_maker.hpp makes
-// them for a grammar that never needs more than one token to know how to go on.
+// The tables of the fast parser (shift_reduce.hpp), which automaton_maker.hpp
+// makes. This parser never looks at more than one token to know how to go on.
+// Where a grammar needs more, it gives up, and leaves the text to another one.
 //
 // Both the lexer and the parser go from state to state. A state is a row in a
 // table, and its number is where the row begins there.
@@ -34,8 +35,9 @@ struct reduction {
 
 /// What the parser does with a symbol.
 struct parser_cell {
-  /// 0 if the symbol can't come here, or ~a reduction that has to come first.
-  /// Otherwise twice the next row, and 1 more if the tree needs the token.
+  /// 0 if the symbol can't come here, or if nobody knows yet what to do with
+  /// it. Negative for ~a reduction that has to come first. Otherwise twice the
+  /// next row, and 1 more if the tree needs the token.
   int to;
   /// What comes after that: a row of the lexer, which finds the next token, or
   /// ~a reduction that needs none. This is times 2^wrap_bits. Below that is a

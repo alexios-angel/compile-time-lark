@@ -11,8 +11,7 @@
 #endif
 
 // Makes the tables of the fast parser (automaton.hpp) for a start rule of a
-// grammar. Some grammars have none, because one token isn't always enough to
-// know how to go on, or because a terminal needs more than states.
+// grammar. Some grammars have none, because a terminal needs more than states.
 
 namespace ctparsing::detail {
 
@@ -45,8 +44,8 @@ struct automaton_room {
 
 enum class automaton_problem : std::uint8_t {
   nothing,
-  conflict,  ///< one token isn't always enough
   irregular, ///< a terminal needs the machine
+  endless,   ///< the parser could go on for ever
   hard,      ///< it takes too long to find out
   overflow   ///< it needs more room
 };
@@ -58,6 +57,7 @@ struct automaton_maker {
   lalr_maker parser{room.parser, rules};
   lexer_maker lexer{room.lexer, g, room.rules.number};
   int gap_count = 0;
+  bool has_choice = false; ///< One token isn't always enough to go on.
   automaton_problem problem = automaton_problem::nothing;
 
   constexpr automaton_maker(const automaton_room &memory,
@@ -90,6 +90,9 @@ struct automaton_maker {
     }
     for (int i = 0; i < parser.edge_count; ++i) {
       write_edge(parser.edges[i]);
+    }
+    if (has_choice && (parser.can_go_in_circles() || parser.is_hard)) {
+      problem = automaton_problem::endless;
     }
     lexer.go_on();
     for (int i = 0; i < 256; ++i) {
@@ -252,15 +255,18 @@ private:
   }
 
   constexpr void write_edge(const lr_edge &edge) noexcept {
+    parser_cell &cell = room.rows[edge.from * parser.columns() + edge.symbol];
+    if (is_open(cell)) {
+      return;
+    }
     int to = edge.to;
     const int end = rules.is_rule(edge.symbol) ? none : only_end(to);
     const bool is_tree = end != none && wraps(end);
     if (is_tree) {
       to = behind(edge.from, end);
     }
-    room.rows[edge.from * parser.columns() + edge.symbol] = {
-        to * parser.columns() * 2 + (edge.keeps ? 1 : 0),
-        room.rows[to * parser.columns()].then + (is_tree ? end : 0)};
+    cell = {to * parser.columns() * 2 + (edge.keeps ? 1 : 0),
+            room.rows[to * parser.columns()].then + (is_tree ? end : 0)};
   }
 
   /// Whether nobody knows where the parts of a production begin before the next
@@ -271,21 +277,31 @@ private:
             rules.gaps[one.first_gap + one.gap_count - 1].at == one.length);
   }
 
+  /// A cell with two things to do. The parser gives up there, as with a token
+  /// that can't come, but the lexer looks for it.
+  static constexpr parser_cell open_choice{0, 1};
+  static constexpr bool is_open(const parser_cell &cell) noexcept {
+    return cell.to == 0 && cell.then != 0;
+  }
+  static constexpr bool is_wanted(const parser_cell &cell) noexcept {
+    return cell.to != 0 || cell.then != 0;
+  }
+
+  constexpr void end_with(parser_cell &cell, int production) noexcept {
+    const bool is_free = !is_wanted(cell);
+    cell = is_free ? parser_cell{~production, 0} : open_choice;
+    has_choice = has_choice || !is_free;
+  }
   constexpr void write_end(parser_cell *row, int end) noexcept {
     const int production = parser.ends[end].production;
     if (production == 0) {
-      row[rules.end_of_text].to = ~0;
+      end_with(row[rules.end_of_text], 0);
       return;
     }
     for (int symbol = 1; symbol <= rules.end_of_text; ++symbol) {
-      if (!parser.can_follow(end, symbol)) {
-        continue;
+      if (parser.can_follow(end, symbol)) {
+        end_with(row[symbol], production);
       }
-      if (row[symbol].to != 0) {
-        problem = automaton_problem::conflict;
-        return;
-      }
-      row[symbol].to = ~production;
     }
   }
 
@@ -293,13 +309,13 @@ private:
   constexpr int lexer_state(const parser_cell *row) noexcept {
     lexer.begin_state();
     for (int symbol = 1; symbol < rules.end_of_text; ++symbol) {
-      if (row[symbol].to != 0) {
+      if (is_wanted(row[symbol])) {
         add_terminal(rules.original[symbol], true);
       }
     }
     for (int i = 0; i < g.ignored_count; ++i) {
       const int symbol = rules.number[g.ignored[i]];
-      if (symbol == 0 || row[symbol].to == 0) {
+      if (symbol == 0 || !is_wanted(row[symbol])) {
         add_terminal(g.ignored[i], false);
       }
     }

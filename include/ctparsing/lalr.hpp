@@ -17,8 +17,8 @@
 // When all of a production has been read, only some tokens can come next. They
 // are found as DeRemer and Pennello do it ("Efficient Computation of LALR(1)
 // Look-Ahead Sets", 1982): with a set for each edge that reads a rule, and
-// links that carry these sets to others. If a state can't tell from the next
-// token what to do, there is no fast parser for the grammar.
+// links that carry these sets to others. In some grammars a state can't tell
+// from the next token what to do. That choice then stays open.
 
 namespace ctparsing::detail {
 
@@ -59,6 +59,7 @@ struct lalr_room {
   int *seen;     ///< 1 + the last state that had it
   int *expected; ///< the symbols of the state
   bool *can_be_empty;
+  int *marks; ///< see has_circle
   // Sets of tokens: for each edge, and then for each end.
   std::uint64_t *sets;
   int *first_link; ///< 1 + the first one from a set
@@ -104,6 +105,13 @@ struct lalr_maker : lalr_room {
   constexpr bool can_follow(int end, int symbol) const noexcept {
     return (sets[(most_edges + end) * words() + symbol / 64] >> (symbol % 64) &
             1U) != 0;
+  }
+
+  /// Whether a parser could go on for ever without taking a token, if a wrong
+  /// one comes where it has a choice. That takes a rule which can become
+  /// itself, or which can begin with itself after something that is empty.
+  constexpr bool can_go_in_circles() noexcept {
+    return has_circle(true) || has_circle(false);
   }
 
 private:
@@ -349,6 +357,63 @@ private:
       word |= more;
     }
     return gets_more;
+  }
+
+  // Circles
+
+  /// What is known about a rule: whether it may be in a circle, and whether
+  /// one that may be comes after it and before it.
+  static constexpr int is_left = 1;
+  static constexpr int leads_on = 2;
+  static constexpr int comes_next = 4;
+
+  /// Whether there is a circle of rules, each of which can become the next one,
+  /// or else one of rules that can begin with the next one, with something
+  /// empty before it at least once. This takes away the rules that lead
+  /// nowhere, and those that nothing leads to, until only circles are left and
+  /// what is between them.
+  constexpr bool has_circle(bool becomes) noexcept {
+    for (int i = 0; i <= r.symbol_count; ++i) {
+      marks[i] = is_left;
+    }
+    bool is_found = true;
+    for (int round = 0; is_found && !is_hard; ++round) {
+      is_found = false;
+      for (int p = r.production_count - 1; p > 0; --p) {
+        is_found = mark_next(r.productions[p], becomes) || is_found;
+      }
+      if (!take_away()) {
+        break;
+      }
+      is_hard = round == most_rounds;
+    }
+    return is_found;
+  }
+  /// Marks the rule of a production, and those that it leads to. Says whether
+  /// that could be a part of a circle.
+  constexpr bool mark_next(const lr_production &one, bool becomes) noexcept {
+    const int last = becomes ? empty_from(one) - 1 : 0;
+    bool is_found = false;
+    bool goes_on = marks[one.rule] % 2 != 0;
+    for (int i = 0; goes_on && i < one.length; ++i) {
+      const int next = r.symbols[one.first + i].number;
+      if (i >= last && r.is_rule(next) && marks[next] % 2 != 0) {
+        marks[one.rule] |= leads_on;
+        marks[next] |= comes_next;
+        is_found = is_found || becomes || i > 0;
+      }
+      goes_on = can_be_empty[next];
+    }
+    return is_found;
+  }
+  constexpr bool take_away() noexcept {
+    bool is_changed = false;
+    for (int i = 0; i <= r.symbol_count; ++i) {
+      const bool stays = marks[i] == is_left + leads_on + comes_next;
+      is_changed = is_changed || (marks[i] % 2 != 0 && !stays);
+      marks[i] = stays ? is_left : 0;
+    }
+    return is_changed;
   }
 };
 

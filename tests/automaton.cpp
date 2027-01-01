@@ -45,9 +45,11 @@ template <CTPARSING_STRING_INPUT grammar>
 inline constexpr int states_of = tables_of<grammar>::counts.parser_count /
                                  tables_of<grammar>::counts.parser_width;
 
-/// Whether both parsers make the same tree of a text, or none.
+enum class verdict : std::uint8_t { same, other, given_up };
+
+/// What the fast parser says about a text, compared with the other one.
 template <CTPARSING_STRING_INPUT grammar, std::size_t Length>
-constexpr bool agree_on(const char (&text)[Length]) {
+constexpr verdict ask_both(const char (&text)[Length]) {
   const std::string_view in{text, Length - 1};
   array_memory<Length> slow{};
   const parse_failure failure =
@@ -59,9 +61,24 @@ constexpr bool agree_on(const char (&text)[Length]) {
   fixed_room room{{stack, kids, nodes, {size, size, size}}};
   const int count =
       read_fast(tables_of<grammar>::view, grammar_def<grammar>::view, in, room);
-  return failure.kind == perr::nothing
-             ? count == slow.id + 1 && are_same(nodes, slow.nodes, count)
-             : count == 0;
+  if (failure.kind != perr::nothing) {
+    return count == 0 ? verdict::same : verdict::other;
+  }
+  if (count == 0) {
+    return verdict::given_up;
+  }
+  return count == slow.id + 1 && are_same(nodes, slow.nodes, count)
+             ? verdict::same
+             : verdict::other;
+}
+/// Whether both make the same tree of a text, or none.
+template <CTPARSING_STRING_INPUT grammar, std::size_t Length>
+constexpr bool agree_on(const char (&text)[Length]) {
+  return ask_both<grammar>(text) == verdict::same;
+}
+template <CTPARSING_STRING_INPUT grammar, std::size_t Length>
+constexpr bool gives_up_on(const char (&text)[Length]) {
+  return ask_both<grammar>(text) == verdict::given_up;
 }
 
 constexpr ctll::fixed_string json = R"x(
@@ -186,6 +203,44 @@ CHECK(agree_on<names>("if iffy \xC3\xA9t\xC3\xA9 if x1 \xCE\xB1\xCE\xB2"));
 CHECK(agree_on<names>("if \xE2\x82\xAC"));
 CHECK(agree_on<names>(""));
 
+// Nobody knows which of the two alternatives it is before the end, and nobody
+// has to know.
+constexpr ctll::fixed_string tags = R"x(
+start: "<" attr* "/>" | "<" attr* ">" (start | TEXT)* "</>"
+attr: NAME "=" NAME
+NAME: /\w+/
+TEXT: /[^<]+/
+%ignore " "
+)x";
+CHECK(states_of<tags> == 23);
+CHECK(agree_on<tags>("<a=b c=d/>"));
+CHECK(agree_on<tags>("<a=b c=d>e<f=g></></>"));
+CHECK(agree_on<tags>("<></>"));
+CHECK(agree_on<tags>("<a=b"));
+
+// Where one token isn't enough to know how to go on, the fast parser gives up
+
+constexpr ctll::fixed_string two_trees = R"(start: start start | "a")";
+CHECK(agree_on<two_trees>("aa"));
+CHECK(gives_up_on<two_trees>("aaa"));
+constexpr ctll::fixed_string needs_two_tokens = R"(
+start: one "x" "y" | two "x" "z"
+one: "a"
+two: "a"
+)";
+CHECK(gives_up_on<needs_two_tokens>("axy"));
+CHECK(agree_on<needs_two_tokens>("ax"));
+// A space behind a key belongs to the pair, or to what comes next.
+constexpr ctll::fixed_string pairs = R"x(
+start: "{" pair (_SPACE? "," _SPACE? pair)* _SPACE? "}"
+pair: KEY _SPACE? (":" _SPACE? KEY?)?
+KEY: /\w+/
+_SPACE: " "
+)x";
+CHECK(agree_on<pairs>("{a:b, c:,d}"));
+CHECK(agree_on<pairs>("{a:b,, c}"));
+CHECK(gives_up_on<pairs>("{a :b}"));
+
 // What the fast parser doesn't take
 
 template <CTPARSING_STRING_INPUT grammar>
@@ -193,16 +248,33 @@ constexpr automaton_problem problem_of =
     decltype(find_automaton<grammar_def<grammar>, start_of<grammar>>())::made
         .problem;
 
-constexpr ctll::fixed_string two_trees = R"(start: start start | "a")";
-CHECK(problem_of<two_trees> == automaton_problem::conflict);
-constexpr ctll::fixed_string needs_two_tokens = R"(
-start: one "x" "y" | two "x" "z"
-one: "a"
-two: "a"
-)";
-CHECK(problem_of<needs_two_tokens> == automaton_problem::conflict);
 constexpr ctll::fixed_string looks_ahead = R"(start: /a(?=b)/ "b")";
 CHECK(problem_of<looks_ahead> == automaton_problem::irregular);
+// A parser could make a b of an a and an a of a b for ever.
+constexpr ctll::fixed_string circle = R"(
+start: a "x" | b "y"
+a: b
+b: a | "b"
+)";
+CHECK(problem_of<circle> == automaton_problem::endless);
+// And here it could begin with one more `empty` each time.
+constexpr ctll::fixed_string nothing_first = R"(
+start: empty start "x" | "y"
+empty:
+)";
+CHECK(problem_of<nothing_first> == automaton_problem::endless);
+// This begins with something that can be empty, too, but only once.
+constexpr ctll::fixed_string nothing_once = R"(
+start: line (_NEW line)*
+line: [KEY _SPACE? [VALUE]] _SPACE?
+KEY: "k"
+VALUE: "v"
+_SPACE: " "
+_NEW: "n"
+)";
+CHECK(problem_of<nothing_once> == automaton_problem::nothing);
+CHECK(agree_on<nothing_once>("nkvnk vn"));
+CHECK(gives_up_on<nothing_once>("k "));
 // Each time that somebody looks at these rules, one more turns out to be empty.
 constexpr ctll::fixed_string one_by_one = R"(
 start: t s r q p o n m l k j i h g f e d c b a
@@ -233,7 +305,7 @@ CHECK(problem_of<one_by_one> == automaton_problem::hard);
 
 constexpr std::size_t longest = 400;
 constexpr automaton_sizes sizes{
-    700,   1400,   1500, 2000, 8000, 2000,  12000,
+    700,   1400,   400,  2000, 8000, 2000,  12000,
     30000, 0xFFFF, 1000, 8000, 2000, 30000, 0xFFFF,
 };
 constexpr automaton_counts most = most_of(sizes);
@@ -337,6 +409,7 @@ struct tally {
   int grammars = 0;
   int automatons = 0;
   int too_large = 0;
+  int endless = 0;
   int texts = 0;
   int trees = 0;
   int given_up = 0; ///< although there is a tree
@@ -368,7 +441,9 @@ void compare(const automaton_view &a, const grammar_view &g, int start,
   }
 }
 
-void try_grammar(unsigned seed, tally &all) {
+/// Compares both parsers with a random grammar. Those that leave a choice open
+/// are counted apart, because there the fast parser often gives up.
+void try_grammar(unsigned seed, tally &sure, tally &open) {
   writer random{seed};
   const std::string text = random.grammar();
   if (text.size() > longest) {
@@ -380,7 +455,7 @@ void try_grammar(unsigned seed, tally &all) {
   if (!made->ok) {
     return;
   }
-  ++all.grammars;
+  ++sure.grammars;
   const grammar_view g = made->view();
   const int start = g.find_rule("start");
   const auto memory = std::make_unique<automaton_memory<sizes>>();
@@ -389,9 +464,11 @@ void try_grammar(unsigned seed, tally &all) {
   maker.make(start);
   ASSERT_NE(maker.problem, automaton_problem::irregular);
   if (maker.problem != automaton_problem::nothing) {
-    all.too_large += maker.problem == automaton_problem::overflow ? 1 : 0;
+    sure.too_large += maker.problem == automaton_problem::overflow ? 1 : 0;
+    sure.endless += maker.problem == automaton_problem::endless ? 1 : 0;
     return;
   }
+  tally &all = maker.has_choice ? open : sure;
   ++all.automatons;
   tables->counts = maker.counts();
   tables->wide = maker.lexer.classes.wide;
@@ -428,17 +505,22 @@ TEST(Automaton, StopsInLongRowsWhereEarleyStops) {
 
 // --gtest_random_seed=1 and so on try other grammars.
 TEST(Automaton, SaysWhatEarleySays) {
-  tally all{};
+  tally sure{};
+  tally open{};
   const auto first = static_cast<unsigned>(GTEST_FLAG_GET(random_seed)) * 1000;
   for (unsigned i = 0; i < 1000 && !HasFatalFailure(); ++i) {
-    try_grammar(first + i, all);
+    try_grammar(first + i, sure, open);
   }
-  std::cout << all.grammars << " grammars, " << all.automatons
-            << " of them for the fast parser and " << all.too_large
-            << " too large, " << all.texts << " texts, " << all.trees
-            << " trees, and " << all.given_up << " given up too early\n";
-  EXPECT_LT(all.too_large * 20, all.grammars);
-  EXPECT_GT(all.automatons, 50);
-  EXPECT_GT(all.trees, 500);
-  EXPECT_LT(all.given_up * 1000, all.trees);
+  std::cout << sure.grammars << " grammars, " << sure.too_large
+            << " of them too large and " << sure.endless << " endless\n";
+  for (const tally &all : {sure, open}) {
+    std::cout << all.automatons << " automatons, " << all.texts << " texts, "
+              << all.trees << " trees, " << all.given_up << " given up\n";
+  }
+  EXPECT_LT(sure.too_large * 20, sure.grammars);
+  EXPECT_GT(sure.automatons, 50);
+  EXPECT_GT(open.automatons, 200);
+  EXPECT_GT(sure.trees, 500);
+  EXPECT_GT(open.trees, 500);
+  EXPECT_LT(sure.given_up * 1000, sure.trees);
 }
