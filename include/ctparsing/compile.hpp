@@ -24,9 +24,9 @@ namespace ctparsing::detail {
 constexpr work_counts most_counts(int length) noexcept {
   work_counts most{};
   most.pool_count = 4 * length + 512;
-  most.sym_count = length + 64;
-  most.prod_count = 4 * length + 64;
-  most.rhs_count = 8 * length + 128;
+  most.sym_count = length + 256;
+  most.prod_count = 4 * length + 512;
+  most.rhs_count = 8 * length + 1024;
   most.ignored_count = most.sym_count;
   most.code_count = 2 * length + 512;
   most.set_count = length + 128;

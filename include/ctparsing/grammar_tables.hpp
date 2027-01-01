@@ -216,6 +216,13 @@ struct grammar_tables : grammar_room, work_counts, grammar_report {
         return i;
       }
     }
+    const int s = add_symbol(name);
+    syms[s].terminal = terminal;
+    syms[s].inlined = !terminal && !name.empty() && name[0] == '_';
+    return s;
+  }
+  /// Adds a symbol without asking whether there is one of that name.
+  constexpr int add_symbol(std::string_view name) noexcept {
     if (sym_count >= most.sym_count) {
       fail("ctparsing: grammar too large (symbols)");
       return 0;
@@ -223,11 +230,9 @@ struct grammar_tables : grammar_room, work_counts, grammar_report {
     csym s{};
     s.name_off = pool_add(name);
     s.name_len = static_cast<int>(name.size());
-    s.terminal = terminal;
     s.lit_off = -1;
     s.pattern = -1;
     s.program = -1;
-    s.inlined = !terminal && !name.empty() && name[0] == '_';
     syms[sym_count] = s;
     return sym_count++;
   }

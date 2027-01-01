@@ -165,7 +165,7 @@ private:
   }
 
   constexpr int new_helper() noexcept {
-    const int s = g.intern(numbered_name{"__h", helper_count++}.view(), false);
+    const int s = g.add_symbol(numbered_name{"__h", helper_count++}.view());
     g.syms[s].defined = true;
     g.syms[s].splice = true;
     return s;
@@ -327,27 +327,29 @@ private:
     return count < too_many ? count : too_many;
   }
 
-  /// x~2..4 becomes x x y y, where y is an x that can be left out.
+  /// x~2..4 becomes x x (x (x)?)?, which can be read in one way only.
   constexpr void lower_repeat(int node, int depth) noexcept {
     const int low = g.nodes[node].a;
     const int high = g.nodes[node].b;
     const int begin = g.part_count;
     lower(g.nodes[node].child, depth + 1);
     const int end = g.part_count;
-    int maybe = 0;
-    if (high > low) {
-      maybe = new_helper();
+    for (int copy = low; copy < high && g.ok; ++copy) {
+      const int maybe = new_helper(); // from the innermost one to the outermost
       add_prod(maybe, begin);
-      add_prod(maybe, end);
+      add_prod(maybe, g.part_count);
+      g.part_count = end;
+      add_part({maybe, false});
     }
+    const int rest = high > low ? g.parts[end].sym : none;
     g.part_count = begin;
     for (int copy = 0; copy < low && g.ok; ++copy) {
       for (int i = begin; i < end; ++i) {
         add_part(g.parts[i]);
       }
     }
-    for (int copy = low; copy < high && g.ok; ++copy) {
-      add_part({maybe, false});
+    if (rest != none) {
+      add_part({rest, false});
     }
   }
 };
