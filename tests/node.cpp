@@ -232,7 +232,8 @@ TEST(Node, SaysWhatIsWrong) {
 
 } // namespace
 
-#if defined(__cpp_lib_ranges)
+// clang 14 and 15 can't use the views of GCC's library.
+#if defined(__cpp_lib_ranges) && !(defined(__clang__) && __clang_major__ < 16)
 #include <ranges>
 
 static_assert(std::ranges::forward_range<decltype(tree.children())>);
