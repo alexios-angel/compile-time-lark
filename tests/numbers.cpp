@@ -95,14 +95,19 @@ TEST(Numbers, AreRightInTheMiddleOfTwo) {
   std::mt19937_64 random(2);
   constexpr std::uint64_t first = std::uint64_t{1} << 53;
   for (int i = 0; i < 5000; ++i) {
-    // An odd number of 54 bits lies between two doubles.
-    const std::uint64_t middle = ((first + random() % first) | 1)
-                                 << (random() % 10);
-    const std::string text = std::to_string(middle);
-    compare(text);
-    compare(text + "." + std::string(random() % 900, '0') + "1");
-    compare(std::to_string(middle - 1) + "." +
-            std::string(1 + random() % 900, '9'));
+    // An odd number of 54 bits lies between two doubles. The C library isn't
+    // asked, because that of Visual Studio stops after 768 digits.
+    const std::uint64_t odd = (first + random() % first) | 1;
+    const std::uint64_t shift = random() % 10;
+    const auto below = static_cast<double>((odd - 1) << shift);
+    const auto above = static_cast<double>((odd + 1) << shift);
+    const std::string middle = std::to_string(odd << shift);
+    EXPECT_EQ(to<double>(middle), (odd & 2) == 0 ? below : above) << middle;
+    const std::string more = "." + std::string(random() % 900, '0') + "1";
+    EXPECT_EQ(to<double>(middle + more), above) << middle << more;
+    const std::string less = std::to_string((odd << shift) - 1) + "." +
+                             std::string(1 + random() % 900, '9');
+    EXPECT_EQ(to<double>(less), below) << less;
   }
 }
 
