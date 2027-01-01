@@ -14,7 +14,8 @@ namespace ctlark::detail {
 enum class pk : std::uint8_t {
   // In rules and terminals. A regex has the first ones, too.
   seq,   // children in order
-  rep,   // one child, a to b times. The flags are lazy and possessive
+  rep,   // one child, a to b times. The flags are lazy and possessive, or
+         // leaves_none
   range, // the characters from a to b
   alt,   // children are alternatives
   str,   // a text: b bytes from a on in the pool. The flag is folds
@@ -36,6 +37,10 @@ enum class pk : std::uint8_t {
   again,  // what group a has matched
   place,  // op number a, which asks about the place. The flag is negative
 };
+
+/// The flag of [x], for which lark leaves a None in the tree if x isn't there.
+/// In a terminal it means nothing.
+inline constexpr int leaves_none = 128;
 
 /// How a rule names a terminal: by its name, or by what it matches.
 enum naming : std::uint8_t { by_name, by_text, by_regex };

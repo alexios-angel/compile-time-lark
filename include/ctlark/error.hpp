@@ -57,6 +57,12 @@ template <typename Error> [[noreturn]] void fail([[maybe_unused]] Error error) {
   fail(lark_error{"ctlark: a tree has no value, only a token has one"});
 }
 
+[[noreturn]] inline void an_optional_part_that_is_not_there_has_no_value() {
+  fail(lark_error{"ctlark: an optional part [...] that isn't there has no "
+                  "value. Ask `if (child)` first, or write (...)? in the "
+                  "grammar, which leaves nothing in the tree"});
+}
+
 [[noreturn]] inline void a_tree_has_no_child(std::ptrdiff_t number,
                                              std::size_t count) {
   keep_sink out{};

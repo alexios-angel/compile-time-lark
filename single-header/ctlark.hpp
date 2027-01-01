@@ -1098,7 +1098,8 @@ struct cprod {
   int rhs_len;
   int alias_off;
   int alias_len;
-  int next; // 1 + the next production of the same rule, 0 for the last
+  int nones; // how many None it leaves for an optional part that isn't there
+  int next;  // 1 + the next production of the same rule, 0 for the last
 };
 
 /// The tables as the parser reads them. They belong to somebody else.
@@ -2387,25 +2388,33 @@ template <const auto &Text> struct bytes_of {
 //   * texts in rules, and terminals named _LIKE_THIS, are dropped, but not
 //     from a !rule
 //   * an alternative with an alias is named after it
+//   * an optional part [x] that isn't there leaves a None for each child that
+//     it could have had
 
 namespace ctlark::detail {
 
-/// A token, or a tree. The children of a tree lie side by side, before the tree
-/// itself, and the root is the last node.
+/// What a node is that stands for an optional part that isn't there.
+inline constexpr int nothing = -0x7FFFFFFF;
+
+/// A token, a tree, or a None. The children of a tree lie side by side, before
+/// the tree itself, and the root is the last node.
 struct stored_node {
-  int what;   ///< a token's terminal, or ~the production of a tree
+  int what;   ///< a token's terminal, ~the production of a tree, or `nothing`
   int begin;  ///< where it begins in the text, with the tokens that it drops
   int end;    ///< the place behind it
   int first;  ///< the first child
-  int count;  ///< of children. A token has none.
+  int count;  ///< of children. Only a tree has some.
   int parent; ///< none for the root
 
   constexpr bool is_token() const noexcept { return what >= 0; }
+  constexpr bool is_none() const noexcept { return what == nothing; }
+  constexpr bool is_tree() const noexcept { return !is_token() && !is_none(); }
 };
 
 enum class work : std::uint8_t {
   read,  // the children of finished item a. b: whether it keeps all tokens
   token, // token a, which is terminal b
+  none,  // a None before token a
   close  // finished item a, whose children begin at b
 };
 struct task {
@@ -2444,6 +2453,9 @@ template <typename Parser> struct tree_builder : tree_room {
         break;
       case work::token:
         add_token(next.a, next.b);
+        break;
+      case work::none:
+        add_kid({nothing, place_of(next.a), place_of(next.a), 0, 0, none});
         break;
       case work::close:
         close(next.a, next.b);
@@ -2495,6 +2507,15 @@ private:
         push(work::token, items.set[items.prev[part]], symbol);
       }
     }
+    for (int i = 0; i < g.prods[production].nones; ++i) {
+      push(work::none, items.set[item], 0);
+    }
+  }
+
+  /// Where a token begins, or the end of the text if there are no more.
+  constexpr int place_of(int token) const noexcept {
+    return token < p.token_count ? p.token_at[token]
+                                 : static_cast<int>(p.text.size());
   }
 
   constexpr void close(int item, int first_kid) noexcept {
@@ -2515,8 +2536,7 @@ private:
     const int first = node_count;
     const int from = p.items.set[p.items.asker[item]];
     const int to = p.items.set[item];
-    const int begin = from < p.token_count ? p.token_at[from]
-                                           : static_cast<int>(p.text.size());
+    const int begin = place_of(from);
     const int end =
         from < to ? p.token_at[to - 1] + p.token_length[to - 1] : begin;
     for (int i = first_kid; i < kid_count; ++i) {
@@ -3424,9 +3444,10 @@ CTLL_EXPORT template <typename Traits, std::size_t N> std::basic_ostream<char, T
 
 // The parse tree a parse produces, shaped like lark's: Tree nodes with
 // a data name and children, Token leaves with a terminal type and a
-// value. The whole tree is a TYPE - every name, value and nesting
-// level is encoded in template parameters - so the objects are empty
-// and every accessor is constexpr and static.
+// value, and a None for what an optional part [x] would have left. The
+// whole tree is a TYPE - every name, value and nesting level is encoded
+// in template parameters - so the objects are empty and every accessor
+// is constexpr and static.
 //
 // repr() and pretty() write what Python's repr(tree) and tree.pretty() do:
 //
@@ -3444,7 +3465,17 @@ CTLL_EXPORT template <typename Traits, std::size_t N> std::basic_ostream<char, T
 
 namespace ctlark {
 
-enum class kind { tree, token };
+enum class kind { tree, token, none };
+
+/// What an optional part [x] leaves in a tree if it isn't there.
+struct none {
+  static constexpr ctlark::kind node_kind = kind::none;
+
+  static constexpr bool is_token() noexcept { return false; }
+  static constexpr bool is_tree() noexcept { return false; }
+  static constexpr bool is_none() noexcept { return true; }
+  static constexpr std::string_view repr() noexcept { return "None"; }
+};
 
 template <typename Type, typename Value> struct token;
 template <typename Data, typename... Children> struct tree;
@@ -3475,6 +3506,10 @@ constexpr bool text_matches() noexcept {
   return true;
 }
 
+template <typename Sink> constexpr void put_repr(Sink &out, ctlark::none) {
+  out.put(ctlark::none::repr());
+}
+
 template <typename Sink, typename Type, typename Value>
 constexpr void put_repr(Sink &out, token<Type, Value>) {
   out.put("Token(");
@@ -3494,10 +3529,19 @@ constexpr void put_repr(Sink &out, tree<Data, Children...>) {
   out.put("])");
 }
 
-template <typename Sink, typename Type, typename Value>
-constexpr void put_pretty(Sink &out, token<Type, Value>, std::size_t level) {
+/// The text of a token, or None.
+template <typename Type, typename Value>
+constexpr std::string_view label_of(token<Type, Value>) noexcept {
+  return Value::view();
+}
+constexpr std::string_view label_of(ctlark::none) noexcept {
+  return ctlark::none::repr();
+}
+
+template <typename Sink, typename Leaf>
+constexpr void put_pretty(Sink &out, Leaf leaf, std::size_t level) {
   put_times(out, "  ", level);
-  out.put(Value::view());
+  out.put(label_of(leaf));
   out.put("\n");
 }
 
@@ -3506,9 +3550,9 @@ constexpr void put_pretty(Sink &out, tree<Data, Children...>,
                           std::size_t level) {
   put_times(out, "  ", level);
   out.put(Data::view());
-  if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
+  if constexpr (sizeof...(Children) == 1 && (!Children::is_tree() && ...)) {
     out.put("\t");
-    (out.put(Children::value()), ...);
+    (out.put(label_of(Children{})), ...);
     out.put("\n");
   } else {
     out.put("\n");
@@ -3538,6 +3582,7 @@ template <typename Type, typename Value> struct token {
 
   static constexpr bool is_token() noexcept { return true; }
   static constexpr bool is_tree() noexcept { return false; }
+  static constexpr bool is_none() noexcept { return false; }
   static constexpr std::string_view type() noexcept { return Type::view(); }
   static constexpr std::string_view value() noexcept { return Value::view(); }
   static constexpr std::size_t size() noexcept { return Value::size(); }
@@ -3571,6 +3616,7 @@ template <typename Data, typename... Children> struct tree {
 
   static constexpr bool is_token() noexcept { return false; }
   static constexpr bool is_tree() noexcept { return true; }
+  static constexpr bool is_none() noexcept { return false; }
   static constexpr std::string_view data() noexcept { return Data::view(); }
 
   static constexpr std::size_t child_count() noexcept {
@@ -4004,18 +4050,20 @@ struct lift_node {
   static constexpr std::make_index_sequence<static_cast<std::size_t>(
       node.is_token() ? node.end - node.begin : node.count)>
       parts{};
-  using name = typename name_text_of<G, node.what>::type;
-
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
     return ctlark::tree<
-        name, typename lift_node<G, In, R,
-                                 node.first + static_cast<int>(I)>::type...>{};
+        typename name_text_of<G, node.what>::type,
+        typename lift_node<G, In, R,
+                           node.first + static_cast<int>(I)>::type...>{};
   }
   static constexpr auto make() noexcept {
-    if constexpr (node.is_token()) {
-      return ctlark::token<name, decltype(input_text_of<In, node.begin>::make(
-                                     parts))>{};
+    if constexpr (node.is_none()) {
+      return ctlark::none{};
+    } else if constexpr (node.is_token()) {
+      return ctlark::token<typename name_text_of<G, node.what>::type,
+                           decltype(input_text_of<In, node.begin>::make(
+                               parts))>{};
     } else {
       return make_tree(parts);
     }
@@ -4047,7 +4095,8 @@ namespace ctlark::detail {
 enum class pk : std::uint8_t {
   // In rules and terminals. A regex has the first ones, too.
   seq,   // children in order
-  rep,   // one child, a to b times. The flags are lazy and possessive
+  rep,   // one child, a to b times. The flags are lazy and possessive, or
+         // leaves_none
   range, // the characters from a to b
   alt,   // children are alternatives
   str,   // a text: b bytes from a on in the pool. The flag is folds
@@ -4069,6 +4118,10 @@ enum class pk : std::uint8_t {
   again,  // what group a has matched
   place,  // op number a, which asks about the place. The flag is negative
 };
+
+/// The flag of [x], for which lark leaves a None in the tree if x isn't there.
+/// In a terminal it means nothing.
+inline constexpr int leaves_none = 128;
 
 /// How a rule names a terminal: by its name, or by what it matches.
 enum naming : std::uint8_t { by_name, by_text, by_regex };
@@ -5875,7 +5928,9 @@ private:
       return read_group(')');
     }
     if (take('[')) {
-      return wrap(pk::rep, read_group(']'), 0, 1);
+      const int self = b.add(pk::rep, 0, 1, leaves_none);
+      b.link(self, none, read_group(']'));
+      return self;
     }
     const name_type used = read_name();
     return ok() ? b.add_ref(used.view, used.terminal) : 0;
@@ -6385,7 +6440,7 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
 
   /// Makes a production of the parts from `begin` on.
   constexpr void add_prod(int lhs, int begin, int alias_off = -1,
-                          int alias_len = 0) noexcept {
+                          int alias_len = 0, int nones = 0) noexcept {
     const int len = part_count - begin;
     if (prod_count >= lim::prods || rhs_count + len >= lim::rhs) {
       fail("ctlark: grammar too large (productions)");
@@ -6397,7 +6452,7 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
       rhs_dropped[rhs_count++] = parts[i].dropped;
     }
     rhs_pool[rhs_count++] = ~prod_count;
-    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
+    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, nones, 0};
     if (last_prod[lhs] == 0) {
       syms[lhs].first_prod = prod_count;
     } else {
@@ -6621,9 +6676,38 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
       part_count = begin;
     }
     if (can_be_empty) {
-      add_prod(rule, begin);
+      const bool has_nones = (nodes[node].flags & leaves_none) != 0;
+      const int nones = has_nones && ok ? most_children(node) : 0;
+      if (nones == too_many) {
+        fail("ctlark: an optional part [...] has too many parts");
+      }
+      add_prod(rule, begin, -1, 0, nones);
     }
     add_part({rule, false});
+  }
+
+  static constexpr int too_many = 4096;
+
+  /// How many children a part leaves in the tree of its rule. lark counts a
+  /// loop as none, and takes the longest one of some alternatives.
+  constexpr int most_children(int node) const noexcept {
+    const cnode &n = nodes[node];
+    const bool keeps_all = syms[current_rule].bang;
+    if (n.kind == pk::rref) {
+      return syms[n.a].inlined ? 0 : 1;
+    }
+    if (n.kind == pk::tref) {
+      return keeps_all || !is_dropped(n) ? 1 : 0;
+    }
+    int count = 0;
+    for (int c = n.child; c >= 0; c = nodes[c].sib) {
+      const int more = most_children(c);
+      count = n.kind != pk::alt ? count + more : more > count ? more : count;
+    }
+    if (n.kind == pk::rep) { // lark makes a rule of 50 rounds and more
+      count *= n.b == none || n.b >= 50 ? 0 : n.b;
+    }
+    return count < too_many ? count : too_many;
   }
 
   /// x~2..4 becomes x x y y, where y is an x that can be left out.
@@ -7419,6 +7503,7 @@ template <typename GD> struct grammar_writer {
         s.put(" ");
         s.put(g.name_of(g.rhs_pool[pr.rhs_off + i]));
       }
+      put_times(s, " None", static_cast<std::size_t>(pr.nones));
       if (pr.alias_off >= 0) {
         s.put(" -> ");
         s.put(g.pool_view(pr.alias_off, pr.alias_len));
@@ -7506,6 +7591,12 @@ template <typename Error> [[noreturn]] void fail([[maybe_unused]] Error error) {
   fail(lark_error{"ctlark: a tree has no value, only a token has one"});
 }
 
+[[noreturn]] inline void an_optional_part_that_is_not_there_has_no_value() {
+  fail(lark_error{"ctlark: an optional part [...] that isn't there has no "
+                  "value. Ask `if (child)` first, or write (...)? in the "
+                  "grammar, which leaves nothing in the tree"});
+}
+
 [[noreturn]] inline void a_tree_has_no_child(std::ptrdiff_t number,
                                              std::size_t count) {
   keep_sink out{};
@@ -7566,15 +7657,28 @@ struct place {
   }
 
   constexpr bool is_token() const noexcept { return nodes[id].is_token(); }
+  constexpr bool is_tree() const noexcept { return nodes[id].is_tree(); }
+  constexpr bool is_none() const noexcept { return nodes[id].is_none(); }
   constexpr int first_child() const noexcept { return nodes[id].first; }
   constexpr int child_count() const noexcept { return nodes[id].count; }
   constexpr bool is_last_child() const noexcept {
     const stored_node &above = nodes[nodes[id].parent];
     return id + 1 == above.first + above.count;
   }
+  /// The name of its terminal or of its rule. A None has none.
   constexpr std::string_view name() const noexcept {
+    if (is_none()) {
+      return {};
+    }
     const int what = nodes[id].what;
     return what >= 0 ? grammar->name_of(what) : grammar->name_of_tree(~what);
+  }
+  /// What print() shows of it, without its children.
+  constexpr std::string_view label() const noexcept {
+    if (is_none()) {
+      return "None";
+    }
+    return is_token() ? source() : name();
   }
   /// The part of the text that it was made from.
   constexpr std::string_view source() const noexcept {
@@ -7646,19 +7750,11 @@ struct repr_format {
   constexpr void operator()(Sink &out, const place &root) const {
     place at = root;
     while (true) {
-      out.put(at.is_token() ? "Token(" : "Tree(");
-      put_quoted(out, at.name());
-      if (at.is_token()) {
-        out.put(", ");
-        put_quoted(out, at.source());
-      } else {
-        out.put(at.child_count() > 0 ? ", [" : ", [])");
-      }
+      begin(out, at);
       if (at.child_count() > 0) {
         at.id = at.first_child();
         continue;
       }
-      out.put(at.is_token() ? ")" : "");
       while (at.id != root.id && at.is_last_child()) {
         at.id = at.nodes[at.id].parent;
         out.put("])");
@@ -7668,6 +7764,25 @@ struct repr_format {
       }
       out.put(", ");
       ++at.id;
+    }
+  }
+
+private:
+  /// Writes all of a node that has no children, or what comes before them.
+  template <typename Sink>
+  static constexpr void begin(Sink &out, const place &at) {
+    if (at.is_none()) {
+      out.put("None");
+      return;
+    }
+    out.put(at.is_token() ? "Token(" : "Tree(");
+    put_quoted(out, at.name());
+    if (at.is_token()) {
+      out.put(", ");
+      put_quoted(out, at.source());
+      out.put(")");
+    } else {
+      out.put(at.child_count() > 0 ? ", [" : ", [])");
     }
   }
 };
@@ -7683,12 +7798,12 @@ struct pretty_format {
     std::size_t level = 0;
     while (true) {
       put_times(out, indent, level);
-      out.put(at.is_token() ? at.source() : at.name());
+      out.put(at.label());
       const place child = at.rooted(at.first_child());
-      const bool is_one_line = at.child_count() == 1 && child.is_token();
+      const bool is_one_line = at.child_count() == 1 && !child.is_tree();
       if (is_one_line) {
         out.put("\t");
-        out.put(child.source());
+        out.put(child.label());
       }
       out.put("\n");
       if (at.child_count() > 0 && !is_one_line) {
@@ -7765,23 +7880,24 @@ struct named {
   std::string_view name;
 
   constexpr bool operator()(const place &at) const noexcept {
-    return at.name() == name;
+    return !at.is_none() && at.name() == name;
   }
 };
 
 struct any_tree {
   constexpr bool operator()(const place &at) const noexcept {
-    return !at.is_token();
+    return at.is_tree();
   }
 };
 
-/// Trees, or tokens, for which a user's function says yes.
+/// Trees, or all the others, for which a user's function says yes.
 template <typename Function> struct chosen;
 
 } // namespace detail
 
-/// A tree or a token. Its memory is either a place in somebody else's tree, or
-/// the whole tree. What a temporary tree gives takes the tree along, so that
+/// A tree, a token, or the None that an optional part [x] leaves if it isn't
+/// there. Its memory is either a place in somebody else's tree, or the whole
+/// tree. What a temporary tree gives takes the tree along, so that
 /// `for (auto child : parser.parse(text).children())` is fine.
 template <typename Memory> class basic_node {
   static constexpr bool is_view = std::is_same_v<Memory, detail::place>;
@@ -7808,14 +7924,17 @@ public:
       const basic_node<Other> &tree CTLARK_LIFETIMEBOUND) noexcept
       : memory_(tree.where()) {}
 
-  constexpr bool is_tree() const noexcept { return !where().is_token(); }
+  constexpr bool is_tree() const noexcept { return where().is_tree(); }
   constexpr bool is_token() const noexcept { return where().is_token(); }
+  constexpr bool is_none() const noexcept { return where().is_none(); }
+  /// As in Python: `if (child)` asks whether it is there.
+  constexpr explicit operator bool() const noexcept { return !is_none(); }
 
-  /// The name of a tree: its rule, or its alias. Empty for a token.
+  /// The name of a tree: its rule, or its alias. Empty for all others.
   constexpr std::string_view data() const noexcept {
     return is_tree() ? where().name() : std::string_view{};
   }
-  /// The name of a token's terminal. Empty for a tree.
+  /// The name of a token's terminal. Empty for all others.
   constexpr std::string_view type() const noexcept {
     return is_token() ? where().name() : std::string_view{};
   }
@@ -7824,6 +7943,9 @@ public:
   constexpr std::string_view value() const & {
     if (is_tree()) {
       detail::a_tree_has_no_value();
+    }
+    if (is_none()) {
+      detail::an_optional_part_that_is_not_there_has_no_value();
     }
     return where().source();
   }
@@ -7905,7 +8027,8 @@ public:
         static_cast<Memory &&>(memory_),
         detail::chosen<Function>{static_cast<Function &&>(function), false});
   }
-  /// All tokens for which a function says yes, from the left to the right.
+  /// All tokens, and each None, for which a function says yes, from the left to
+  /// the right.
   template <typename Function>
   constexpr auto scan_values(Function function) const & {
     return search<detail::parents_first>(
@@ -8000,7 +8123,7 @@ constexpr bool operator==(const basic_node<One> &a,
                           const basic_node<Other> &b) noexcept {
   return detail::is_same_tree(a.where(), b.where());
 }
-/// A token is equal to its text. A tree is equal to none.
+/// A token is equal to its text, and nothing else is.
 CTLL_EXPORT template <typename Memory>
 constexpr bool operator==(const basic_node<Memory> &a,
                           std::string_view text) noexcept {
@@ -8302,7 +8425,7 @@ Stream &operator<<(Stream &out, const printed<Memory, Format> &text) {
   text.write_to(to);
   return out;
 }
-/// As print() in Python: a token as its text, and a tree as its repr().
+/// As print() in Python: a token as its text, and all others as their repr().
 CTLL_EXPORT template <typename Stream, typename Memory,
                       typename = decltype(std::declval<Stream &>().write("",
                                                                          0))>
@@ -8320,10 +8443,10 @@ namespace detail {
 
 template <typename Function> struct chosen {
   Function function;
-  bool is_token;
+  bool is_leaf;
 
   constexpr bool operator()(const place &at) const {
-    return at.is_token() == is_token && static_cast<bool>(function(node{at}));
+    return at.is_tree() != is_leaf && static_cast<bool>(function(node{at}));
   }
 };
 
@@ -9305,6 +9428,7 @@ CTLL_EXPORT template <typename T> inline constexpr detail::reader_of<T> to{};
 
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -9346,14 +9470,19 @@ template <typename Result> struct outcome {
 
   constexpr Result &get(const place &tree) {
     if (!has_value) {
-      no_function_makes_a_value_of(tree.rooted(id).name());
+      const place at = tree.rooted(id);
+      if (at.is_none()) {
+        an_optional_part_that_is_not_there_has_no_value();
+      }
+      no_function_makes_a_value_of(at.name());
     }
     return value;
   }
 };
 
 /// What a function gets for a child. It is the child, and turns into the value
-/// that was made of it if the function asks for that.
+/// that was made of it if the function asks for that. A std::optional of it is
+/// empty for an optional part [x] that isn't there.
 template <typename Result> class argument : public node {
 public:
   constexpr argument(outcome<Result> &made, const place &tree) noexcept
@@ -9361,6 +9490,13 @@ public:
 
   constexpr operator Result() const {
     return static_cast<Result &&>(made_->get(where()));
+  }
+  // Neither const nor a template, so that it comes before the constructor of
+  // std::optional that takes everything.
+  constexpr operator std::optional<Result>() && {
+    return is_none() ? std::nullopt
+                     : std::optional<Result>{
+                           static_cast<Result &&>(made_->get(where()))};
   }
 
 private:
@@ -9482,7 +9618,7 @@ constexpr Result transform_with(outcome<Result> *stack,
     itself.id = id;
     call<Result> next{at.is_token() ? &itself : stack + (count - children),
                       at.is_token() ? 1 : children, at};
-    functions.find(next);
+    functions.find(next); // None has no name, so it finds none for it
     next.made.id = id;
     count -= children;
     stack[count] = static_cast<outcome<Result> &&>(next.made);

@@ -161,6 +161,57 @@ CHECK(names::parse<text_a>() != names::parse<text_b>());
 CHECK(names::parse<text_x>() != names::parse<text_y>());
 CHECK(names::parse<text_x>() != names::parse<text_a>());
 
+// an optional part [x] that isn't there leaves a None for each child
+constexpr ctll::fixed_string calls_grammar = R"x(
+start: call*
+call: NAME "(" [NAME "=" NUMBER] ")" [NUMBER]
+NAME: /[a-z]/
+NUMBER: /[0-9]/
+)x";
+constexpr ctll::fixed_string calls_text = "f(a=1)g()2";
+constexpr node calls = ctlark::lark<calls_grammar>::parse<calls_text>();
+constexpr node with_argument = calls.children()[0];
+constexpr node without = calls.children()[1];
+constexpr node missing = without.children()[1];
+CHECK(with_argument.children().size() == 4 && without.children().size() == 4);
+CHECK(with_argument.children()[2] == "1" && without.children()[3] == "2");
+CHECK(missing.is_none() && !missing.is_token() && !missing.is_tree());
+CHECK(!missing && without && without.children()[0]);
+CHECK(!with_argument.is_none() && !without.children()[0].is_none());
+CHECK(missing.data().empty() && missing.type().empty());
+CHECK(missing.children().empty());
+CHECK(missing == without.children()[2] && missing != without.children()[0]);
+CHECK(missing == with_argument.children()[3] && missing != without);
+CHECK(missing != "" && missing != "None");
+CHECK(missing.start_pos() == 8 && missing.end_pos() == 8);
+CHECK(with_argument.children()[3].start_pos() == 6);
+CHECK(missing.repr() == "None" && missing.pretty() == "None\n");
+CHECK(without.repr() == "Tree('call', [Token('NAME', 'g'), None, None, "
+                        "Token('NUMBER', '2')])");
+
+// what looks for names finds none of them, and scan_values() all
+struct is_missing {
+  constexpr bool operator()(node at) const { return at.is_none(); }
+};
+template <typename Found> constexpr int count_of(const Found &found) {
+  int count = 0;
+  for ([[maybe_unused]] const auto at : found) {
+    ++count;
+  }
+  return count;
+}
+CHECK(calls.find_data("").empty() && calls.find_token("").empty());
+CHECK(count_of(calls.iter_subtrees()) == 3);
+CHECK(count_of(calls.find_pred(is_missing{})) == 0);
+CHECK(count_of(calls.scan_values(is_missing{})) == 3);
+
+// far more of them than the text has bytes
+constexpr ctll::fixed_string many_grammar = "start: \"x\" [[A~40]~40]\n"
+                                            "A: \"a\"";
+constexpr ctll::fixed_string many_text = "x";
+CHECK(count_of(ctlark::lark<many_grammar>::parse<many_text>().children()) ==
+      1600);
+
 // printing
 CHECK(pair.repr() == "Tree('pair', [Token('NAME', '\u00e9'), Tree('list', "
                      "[Token('NUMBER', '22'), Token('NUMBER', '3')])])");
@@ -179,6 +230,8 @@ TEST(Node, TurnsIntoStrings) {
   EXPECT_EQ(pretty, "list\n  pair\n    x\n    4\n");
   const std::string value{first.children()[0].value()};
   EXPECT_EQ(value, "1");
+  const std::string none = missing.repr();
+  EXPECT_EQ(none, "None");
 }
 
 TEST(Node, GoesToStreams) {
@@ -189,6 +242,9 @@ TEST(Node, GoesToStreams) {
                        "Token('NUMBER', '4')])])\nx\nlist\npair\nx\n4\n"
                        "Tree('list', [Tree('pair', [Token('NAME', 'x'), "
                        "Token('NUMBER', '4')])])");
+  out.str("");
+  out << missing;
+  EXPECT_EQ(out.str(), "None");
 }
 
 TEST(Node, WorksWithAlgorithms) {
@@ -212,6 +268,13 @@ TEST(Node, SaysWhatIsWrong) {
   EXPECT_THAT([] { [[maybe_unused]] const string_view no = tree; },
               ThrowsMessage<lark_error>(
                   "ctlark: a tree has no value, only a token has one"));
+  const auto no_value = ThrowsMessage<lark_error>(
+      "ctlark: an optional part [...] that isn't there has no value. Ask `if "
+      "(child)` first, or write (...)? in the grammar, which leaves nothing in "
+      "the tree");
+  EXPECT_THAT([] { (void)missing.value(); }, no_value);
+  EXPECT_THAT([] { [[maybe_unused]] const string_view no = missing; },
+              no_value);
   EXPECT_THAT([] { (void)tree.children()[2]; },
               ThrowsMessage<lark_error>("ctlark: there is no child 2 among 2"));
   EXPECT_THAT(

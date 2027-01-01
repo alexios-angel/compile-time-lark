@@ -40,18 +40,20 @@ struct lift_node {
   static constexpr std::make_index_sequence<static_cast<std::size_t>(
       node.is_token() ? node.end - node.begin : node.count)>
       parts{};
-  using name = typename name_text_of<G, node.what>::type;
-
   template <std::size_t... I>
   static constexpr auto make_tree(std::index_sequence<I...>) noexcept {
     return ctlark::tree<
-        name, typename lift_node<G, In, R,
-                                 node.first + static_cast<int>(I)>::type...>{};
+        typename name_text_of<G, node.what>::type,
+        typename lift_node<G, In, R,
+                           node.first + static_cast<int>(I)>::type...>{};
   }
   static constexpr auto make() noexcept {
-    if constexpr (node.is_token()) {
-      return ctlark::token<name, decltype(input_text_of<In, node.begin>::make(
-                                     parts))>{};
+    if constexpr (node.is_none()) {
+      return ctlark::none{};
+    } else if constexpr (node.is_token()) {
+      return ctlark::token<typename name_text_of<G, node.what>::type,
+                           decltype(input_text_of<In, node.begin>::make(
+                               parts))>{};
     } else {
       return make_tree(parts);
     }

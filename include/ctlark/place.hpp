@@ -32,15 +32,28 @@ struct place {
   }
 
   constexpr bool is_token() const noexcept { return nodes[id].is_token(); }
+  constexpr bool is_tree() const noexcept { return nodes[id].is_tree(); }
+  constexpr bool is_none() const noexcept { return nodes[id].is_none(); }
   constexpr int first_child() const noexcept { return nodes[id].first; }
   constexpr int child_count() const noexcept { return nodes[id].count; }
   constexpr bool is_last_child() const noexcept {
     const stored_node &above = nodes[nodes[id].parent];
     return id + 1 == above.first + above.count;
   }
+  /// The name of its terminal or of its rule. A None has none.
   constexpr std::string_view name() const noexcept {
+    if (is_none()) {
+      return {};
+    }
     const int what = nodes[id].what;
     return what >= 0 ? grammar->name_of(what) : grammar->name_of_tree(~what);
+  }
+  /// What print() shows of it, without its children.
+  constexpr std::string_view label() const noexcept {
+    if (is_none()) {
+      return "None";
+    }
+    return is_token() ? source() : name();
   }
   /// The part of the text that it was made from.
   constexpr std::string_view source() const noexcept {
@@ -112,19 +125,11 @@ struct repr_format {
   constexpr void operator()(Sink &out, const place &root) const {
     place at = root;
     while (true) {
-      out.put(at.is_token() ? "Token(" : "Tree(");
-      put_quoted(out, at.name());
-      if (at.is_token()) {
-        out.put(", ");
-        put_quoted(out, at.source());
-      } else {
-        out.put(at.child_count() > 0 ? ", [" : ", [])");
-      }
+      begin(out, at);
       if (at.child_count() > 0) {
         at.id = at.first_child();
         continue;
       }
-      out.put(at.is_token() ? ")" : "");
       while (at.id != root.id && at.is_last_child()) {
         at.id = at.nodes[at.id].parent;
         out.put("])");
@@ -134,6 +139,25 @@ struct repr_format {
       }
       out.put(", ");
       ++at.id;
+    }
+  }
+
+private:
+  /// Writes all of a node that has no children, or what comes before them.
+  template <typename Sink>
+  static constexpr void begin(Sink &out, const place &at) {
+    if (at.is_none()) {
+      out.put("None");
+      return;
+    }
+    out.put(at.is_token() ? "Token(" : "Tree(");
+    put_quoted(out, at.name());
+    if (at.is_token()) {
+      out.put(", ");
+      put_quoted(out, at.source());
+      out.put(")");
+    } else {
+      out.put(at.child_count() > 0 ? ", [" : ", [])");
     }
   }
 };
@@ -149,12 +173,12 @@ struct pretty_format {
     std::size_t level = 0;
     while (true) {
       put_times(out, indent, level);
-      out.put(at.is_token() ? at.source() : at.name());
+      out.put(at.label());
       const place child = at.rooted(at.first_child());
-      const bool is_one_line = at.child_count() == 1 && child.is_token();
+      const bool is_one_line = at.child_count() == 1 && !child.is_tree();
       if (is_one_line) {
         out.put("\t");
-        out.put(child.source());
+        out.put(child.label());
       }
       out.put("\n");
       if (at.child_count() > 0 && !is_one_line) {

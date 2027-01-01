@@ -5,6 +5,7 @@
 
 #include <gmock/gmock.h>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -84,6 +85,23 @@ CHECK(total.transform(lists.parse("")) == -1);
 CHECK(total.transform(lists.parse("5")) == 51);
 CHECK(total.transform(lists.parse("123456789123456789")) == 918);
 
+// an optional part [x] that isn't there is an empty std::optional, and a node
+// that says so. No function makes a value of it.
+constexpr ctll::fixed_string price = "start: NUMBER [\"*\" NUMBER] [UNIT]\n"
+                                     "NUMBER: /[0-9]/\n"
+                                     "UNIT: /[a-z]+/";
+constexpr ctlark::lark<price> prices;
+constexpr auto pay = transformer<int>(
+    "start",
+    [](int each, std::optional<int> count, ctlark::node unit) {
+      return each * count.value_or(1) + (unit ? 1000 : 0);
+    },
+    "NUMBER", to<int>, "UNIT", [](string_view) { return 0; });
+CHECK(pay.transform(prices.parse("5")) == 5);
+CHECK(pay.transform(prices.parse("5*3")) == 15);
+CHECK(pay.transform(prices.parse("5cents")) == 1005);
+CHECK(pay.transform(prices.parse("5*3cents")) == 1015);
+
 // up to eight as arguments of their own
 constexpr auto count = transformer<int>(
     "start", [](auto... all) { return static_cast<int>(sizeof...(all)); });
@@ -148,6 +166,37 @@ TEST(Transformer, SaysWhichFunctionTakesOtherChildren) {
   EXPECT_EQ(error_of([] { return count.transform(lists.parse("123456789")); }),
             "ctlark: the function for 'start' doesn't take as many children as "
             "there are");
+}
+
+TEST(Transformer, SaysThatAnOptionalPartHasNoValue) {
+  const std::string error =
+      "ctlark: an optional part [...] that isn't there has no value. Ask `if "
+      "(child)` first, or write (...)? in the grammar, which leaves nothing in "
+      "the tree";
+  const auto add = transformer<int>(
+      "start", [](int a, int b, int c) { return a + b + c; }, //
+      "NUMBER", to<int>);
+  EXPECT_EQ(error_of([&add] { return add.transform(prices.parse("5")); }),
+            error);
+  const auto all = transformer<int>("start", add_all{}, "NUMBER", to<int>);
+  EXPECT_EQ(error_of([&all] { return all.transform(prices.parse("5")); }),
+            error);
+}
+
+TEST(Transformer, KeepsValuesThatCanOnlyMoveInAnOptional) {
+  using text = std::unique_ptr<std::string>;
+  const auto join = transformer<text>(
+      "start",
+      [](text a, std::optional<text> b, std::optional<text> c) {
+        return std::make_unique<std::string>(*a + (b ? **b : "-") +
+                                             (c ? **c : "-"));
+      },
+      "NUMBER",
+      [](string_view digit) { return std::make_unique<std::string>(digit); },
+      "UNIT",
+      [](string_view unit) { return std::make_unique<std::string>(unit); });
+  EXPECT_EQ(*join.transform(prices.parse("1*2")), "12-");
+  EXPECT_EQ(*join.transform(prices.parse("1x")), "1-x");
 }
 
 TEST(Transformer, LetsErrorsOfFunctionsThrough) {

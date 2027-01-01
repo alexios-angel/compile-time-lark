@@ -289,6 +289,7 @@ template <typename GD> struct grammar_writer {
         s.put(" ");
         s.put(g.name_of(g.rhs_pool[pr.rhs_off + i]));
       }
+      put_times(s, " None", static_cast<std::size_t>(pr.nones));
       if (pr.alias_off >= 0) {
         s.put(" -> ");
         s.put(g.pool_view(pr.alias_off, pr.alias_len));

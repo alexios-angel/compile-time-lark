@@ -125,7 +125,10 @@ Grammar syntax:
   references
 
 * quantifiers `* + ?`, repetition `x ~ 3` and `x ~ 3..5`, groups
-  `( ... )`, maybes `[ ... ]`
+  `( ... )`
+
+* optional parts `[ ... ]`, which leave a `None` for each child that isn't
+  there, so that the others keep their places
 
 * `-> alias` on rule alternatives; terminal priorities `TERM.2:`
 
@@ -158,7 +161,6 @@ above a million.
 **Documented divergences from lark:**
 
 - ambiguous grammars yield one deterministic derivation (first-listed alternative, longest-first splits) instead of a forest
-- `[x]` is plain `x?` (no `maybe_placeholders`)
 - rule priorities are parsed but not used
 - of the terminals that can come next, the one with the highest priority wins, then the longest match, then a literal, then the one that the grammar names first. lark's LALR parser takes the first that matches, in an order that it makes of their priorities and lengths. Its Earley parser tries them all
 - lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctlark refuses that and asks for `/(?:a|b)/ "c"`
@@ -208,7 +210,7 @@ All three give a tree or a token, with the names that Python's lark gives to eve
 
 | | |
 |------|-----------|
-| what it is | `is_tree()`, `is_token()` |
+| what it is | `is_tree()`, `is_token()`, `is_none()` |
 | a tree | `data()`, `children()` |
 | a token | `type()`, `value()`, and it is equal to its text: `child == "+"` |
 | its children | `children()[0]`, `children()[-1]`, `children().slice(1, 3)`, `for (auto child : tree.children())`, `const auto [left, right] = tree.children<2>()` |
@@ -231,6 +233,17 @@ auto last = parser.parse(line).children()[-1];
 
 To keep a part without the rest, make a tree of it: `ctlark::parse_tree first = tree.children()[0];`
 
+**An optional part** `[x]` that isn't there leaves a `None` in its place, as in Python. So what
+comes after it is always at the same place, and `if (child)` asks whether a child is there:
+
+```c++
+// call: NAME "(" [arguments] ")" [NAME]
+const auto [name, arguments, label] = call.children<3>();
+if (arguments) { ... }
+```
+
+Write `(x)?` in the grammar for a part that leaves nothing behind.
+
 **A transformer** goes from the leaves of a tree up to its root, like the `Transformer` of Python's
 lark, and a tree can be as deep as it likes. The function for a tree gets its children as arguments,
 and that for a terminal gets the token. What an argument is depends on its type:
@@ -238,6 +251,7 @@ and that for a terminal gets the token. What an argument is depends on its type:
 | A function that asks for | gets |
 |------|-----------|
 | a `double`, or whatever else the transformer makes | the value that was made of the child |
+| a `std::optional<double>` | the same, or nothing if the child is an optional part `[x]` that isn't there |
 | a `ctlark::node` | the child as it is, with its name and its place |
 | a `std::string_view` | the text of a token |
 | a `ctlark::values<double>` as its only argument | the values of all children, however many there are |
@@ -278,11 +292,13 @@ The types that `ctlark::parse` gives:
 | `tree<data, children...>` | `data()`, `child<I>()`, `child_count()`, `empty()`, `get<"name">()` (first child tree with that data; missing is a compile error), `contains<"name">()`, `count<"name">()`, `repr()`, `pretty()` |
 | `token<type, value>` | `type()` (the terminal name), `value()`, `size()`, `repr()`, `==` with `std::string_view` |
 
-Both carry `static constexpr ctlark::kind node_kind` (`kind::tree`,
-`kind::token`) and `is_tree()`/`is_token()` for `if constexpr`
-dispatch, and `ctlark::for_each_child(node, f)` visits children each
-with their own type. `repr()` and `pretty()` return
-`std::string_view`s into static storage, formatted like lark's:
+An optional part `[x]` that isn't there is a `ctlark::none`. All three
+carry `static constexpr ctlark::kind node_kind` (`kind::tree`,
+`kind::token`, `kind::none`) and `is_tree()`, `is_token()` and
+`is_none()` for `if constexpr` dispatch, and
+`ctlark::for_each_child(node, f)` visits children each with their own
+type. `repr()` and `pretty()` return `std::string_view`s into static
+storage, formatted like lark's:
 
 ```
 Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])

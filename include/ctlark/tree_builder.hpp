@@ -15,25 +15,33 @@
 //   * texts in rules, and terminals named _LIKE_THIS, are dropped, but not
 //     from a !rule
 //   * an alternative with an alias is named after it
+//   * an optional part [x] that isn't there leaves a None for each child that
+//     it could have had
 
 namespace ctlark::detail {
 
-/// A token, or a tree. The children of a tree lie side by side, before the tree
-/// itself, and the root is the last node.
+/// What a node is that stands for an optional part that isn't there.
+inline constexpr int nothing = -0x7FFFFFFF;
+
+/// A token, a tree, or a None. The children of a tree lie side by side, before
+/// the tree itself, and the root is the last node.
 struct stored_node {
-  int what;   ///< a token's terminal, or ~the production of a tree
+  int what;   ///< a token's terminal, ~the production of a tree, or `nothing`
   int begin;  ///< where it begins in the text, with the tokens that it drops
   int end;    ///< the place behind it
   int first;  ///< the first child
-  int count;  ///< of children. A token has none.
+  int count;  ///< of children. Only a tree has some.
   int parent; ///< none for the root
 
   constexpr bool is_token() const noexcept { return what >= 0; }
+  constexpr bool is_none() const noexcept { return what == nothing; }
+  constexpr bool is_tree() const noexcept { return !is_token() && !is_none(); }
 };
 
 enum class work : std::uint8_t {
   read,  // the children of finished item a. b: whether it keeps all tokens
   token, // token a, which is terminal b
+  none,  // a None before token a
   close  // finished item a, whose children begin at b
 };
 struct task {
@@ -72,6 +80,9 @@ template <typename Parser> struct tree_builder : tree_room {
         break;
       case work::token:
         add_token(next.a, next.b);
+        break;
+      case work::none:
+        add_kid({nothing, place_of(next.a), place_of(next.a), 0, 0, none});
         break;
       case work::close:
         close(next.a, next.b);
@@ -123,6 +134,15 @@ private:
         push(work::token, items.set[items.prev[part]], symbol);
       }
     }
+    for (int i = 0; i < g.prods[production].nones; ++i) {
+      push(work::none, items.set[item], 0);
+    }
+  }
+
+  /// Where a token begins, or the end of the text if there are no more.
+  constexpr int place_of(int token) const noexcept {
+    return token < p.token_count ? p.token_at[token]
+                                 : static_cast<int>(p.text.size());
   }
 
   constexpr void close(int item, int first_kid) noexcept {
@@ -143,8 +163,7 @@ private:
     const int first = node_count;
     const int from = p.items.set[p.items.asker[item]];
     const int to = p.items.set[item];
-    const int begin = from < p.token_count ? p.token_at[from]
-                                           : static_cast<int>(p.text.size());
+    const int begin = place_of(from);
     const int end =
         from < to ? p.token_at[to - 1] + p.token_length[to - 1] : begin;
     for (int i = first_kid; i < kid_count; ++i) {

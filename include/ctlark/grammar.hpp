@@ -46,7 +46,8 @@ struct cprod {
   int rhs_len;
   int alias_off;
   int alias_len;
-  int next; // 1 + the next production of the same rule, 0 for the last
+  int nones; // how many None it leaves for an optional part that isn't there
+  int next;  // 1 + the next production of the same rule, 0 for the last
 };
 
 /// The tables as the parser reads them. They belong to somebody else.

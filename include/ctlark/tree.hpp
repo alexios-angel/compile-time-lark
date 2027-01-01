@@ -13,9 +13,10 @@
 
 // The parse tree a parse produces, shaped like lark's: Tree nodes with
 // a data name and children, Token leaves with a terminal type and a
-// value. The whole tree is a TYPE - every name, value and nesting
-// level is encoded in template parameters - so the objects are empty
-// and every accessor is constexpr and static.
+// value, and a None for what an optional part [x] would have left. The
+// whole tree is a TYPE - every name, value and nesting level is encoded
+// in template parameters - so the objects are empty and every accessor
+// is constexpr and static.
 //
 // repr() and pretty() write what Python's repr(tree) and tree.pretty() do:
 //
@@ -33,7 +34,17 @@
 
 namespace ctlark {
 
-enum class kind { tree, token };
+enum class kind { tree, token, none };
+
+/// What an optional part [x] leaves in a tree if it isn't there.
+struct none {
+  static constexpr ctlark::kind node_kind = kind::none;
+
+  static constexpr bool is_token() noexcept { return false; }
+  static constexpr bool is_tree() noexcept { return false; }
+  static constexpr bool is_none() noexcept { return true; }
+  static constexpr std::string_view repr() noexcept { return "None"; }
+};
 
 template <typename Type, typename Value> struct token;
 template <typename Data, typename... Children> struct tree;
@@ -64,6 +75,10 @@ constexpr bool text_matches() noexcept {
   return true;
 }
 
+template <typename Sink> constexpr void put_repr(Sink &out, ctlark::none) {
+  out.put(ctlark::none::repr());
+}
+
 template <typename Sink, typename Type, typename Value>
 constexpr void put_repr(Sink &out, token<Type, Value>) {
   out.put("Token(");
@@ -83,10 +98,19 @@ constexpr void put_repr(Sink &out, tree<Data, Children...>) {
   out.put("])");
 }
 
-template <typename Sink, typename Type, typename Value>
-constexpr void put_pretty(Sink &out, token<Type, Value>, std::size_t level) {
+/// The text of a token, or None.
+template <typename Type, typename Value>
+constexpr std::string_view label_of(token<Type, Value>) noexcept {
+  return Value::view();
+}
+constexpr std::string_view label_of(ctlark::none) noexcept {
+  return ctlark::none::repr();
+}
+
+template <typename Sink, typename Leaf>
+constexpr void put_pretty(Sink &out, Leaf leaf, std::size_t level) {
   put_times(out, "  ", level);
-  out.put(Value::view());
+  out.put(label_of(leaf));
   out.put("\n");
 }
 
@@ -95,9 +119,9 @@ constexpr void put_pretty(Sink &out, tree<Data, Children...>,
                           std::size_t level) {
   put_times(out, "  ", level);
   out.put(Data::view());
-  if constexpr (sizeof...(Children) == 1 && (Children::is_token() && ...)) {
+  if constexpr (sizeof...(Children) == 1 && (!Children::is_tree() && ...)) {
     out.put("\t");
-    (out.put(Children::value()), ...);
+    (out.put(label_of(Children{})), ...);
     out.put("\n");
   } else {
     out.put("\n");
@@ -127,6 +151,7 @@ template <typename Type, typename Value> struct token {
 
   static constexpr bool is_token() noexcept { return true; }
   static constexpr bool is_tree() noexcept { return false; }
+  static constexpr bool is_none() noexcept { return false; }
   static constexpr std::string_view type() noexcept { return Type::view(); }
   static constexpr std::string_view value() noexcept { return Value::view(); }
   static constexpr std::size_t size() noexcept { return Value::size(); }
@@ -160,6 +185,7 @@ template <typename Data, typename... Children> struct tree {
 
   static constexpr bool is_token() noexcept { return false; }
   static constexpr bool is_tree() noexcept { return true; }
+  static constexpr bool is_none() noexcept { return false; }
   static constexpr std::string_view data() noexcept { return Data::view(); }
 
   static constexpr std::size_t child_count() noexcept {

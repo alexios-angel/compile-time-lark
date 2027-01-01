@@ -7,6 +7,7 @@
 #include "parse_memory.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -48,14 +49,19 @@ template <typename Result> struct outcome {
 
   constexpr Result &get(const place &tree) {
     if (!has_value) {
-      no_function_makes_a_value_of(tree.rooted(id).name());
+      const place at = tree.rooted(id);
+      if (at.is_none()) {
+        an_optional_part_that_is_not_there_has_no_value();
+      }
+      no_function_makes_a_value_of(at.name());
     }
     return value;
   }
 };
 
 /// What a function gets for a child. It is the child, and turns into the value
-/// that was made of it if the function asks for that.
+/// that was made of it if the function asks for that. A std::optional of it is
+/// empty for an optional part [x] that isn't there.
 template <typename Result> class argument : public node {
 public:
   constexpr argument(outcome<Result> &made, const place &tree) noexcept
@@ -63,6 +69,13 @@ public:
 
   constexpr operator Result() const {
     return static_cast<Result &&>(made_->get(where()));
+  }
+  // Neither const nor a template, so that it comes before the constructor of
+  // std::optional that takes everything.
+  constexpr operator std::optional<Result>() && {
+    return is_none() ? std::nullopt
+                     : std::optional<Result>{
+                           static_cast<Result &&>(made_->get(where()))};
   }
 
 private:
@@ -184,7 +197,7 @@ constexpr Result transform_with(outcome<Result> *stack,
     itself.id = id;
     call<Result> next{at.is_token() ? &itself : stack + (count - children),
                       at.is_token() ? 1 : children, at};
-    functions.find(next);
+    functions.find(next); // None has no name, so it finds none for it
     next.made.id = id;
     count -= children;
     stack[count] = static_cast<outcome<Result> &&>(next.made);

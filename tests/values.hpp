@@ -76,8 +76,10 @@ constexpr bool is_same_as_type() {
   }
   if constexpr (type.is_tree()) {
     return value.repr() == type.repr() && value.pretty() == type.pretty();
-  } else {
+  } else if constexpr (type.is_token()) {
     return value.repr() == type.repr() && value == type.value();
+  } else {
+    return value.repr() == type.repr() && value.is_none();
   }
 }
 

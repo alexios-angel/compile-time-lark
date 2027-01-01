@@ -89,7 +89,7 @@ def refused(number: int, group: dict) -> str:
     return test
 
 
-def shown(tree: Tree | Token) -> str:
+def shown(tree: Tree | Token | None) -> str:
     """repr() of a tree. lark has Token('RULE', 'start') for the name of a rule, which is equal to 'start'."""
     if isinstance(tree, Tree):
         for part in tree.iter_subtrees():
@@ -97,8 +97,10 @@ def shown(tree: Tree | Token) -> str:
     return repr(tree)
 
 
-def placed(tree: Tree | Token, text: str) -> str:
+def placed(tree: Tree | Token | None, text: str) -> str:
     """Where each node is in a text, as tests/values.hpp writes it. lark counts characters, and ctlark bytes."""
+    if tree is None:
+        return "-"
     place = tree.meta if isinstance(tree, Tree) else tree
     if isinstance(tree, Tree) and place.empty:
         here = "-"
@@ -110,7 +112,7 @@ def placed(tree: Tree | Token, text: str) -> str:
 
 def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
     """The lexer of ctlark knows what the parser expects, which only LALR has in lark. Earley reads what LALR can't."""
-    options = {"start": start, "maybe_placeholders": False, "propagate_positions": True}
+    options = {"start": start, "propagate_positions": True}
     if lexer == "dynamic":
         return [Lark(grammar, parser="earley", lexer=lexer, **options)]
     earley = Lark(grammar, parser="earley", lexer="basic", **options)
@@ -122,23 +124,24 @@ def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
     return [earley]
 
 
-def parsed(parsers: list[Lark], text: str) -> Tree | Token | None:
-    """The tree of the first parser that makes one."""
+def parsed(parsers: list[Lark], text: str) -> list[Tree | Token | None]:
+    """The tree of the first parser that makes one. That can be None, if an optional part is all that there is."""
     for parser in parsers:
         try:
-            return parser.parse(text)
+            return [parser.parse(text)]
         except LarkError:
             pass
-    return None
+    return []
 
 
 def answered(parsers: list[Lark], text: str, name: str, grammar: str, start: str) -> str:
     """A test for one text. Of two equal tokens, lark's dynamic lexer can ignore another one than ctlark."""
     arguments = f"{grammar}, {name}{start}"
     test = f"static constexpr ctll::fixed_string {name} = {quoted(text)};\n"
-    found = parsed(parsers, text)
-    if found is None:
+    trees = parsed(parsers, text)
+    if not trees:
         return test + f"CHECK(is_refused<{arguments}>());\n"
+    found = trees[0]
     test += f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
     if isinstance(found, Tree):
         test += f"CHECK(ctlark::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"

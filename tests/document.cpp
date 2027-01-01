@@ -93,6 +93,11 @@ CHECK(ctlark::grammar_error<bad_import>() ==
 static constexpr ctll::fixed_string bad_dup = "a: \"x\"\na: \"y\"\nstart: a\n";
 CHECK(!ctlark::grammar_valid<bad_dup>);
 
+static constexpr ctll::fixed_string bad_option =
+    "start: [[[A~40]~40]~40]\nA: \"a\"\n"; // it would leave 64,000 None
+CHECK(ctlark::grammar_error<bad_option>() ==
+      "ctlark: an optional part [...] has too many parts");
+
 // a missing start rule is caught per parse (the rule may be named)
 static constexpr ctll::fixed_string other_start_g = "thing: \"x\"\n";
 CHECK(ctlark::grammar_valid<other_start_g>);
@@ -266,7 +271,8 @@ constexpr bool reads(std::string_view rule, std::size_t tokens) {
 }
 CHECK(reads<"abbacac">("many", 7));
 CHECK(reads<"+ababbcabc">("more", 9));
-CHECK(reads<"?ab">("maybe", 2));
+CHECK(reads<"?">("maybe", 3)); // A, B and C leave a None
+CHECK(reads<"?ab">("maybe", 3));
 CHECK(reads<"?abc">("maybe", 3));
 CHECK(reads<"|c">("either", 1));
 CHECK(reads<"|da">("either", 1));
@@ -684,6 +690,16 @@ CHECK(ctlark::debug::dump_grammar<hello_grammar>() ==
       "terminal COMMA ','\n"
       "terminal BANG '!'\n"
       "start: WORD COMMA WORD BANG\n");
+
+// an optional part is a rule of its own, which leaves None if it is empty
+CHECK(ctlark::debug::dump_grammar<
+          "start: A [B C]\nA: \"a\"\nB: \"b\"\nC: \"c\"">() ==
+      "terminal A\n"
+      "terminal B\n"
+      "terminal C\n"
+      "__h0: B C\n"
+      "__h0: None None\n"
+      "start: A __h0\n");
 
 TEST(debug, parses_a_text_at_run_time) {
   const auto parsed =

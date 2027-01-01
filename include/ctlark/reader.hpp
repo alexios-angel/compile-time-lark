@@ -289,7 +289,9 @@ private:
       return read_group(')');
     }
     if (take('[')) {
-      return wrap(pk::rep, read_group(']'), 0, 1);
+      const int self = b.add(pk::rep, 0, 1, leaves_none);
+      b.link(self, none, read_group(']'));
+      return self;
     }
     const name_type used = read_name();
     return ok() ? b.add_ref(used.view, used.terminal) : 0;

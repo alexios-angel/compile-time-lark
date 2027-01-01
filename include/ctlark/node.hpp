@@ -53,23 +53,24 @@ struct named {
   std::string_view name;
 
   constexpr bool operator()(const place &at) const noexcept {
-    return at.name() == name;
+    return !at.is_none() && at.name() == name;
   }
 };
 
 struct any_tree {
   constexpr bool operator()(const place &at) const noexcept {
-    return !at.is_token();
+    return at.is_tree();
   }
 };
 
-/// Trees, or tokens, for which a user's function says yes.
+/// Trees, or all the others, for which a user's function says yes.
 template <typename Function> struct chosen;
 
 } // namespace detail
 
-/// A tree or a token. Its memory is either a place in somebody else's tree, or
-/// the whole tree. What a temporary tree gives takes the tree along, so that
+/// A tree, a token, or the None that an optional part [x] leaves if it isn't
+/// there. Its memory is either a place in somebody else's tree, or the whole
+/// tree. What a temporary tree gives takes the tree along, so that
 /// `for (auto child : parser.parse(text).children())` is fine.
 template <typename Memory> class basic_node {
   static constexpr bool is_view = std::is_same_v<Memory, detail::place>;
@@ -96,14 +97,17 @@ public:
       const basic_node<Other> &tree CTLARK_LIFETIMEBOUND) noexcept
       : memory_(tree.where()) {}
 
-  constexpr bool is_tree() const noexcept { return !where().is_token(); }
+  constexpr bool is_tree() const noexcept { return where().is_tree(); }
   constexpr bool is_token() const noexcept { return where().is_token(); }
+  constexpr bool is_none() const noexcept { return where().is_none(); }
+  /// As in Python: `if (child)` asks whether it is there.
+  constexpr explicit operator bool() const noexcept { return !is_none(); }
 
-  /// The name of a tree: its rule, or its alias. Empty for a token.
+  /// The name of a tree: its rule, or its alias. Empty for all others.
   constexpr std::string_view data() const noexcept {
     return is_tree() ? where().name() : std::string_view{};
   }
-  /// The name of a token's terminal. Empty for a tree.
+  /// The name of a token's terminal. Empty for all others.
   constexpr std::string_view type() const noexcept {
     return is_token() ? where().name() : std::string_view{};
   }
@@ -112,6 +116,9 @@ public:
   constexpr std::string_view value() const & {
     if (is_tree()) {
       detail::a_tree_has_no_value();
+    }
+    if (is_none()) {
+      detail::an_optional_part_that_is_not_there_has_no_value();
     }
     return where().source();
   }
@@ -193,7 +200,8 @@ public:
         static_cast<Memory &&>(memory_),
         detail::chosen<Function>{static_cast<Function &&>(function), false});
   }
-  /// All tokens for which a function says yes, from the left to the right.
+  /// All tokens, and each None, for which a function says yes, from the left to
+  /// the right.
   template <typename Function>
   constexpr auto scan_values(Function function) const & {
     return search<detail::parents_first>(
@@ -288,7 +296,7 @@ constexpr bool operator==(const basic_node<One> &a,
                           const basic_node<Other> &b) noexcept {
   return detail::is_same_tree(a.where(), b.where());
 }
-/// A token is equal to its text. A tree is equal to none.
+/// A token is equal to its text, and nothing else is.
 CTLL_EXPORT template <typename Memory>
 constexpr bool operator==(const basic_node<Memory> &a,
                           std::string_view text) noexcept {
@@ -590,7 +598,7 @@ Stream &operator<<(Stream &out, const printed<Memory, Format> &text) {
   text.write_to(to);
   return out;
 }
-/// As print() in Python: a token as its text, and a tree as its repr().
+/// As print() in Python: a token as its text, and all others as their repr().
 CTLL_EXPORT template <typename Stream, typename Memory,
                       typename = decltype(std::declval<Stream &>().write("",
                                                                          0))>
@@ -608,10 +616,10 @@ namespace detail {
 
 template <typename Function> struct chosen {
   Function function;
-  bool is_token;
+  bool is_leaf;
 
   constexpr bool operator()(const place &at) const {
-    return at.is_token() == is_token && static_cast<bool>(function(node{at}));
+    return at.is_tree() != is_leaf && static_cast<bool>(function(node{at}));
   }
 };
 

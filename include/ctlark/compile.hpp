@@ -327,7 +327,7 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
 
   /// Makes a production of the parts from `begin` on.
   constexpr void add_prod(int lhs, int begin, int alias_off = -1,
-                          int alias_len = 0) noexcept {
+                          int alias_len = 0, int nones = 0) noexcept {
     const int len = part_count - begin;
     if (prod_count >= lim::prods || rhs_count + len >= lim::rhs) {
       fail("ctlark: grammar too large (productions)");
@@ -339,7 +339,7 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
       rhs_dropped[rhs_count++] = parts[i].dropped;
     }
     rhs_pool[rhs_count++] = ~prod_count;
-    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
+    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, nones, 0};
     if (last_prod[lhs] == 0) {
       syms[lhs].first_prod = prod_count;
     } else {
@@ -563,9 +563,38 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
       part_count = begin;
     }
     if (can_be_empty) {
-      add_prod(rule, begin);
+      const bool has_nones = (nodes[node].flags & leaves_none) != 0;
+      const int nones = has_nones && ok ? most_children(node) : 0;
+      if (nones == too_many) {
+        fail("ctlark: an optional part [...] has too many parts");
+      }
+      add_prod(rule, begin, -1, 0, nones);
     }
     add_part({rule, false});
+  }
+
+  static constexpr int too_many = 4096;
+
+  /// How many children a part leaves in the tree of its rule. lark counts a
+  /// loop as none, and takes the longest one of some alternatives.
+  constexpr int most_children(int node) const noexcept {
+    const cnode &n = nodes[node];
+    const bool keeps_all = syms[current_rule].bang;
+    if (n.kind == pk::rref) {
+      return syms[n.a].inlined ? 0 : 1;
+    }
+    if (n.kind == pk::tref) {
+      return keeps_all || !is_dropped(n) ? 1 : 0;
+    }
+    int count = 0;
+    for (int c = n.child; c >= 0; c = nodes[c].sib) {
+      const int more = most_children(c);
+      count = n.kind != pk::alt ? count + more : more > count ? more : count;
+    }
+    if (n.kind == pk::rep) { // lark makes a rule of 50 rounds and more
+      count *= n.b == none || n.b >= 50 ? 0 : n.b;
+    }
+    return count < too_many ? count : too_many;
   }
 
   /// x~2..4 becomes x x y y, where y is an x that can be left out.
