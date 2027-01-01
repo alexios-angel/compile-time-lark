@@ -2,21 +2,28 @@
 #define CTPARSING__BYTE_RUN__HPP
 
 #include "../ctll/utilities.hpp"
+#include "blocks.hpp"
 #include "characters.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstdint>
-#if defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
-#include <emmintrin.h>
-#include <intrin.h>
-#endif
 #endif
 
 // Goes over a row of bytes that all leave the lexer in the same state, as in
 // the middle of a string or a comment. A program that runs does that a block at
-// a time: 32 bytes where the compiler may use AVX2, or else 16.
-// CTPARSING_NO_SIMD asks for one byte at a time.
+// a time.
 //
-// The blocks began as those of notre: https://github.com/alexios-angel/notre
+// There are two ways to see where a row ends. Bytes can be compared with the
+// ranges that the row has. Or each byte is looked up in a table, which takes as
+// long for all rows, and so a processor has nothing to guess. Each kind of
+// processor begins with what it does best, because most rows are short.
+
+#if defined(__GNUC__)
+#define CTPARSING_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define CTPARSING_NOINLINE __declspec(noinline)
+#else
+#define CTPARSING_NOINLINE
+#endif
 
 namespace ctparsing::detail {
 
@@ -25,21 +32,27 @@ constexpr std::uint64_t spread(int byte) noexcept {
   return static_cast<std::uint64_t>(byte) * 0x0101010101010101U;
 }
 
-/// The bytes that a row can have, as up to three ranges. Each number is there
-/// eight times, for the blocks.
+/// The bytes that a row can have, or those that end it, as a few ranges. Each
+/// number is there eight times, for the blocks.
 struct byte_run {
+  static constexpr int most = 4; ///< `$`, `_`, digits and letters in a name
   enum how : std::uint8_t {
     slowly,  ///< there are too many ranges
-    until,   ///< the row ends at one of up to three bytes
+    until,   ///< the row ends at one of some bytes
     within,  ///< all bytes of the row are in the ranges
     outside, ///< none of them is
     endless, ///< all bytes can be in the row
   };
   how kind;
   int count;
-  std::uint64_t bits[3]; ///< to set first: with 0x20, `A` becomes `a`
-  std::uint64_t low[3];
-  std::uint64_t width[3]; ///< from the lowest to the highest byte
+  std::uint64_t bits[most]; ///< to set first: with 0x20, `A` becomes `a`
+  std::uint64_t low[most];
+  std::uint64_t width[most]; ///< from the lowest to the highest byte
+
+  /// The same bytes as a table: for each lower half of a byte, a bit for each
+  /// upper half that makes it one of them. It is there twice, for blocks of 32.
+  unsigned char halves[32];
+  std::uint64_t these_end; ///< all bits if they end the row, or else none
 };
 
 /// Takes the lowest range out of a set that isn't empty. If all of it is there
@@ -69,12 +82,26 @@ constexpr void take_range(ascii_set &from, byte_run &to) noexcept {
   to.width[to.count++] = spread(high - low);
 }
 
-/// The ranges of a set, if they are no more than three.
+constexpr void write_halves(std::uint64_t set, int first,
+                            byte_run &to) noexcept {
+  for (; set != 0; set &= set - 1) {
+    const int one = first + lowest_bit(set);
+    unsigned char &half = to.halves[one % 16];
+    half = static_cast<unsigned char>(half | 1 << one / 16);
+    to.halves[one % 16 + 16] = half;
+  }
+}
+
+/// The bytes of a set as ranges and as a table.
 constexpr byte_run ranges_of(ascii_set set, byte_run::how kind) noexcept {
-  byte_run found{kind, 0, {}, {}, {}};
+  byte_run found{kind, 0, {}, {}, {}, {}, 0};
+  found.these_end = kind == byte_run::within ? 0 : ~std::uint64_t{0};
+  write_halves(set.low, 0, found);
+  write_halves(set.high, 64, found);
   while (!set.is_empty()) {
-    if (found.count == 3) {
-      return {byte_run::slowly, 3, {}, {}, {}};
+    if (found.count == byte_run::most) {
+      found.kind = byte_run::slowly;
+      return found;
     }
     take_range(set, found);
   }
@@ -89,10 +116,8 @@ constexpr byte_run run_of(const ascii_set &inside, bool others) noexcept {
   }
   ascii_set rest = inside;
   rest.invert();
-  if (rest.is_empty()) {
-    return {byte_run::endless, 0, {}, {}, {}};
-  }
-  byte_run found = ranges_of(rest, byte_run::outside);
+  byte_run found =
+      ranges_of(rest, rest.is_empty() ? byte_run::endless : byte_run::outside);
   bool is_simple = found.kind == byte_run::outside;
   for (int i = 0; i < found.count; ++i) {
     is_simple = is_simple && found.width[i] == 0 && found.bits[i] == 0;
@@ -109,79 +134,13 @@ struct run_end {
   bool is_known;
 };
 
-#if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
-#define CTPARSING_HAS_BLOCKS
-#ifdef __AVX2__
-inline constexpr int block_width = 32;
-#else
-inline constexpr int block_width = 16;
-#endif
-
-template <typename Number> struct block_of {
-  using type __attribute__((vector_size(block_width))) = Number;
-};
-using block = block_of<unsigned char>::type;
-using byte_mask = block_of<signed char>::type;
-
-inline block load_block(const char *from) noexcept {
-  block all;
-  __builtin_memcpy(&all, from, sizeof(all));
-  return all;
-}
-inline block fill_block(std::uint64_t eight) noexcept {
-  return reinterpret_cast<block>(block_of<std::uint64_t>::type{} + eight);
-}
-/// A bit for each byte of a mask.
-inline std::uint32_t bits_of(byte_mask which) noexcept {
-  using chars = block_of<char>::type;
-#ifdef __AVX2__
-  return static_cast<std::uint32_t>(
-      __builtin_ia32_pmovmskb256(reinterpret_cast<chars>(which)));
-#else
-  return static_cast<std::uint32_t>(
-      __builtin_ia32_pmovmskb128(reinterpret_cast<chars>(which)));
-#endif
-}
-#elif defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
-#define CTPARSING_HAS_BLOCKS
-inline constexpr int block_width = 16;
-
-/// MSVC has no operators for blocks.
-struct block {
-  __m128i all;
-  friend block operator|(block one, block other) noexcept {
-    return {_mm_or_si128(one.all, other.all)};
-  }
-  friend block operator-(block one, block other) noexcept {
-    return {_mm_sub_epi8(one.all, other.all)};
-  }
-  friend block operator==(block one, block other) noexcept {
-    return {_mm_cmpeq_epi8(one.all, other.all)};
-  }
-  friend block operator<=(block one, block other) noexcept {
-    return {_mm_cmpeq_epi8(_mm_min_epu8(one.all, other.all), one.all)};
-  }
-};
-using byte_mask = block;
-
-inline block load_block(const char *from) noexcept {
-  return {_mm_loadu_si128(reinterpret_cast<const __m128i *>(from))};
-}
-inline block fill_block(std::uint64_t eight) noexcept {
-  return {_mm_set1_epi64x(static_cast<long long>(eight))};
-}
-inline std::uint32_t bits_of(byte_mask which) noexcept {
-  return static_cast<std::uint32_t>(_mm_movemask_epi8(which.all));
-}
-#endif
-
 #ifdef CTPARSING_HAS_BLOCKS
 /// Finds the bytes that end a row, for one kind of it with some count of
 /// ranges.
 template <byte_run::how Kind, int Count> struct run_test {
-  block bits[3];
-  block low[3];
-  block width[3];
+  byte_block bits[Count];
+  byte_block low[Count];
+  byte_block width[Count];
 
   explicit run_test(const byte_run &run) noexcept {
     for (int i = 0; i < Count; ++i) {
@@ -191,20 +150,23 @@ template <byte_run::how Kind, int Count> struct run_test {
     }
   }
 
-  byte_mask is_in(int i, block here) const noexcept {
+  byte_mask is_in(int i, byte_block here) const noexcept {
     if constexpr (Kind == byte_run::until) {
       return here == low[i];
     } else {
       return ((here | bits[i]) - low[i]) <= width[i];
     }
   }
-  byte_mask find(block here) const noexcept {
+  byte_mask find(byte_block here) const noexcept {
     byte_mask found = is_in(0, here);
     if constexpr (Count > 1) {
       found = found | is_in(1, here);
     }
     if constexpr (Count > 2) {
       found = found | is_in(2, here);
+    }
+    if constexpr (Count > 3) {
+      found = found | is_in(3, here);
     }
     return found;
   }
@@ -218,8 +180,8 @@ template <byte_run::how Kind, int Count> struct run_test {
 /// Goes on to the end of a row, or to less than a block before the end of the
 /// text.
 template <byte_run::how Kind, int Count>
-CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
-                                         const char *end) noexcept {
+CTLL_FORCE_INLINE inline run_end
+go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
   const run_test<Kind, Count> test{run};
   for (; end - from >= block_width; from += block_width) {
     const std::uint32_t found = test.ends(test.find(load_block(from)));
@@ -231,11 +193,86 @@ CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
 }
 
 template <byte_run::how Kind>
-CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
+CTLL_FORCE_INLINE inline run_end
+go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+  switch (run.count) {
+  case 1:
+    return go_by_ranges<Kind, 1>(run, from, end);
+  case 2:
+    return go_by_ranges<Kind, 2>(run, from, end);
+  case 3:
+    return go_by_ranges<Kind, 3>(run, from, end);
+  default:
+    return go_by_ranges<Kind, 4>(run, from, end);
+  }
+}
+
+CTLL_FORCE_INLINE inline run_end
+go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+  switch (run.kind) {
+  case byte_run::until:
+    return go_by_ranges<byte_run::until>(run, from, end);
+  case byte_run::within:
+    return go_by_ranges<byte_run::within>(run, from, end);
+  case byte_run::outside:
+    return go_by_ranges<byte_run::outside>(run, from, end);
+  default:
+    return {run.kind == byte_run::endless ? end : from, false};
+  }
+}
+#endif
+
+#ifdef CTPARSING_HAS_TABLES
+/// For each upper half of a byte its bit in byte_run::halves. Those beyond
+/// ASCII have none. It is there twice, as they are.
+inline constexpr unsigned char upper_halves[32] = {
+    1, 2, 4, 8, 16, 32, 64, 128, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 2, 4, 8, 16, 32, 64, 128, 0, 0, 0, 0, 0, 0, 0, 0};
+
+/// The same by looking up each byte.
+CTPARSING_FOR_TABLES run_end go_by_table(const byte_run &run, const char *from,
                                          const char *end) noexcept {
-  return run.count == 1   ? go_over<Kind, 1>(run, from, end)
-         : run.count == 2 ? go_over<Kind, 2>(run, from, end)
-                          : go_over<Kind, 3>(run, from, end);
+  const auto flip = static_cast<table_bits>(run.these_end);
+  const table_block lower =
+      load_table_block(reinterpret_cast<const char *>(run.halves));
+  const table_block upper =
+      load_table_block(reinterpret_cast<const char *>(upper_halves));
+  for (; end - from >= table_width; from += table_width) {
+    const table_block here = load_table_block(from);
+    const table_bits found =
+        zeros_of(look_up(lower, here) & look_up(upper, here >> 4)) ^ flip;
+    if (found != 0) {
+      return {from + lowest_bit(found) / bits_for_byte, true};
+    }
+  }
+  return {from, false};
+}
+#endif
+
+#if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)
+/// Goes over the first blocks of a row.
+CTLL_FORCE_INLINE inline run_end
+begin_over(const byte_run &run, const char *from, const char *end) noexcept {
+#if defined(CTPARSING_HAS_TABLES) && !defined(CTPARSING_ASKS_FOR_TABLES)
+  return go_by_table(run, from, end);
+#else
+  return go_by_ranges(run, from, end);
+#endif
+}
+
+/// Goes on in a long row, which is worth a call.
+CTPARSING_NOINLINE inline run_end
+go_on_over(const byte_run &run, const char *from, const char *end) noexcept {
+#ifdef CTPARSING_ASKS_FOR_TABLES
+  if (has_tables()) {
+    return go_by_table(run, from, end);
+  }
+#endif
+#ifdef CTPARSING_HAS_BLOCKS
+  return go_by_ranges(run, from, end);
+#else
+  return go_by_table(run, from, end);
+#endif
 }
 #endif
 
@@ -243,21 +280,15 @@ CTLL_FORCE_INLINE inline run_end go_over(const byte_run &run, const char *from,
 CTLL_FORCE_INLINE inline run_end
 go_over([[maybe_unused]] const byte_run &run, const char *from,
         [[maybe_unused]] const char *end) noexcept {
-#ifdef CTPARSING_HAS_BLOCKS
-  switch (run.kind) {
-  case byte_run::until:
-    return go_over<byte_run::until>(run, from, end);
-  case byte_run::within:
-    return go_over<byte_run::within>(run, from, end);
-  case byte_run::outside:
-    return go_over<byte_run::outside>(run, from, end);
-  case byte_run::endless:
-    return {end, true};
-  default:
-    break;
-  }
-#endif
+#if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)
+  constexpr int first_bytes = 128;
+  const bool is_long = end - from > first_bytes;
+  const run_end stop =
+      begin_over(run, from, is_long ? from + first_bytes : end);
+  return is_long && !stop.is_known ? go_on_over(run, stop.here, end) : stop;
+#else
   return {from, false};
+#endif
 }
 
 } // namespace ctparsing::detail

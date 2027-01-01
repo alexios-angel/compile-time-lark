@@ -27,10 +27,8 @@
 
 #ifdef __GNUC__
 #define CTPARSING_RARE __attribute__((noinline, cold))
-#elif defined(_MSC_VER)
-#define CTPARSING_RARE __declspec(noinline)
 #else
-#define CTPARSING_RARE
+#define CTPARSING_RARE CTPARSING_NOINLINE
 #endif
 
 namespace ctparsing::detail {

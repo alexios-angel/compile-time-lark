@@ -52,7 +52,8 @@
   `benchmarks/speed.cpp` measures it.
 - `include/ctparsing/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
-- `include/ctparsing/byte_run.hpp` goes over many bytes at once, in a program that runs.
+- `include/ctparsing/byte_run.hpp` goes over many bytes at once, in a program that runs. `blocks.hpp`
+  has the instructions for that, and says which ones a processor knows.
 - `include/ctparsing/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
 - `include/ctparsing/output.hpp` has the sinks that all printed text goes to, and Python's way to quote.
 - `include/ctparsing/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
