@@ -1,257 +1,439 @@
-> **Attribution:** built on the CTLL compile-time LL(1) parser from
-> [CTRE](https://github.com/hanickadot/compile-time-regular-expressions)
-> by Hana Dusíková (via the [notre](https://github.com/alexios-angel/notre)
-> fork); the grammar language and tree model are
-> [lark](https://github.com/lark-parser/lark)'s, by Erez Shinan and the
-> lark-parser project. Sibling projects:
-> [compile-time-json](https://github.com/alexios-angel/compile-time-json),
-> [compile-time-json5](https://github.com/alexios-angel/compile-time-json5),
-> [compile-time-xml](https://github.com/alexios-angel/compile-time-xml).
-> Apache License 2.0 with LLVM Exceptions; see [NOTICE](NOTICE).
+<h1 align="center">
+  <img src=".github/banner.svg" width="100%" alt="ctparsing: write a grammar, and your C++ compiler grows the parser">
+</h1>
 
-# ctparsing — compile-time Lark
+**Write a grammar, and your C++ compiler turns it into a parser.**
 
-A parsing **toolkit** at compile time: where the siblings each bake in
-one grammar, ctparsing takes *your* grammar — written in
-[lark](https://github.com/lark-parser/lark)'s grammar language, as a
-plain string — builds a parser out of it, and runs that parser over
-your input, all while your code compiles. The result is a *type*,
-shaped exactly like lark's trees:
+[![CI](https://github.com/alexios-angel/compile-time-parsing/actions/workflows/ci.yml/badge.svg)](https://github.com/alexios-angel/compile-time-parsing/actions/workflows/ci.yml)
+[![C++17 and later](https://img.shields.io/badge/C%2B%2B-17%20and%20later-blue)](#compilers)
+[![Header only](https://img.shields.io/badge/header-only-blue)](#start-in-a-minute)
+[![License](https://img.shields.io/badge/license-Apache--2.0%20with%20LLVM%20exception-blue)](LICENSE)
 
 ```c++
-#include <ctparsing.hpp>
+#include "ctparsing.hpp"
+#include <iostream>
+#include <string>
 
-static constexpr ctll::fixed_string grammar = R"(
-start: WORD "," WORD "!"
-WORD: /\w+/
-%ignore " "
-)";
+// The grammar says what a sum looks like ...
+constexpr ctparsing::lark<R"x(
+  ?start: sum
+  ?sum: product | sum "+" product -> add | sum "-" product -> sub
+  ?product: number | product "*" number -> mul | product "/" number -> div
+  ?number: NUMBER | "(" sum ")"
+  %import common.NUMBER
+  %ignore " "
+)x"> parser;
 
-constexpr auto tree = ctparsing::parse<grammar, "Hello, World!">();
-
-static_assert(tree.repr() ==
-    "Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])");
-static_assert(tree.child<0>().value() == "Hello");
-static_assert(!ctparsing::is_valid<grammar, "Hello World!">);
-```
-
-Because the input side is a real **Earley parser** (running in
-`constexpr`, not in templates), the *full class of context-free
-grammars* works — including left recursion, the natural way to write
-expression grammars and the thing LL and PEG parsers famously reject:
-
-```c++
-static constexpr ctll::fixed_string calc = R"x(
-?start: expr
-?expr: expr "+" term -> add
-     | expr "-" term -> sub
-     | term
-?term: term "*" atom -> mul
-     | atom
-?atom: NUMBER
-     | "(" expr ")"
-NUMBER: /[0-9]+(\.[0-9]+)?/
-%ignore /[ \t]/
-)x";
-
-constexpr ctparsing::lark<calc> parser;
-constexpr auto e = parser.parse("10 - 4 - 3");
-static_assert(e.data() == "sub");                 // (10 - 4) - 3: left associative
-static_assert(e.children()[0].data() == "sub");
-```
-
-The same call reads what comes while the program runs:
-
-```c++
-for (std::string line; std::getline(std::cin, line);) {
-  try {
-    std::cout << parser.parse(line).pretty();
-  } catch (const ctparsing::unexpected_input &error) {
-    std::cerr << error.what() << '\n'; // the line, a mark below the place, and what could come there
-  }
-}
-```
-
-And a transformer makes something else of a tree, with a function for each
-name:
-
-```c++
+// ... and this is what each part of it means.
 constexpr auto calculate = ctparsing::transformer<double>(
     "add", [](double a, double b) { return a + b; },
     "sub", [](double a, double b) { return a - b; },
     "mul", [](double a, double b) { return a * b; },
+    "div", [](double a, double b) { return a / b; },
     "NUMBER", ctparsing::to<double>);
 
-static_assert(calculate.transform(parser.parse("1 + 2 * 3")) == 7); // while compiling
-std::cout << calculate.transform(parser.parse(line)) << '\n';       // while running
+static_assert(calculate.transform(parser.parse("1 + 2 * 3")) == 7); // the compiler can do it
+
+int main() {
+  std::string text = "(1 + 2) * 3 - 4 / 8"; // and so can your program, with what somebody types
+  std::cout << calculate.transform(parser.parse(text)) << "\n\n";
+  std::cout << parser.parse("1 + 2 * 3").pretty();
+}
 ```
 
-## How it works
+```text
+8.5
 
-Four layers, each feeding the next, all during compilation:
+add
+  1
+  mul
+    2
+    3
+```
 
-1. **Your grammar text is read**
-   ([`reader.hpp`](include/ctparsing/reader.hpp)) by an ordinary
-   recursive-descent parser that happens to run while you compile.
+That is a whole calculator. There is no tool to run before the build, no generated file to keep, and nothing to set up
+when the program starts. The compiler has read the grammar, checked it, and made the tables of the parser.
 
-2. **The grammar is lowered to `constexpr` tables**
-   ([`compile.hpp`](include/ctparsing/compile.hpp)):
-   - quantifiers, groups and alternations desugar into synthetic spliced rules (a plain CFG)
-   - literals and regexes in rules become terminals. One that is defined with a name already, such as `LET: "let"`, is used for `"let"`, too. The others get the names that lark gives them: `LET`, `COMMA` for `","`, `__ANON_0`
-   - every terminal becomes a small program for a machine that matches just like Python's `re` ([`machine.hpp`](include/ctparsing/machine.hpp))
+## Why you may like it
 
-3. **The input is lexed and parsed as values**
-   ([`earley.hpp`](include/ctparsing/earley.hpp)): of the terminals that
-   can come next, the one with the highest priority wins, then the
-   longest match. `%ignore`d terminals are dropped, and an Earley parser with the Aycock-Horspool nullable fix
-   recognizes the token stream — every CFG, left recursion included.
-   One derivation is extracted deterministically and shaped by lark's
-   rules.
+- **A mistake in the grammar doesn't compile.** You see it, and your users never do:
 
-4. **The flat result is lifted into types**
-   ([`tree.hpp`](include/ctparsing/tree.hpp),
-   [`lift.hpp`](include/ctparsing/lift.hpp)): `tree<...>`/`token<...>`
-   with every accessor `constexpr`.
+  ```text
+  ctparsing: reference to an undefined rule 'prodcut'
+  ```
 
-## The supported Lark subset
+- **A mistake in the text is explained.** Nobody has to write these messages:
 
-Grammar syntax:
+  ```text
+  ctparsing: lexical error at line 1, column 20: no expected terminal matches
+    width = 80, height 25
+                       ^
+  expected: '='
+  ```
 
-* `rule: ...` and `TERMINAL: ...` definitions, alternatives with `|`
-  (continuation lines starting with `|` included), comments with `//`
+- **You write the grammar as you think it.** A rule may begin with itself, as `sum` does above, and no grammar is
+  refused because of a "shift/reduce conflict". ctparsing reads every context-free grammar.
+- **It is right.** The language of grammars and the trees are those of [lark](https://github.com/lark-parser/lark), the
+  parsing library for Python. Its own answers are the tests: more than 6,000 for regexes, and about 300 texts for 77
+  grammars.
+- **It works while compiling, too.** A table, a config or a little language inside your code is checked by the build,
+  and only the finished tree is left in the program.
+- **It is one header.** No dependencies, and it works with GCC, clang, Xcode and Visual Studio.
 
-* atoms: `"string"` (with escapes and the `"..."i` case-insensitive
-  flag), `"a".."z"` ranges, `/regex/` literals, rule and terminal
-  references
+It isn't the fastest parser there is: it reads [20 to 100 MB a second](#speed-and-cost). For settings, formulas, queries
+and little languages that is plenty. For gigabytes of JSON, take a library that can only read JSON.
 
-* quantifiers `* + ?`, repetition `x ~ 3` and `x ~ 3..5`, groups
-  `( ... )`
+**Contents:** [Start](#start-in-a-minute) | [Grammars](#grammars-in-a-minute) | [Examples](#learn-it-by-example) |
+[Trouble](#when-something-is-wrong) | [Reference](#reference) | [From Python's lark](#coming-from-pythons-lark) |
+[Speed](#speed-and-cost) | [Install](#install) | [For experts](#for-experts) | [Contributing](#contributing)
 
-* optional parts `[ ... ]`, which leave a `None` for each child that isn't
-  there, so that the others keep their places
+## Start in a minute
 
-* templates, which are rules with parameters: after
-  `_list{item, comma}: item (comma item)*`, a rule can ask for
-  `_list{NUMBER, ","}`
+1. Put `ctparsing.hpp` beside your code. That is the whole library. Take it from the
+   [newest release](https://github.com/alexios-angel/compile-time-parsing/releases/latest).
 
-* `-> alias` on rule alternatives; terminal priorities `TERM.2:`
-
-* tree-shaping modifiers: `?rule` (inline when a single child),
-  `_rule` (always inline), `!rule` (keep all tokens), `_TERMINAL`
-  (filtered from trees)
-
-* `%ignore <pattern>`, `%import common.NAME [-> ALIAS]` and
-  `%import common (A, B)` for every terminal of lark's `common.lark`
-  (INT, SIGNED_NUMBER, ESCAPED_STRING, CNAME, WS, comments, ...) —
-  reimplemented in [`common.hpp`](include/ctparsing/common.hpp)
-
-* regexes as Python's `re` takes them: sets, classes, anchors, lazy and
-  possessive quantifiers, atomic groups, groups with a name, references,
-  conditions, looks ahead and behind, comments, and the flags `i m s x u`
-  and `(?a:...)`. Texts are in UTF-8, and `\w`, `\d`, `\s` and the flag
-  `i` know the characters of Unicode that Python 3.14 knows
-
-Tree shaping matches lark: the tokens of literals in rules and of
-terminals like `_THIS` are dropped from trees (kept under `!`), those of
-regexes and of names stay, `?`/`_` inline, aliases rename (an alias
-beats `?` inlining), and token values are the matched input spans.
-
-**Not supported, by design** (grammar-text parse errors or diagnosed
-grammar errors): `%declare`, `%override`, `%extend`, imports outside
-`common.*`, recursive terminals, rule references inside terminals, and
-in regexes: `\N{...}` and repeats above a million.
-
-**Documented divergences from lark:**
-
-- ambiguous grammars yield one deterministic derivation (first-listed alternative, longest-first splits) instead of a forest
-- rule priorities are parsed but not used
-- of the terminals that can come next, the one with the highest priority wins, then the longest match, then a literal, then the one that the grammar names first. lark's LALR parser takes the first that matches, in an order that it makes of their priorities and lengths. Its Earley parser tries them all
-- lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctparsing refuses that and asks for `/(?:a|b)/ "c"`
-- a regex can ask for a group by its number, which lark's own numbering breaks in Python
-
-## API
+2. Save this as `hello.cpp`:
 
 ```c++
-// parse to a tree type; any failure is a static_assert naming the
-// failing stage and the diagnostic query to run
-template <grammar, input, start = "start"> constexpr auto ctparsing::parse();
+#include "ctparsing.hpp"
+#include <iostream>
 
-// validity as bools (never a compile error for bad input)
-template <grammar, input, start = "start"> constexpr bool ctparsing::is_valid;
-template <grammar> constexpr bool ctparsing::grammar_valid;
-template <grammar> constexpr std::string_view ctparsing::grammar_error(); // static diagnostic
+// The grammar stands between R"( and )". It says: a greeting, a comma, a name, an exclamation mark.
+constexpr ctparsing::lark<R"(
+  start: greeting "," NAME "!"
+  greeting: "Hello" | "Good" ("morning" | "night")
+  NAME: /[A-Z][a-z]*/
+  %ignore " "
+)"> parser;
 
-// what failed and where (see "Debugging" below)
-template <grammar, input, start = "start"> constexpr error_info_t ctparsing::error_info();
-template <grammar, input, start = "start"> constexpr std::string_view ctparsing::error_message();
-template <grammar> constexpr error_info_t ctparsing::grammar_error_info();
+int main() {
+  auto tree = parser.parse("Good morning, Vietnam!");
+  std::cout << "Somebody greets " << tree.children()[1] << "\n"; // Somebody greets Vietnam
+}
+```
 
-// the parser as an object, as in Python. Its trees are values
-template <grammar, start = "start"> class ctparsing::lark {
-    static constexpr auto parse(text, std::string_view from = start);     // throws
-    static constexpr auto try_parse(text, std::string_view from = start); // a tree or an error
-    template <input, from = start> static constexpr node parse();         // a constant
-    template <input, from = start> static constexpr bool matches;
-    static constexpr bool valid;                                          // the grammar
-    static constexpr std::string_view error();
-};
+3. Build and run it:
 
-// makes something else of a tree
-template <Result> constexpr auto ctparsing::transformer(name, function, ...); // has transform(tree)
-template <T> constexpr auto ctparsing::to;                                    // to<double>("1.5")
+   ```sh
+   c++ -std=c++20 hello.cpp -o hello && ./hello    # GCC, clang, Xcode
+   cl /std:c++20 /EHsc hello.cpp && hello          # Visual Studio
+   ```
+
+The `20` matters: without it, many compilers say that a string can't be used there. You can't have C++20?
+[C++17 works, too](#c17). You use CMake? See [Install](#install).
+
+## Grammars in a minute
+
+A grammar has two kinds of lines. A **rule**, in small letters, says which parts follow each other. A **terminal**, in
+capitals, is a piece of text that isn't taken apart any further, such as a word or a number.
+
+| You write | It means |
+|---|---|
+| `pair: NAME "=" NUMBER` | a rule: a name, then an equals sign, then a number |
+| `NAME: /[a-z]+/` | a terminal. Between `/` and `/` stands a regex |
+| `"if"` | exactly this text. With `"if"i`, `IF` and `If` are fine, too |
+| `"a".."z"` | one character from a to z |
+| `cat \| dog` | one or the other |
+| `x?` | x, or nothing |
+| `x*`, `x+` | any number of x, and at least one |
+| `x~3`, `x~2..4` | three of them, and two to four |
+| `( ... )` | a group, as in `item ("," item)*` |
+| `[x]` | x, or a `None` in its place, so that the parts behind it keep their places |
+| `%ignore " "` | spaces can stand between all parts |
+| `%import common.NUMBER` | takes a terminal that is there already: `INT`, `SIGNED_NUMBER`, `ESCAPED_STRING`, `CNAME`, `WS` and [more](include/ctparsing/common.hpp) |
+| `// ...` | a comment |
+
+And these say what the tree looks like:
+
+| You write | In the tree |
+|---|---|
+| `sum "+" product -> add` | this alternative is called `add` |
+| `?sum: ...` | a `sum` with only one child makes way for the child |
+| `_list: ...` | the children of `_list` go to the rule that asks for it |
+| `_COMMA: ","` | the terminal is left out. So are texts in quotes, such as `"+"` |
+| `!sum: ...` | nothing is left out |
+
+A parser starts with the rule `start`, unless you name another one: `ctparsing::lark<grammar, "sum">`.
+
+## Learn it by example
+
+### Walk through a tree
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+#include <string>
+
+constexpr ctparsing::lark<R"(
+  start: setting ("," setting)*
+  setting: NAME "=" NUMBER
+  NAME: /[a-z]+/
+  %import common.NUMBER
+  %ignore " "
+)"> parser;
+
+int main() {
+  std::string text = "width = 80, height = 25";
+  for (auto setting : parser.parse(text).children()) {
+    const auto [name, value] = setting.children<2>();
+    std::cout << name << " is " << ctparsing::to<int>(value.value()) << "\n";
+  }
+}
+```
+
+```text
+width is 80
+height is 25
+```
+
+### Tell people what is wrong
+
+`parse` throws if a text is wrong, and the message is made for the person who wrote that text:
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+#include <string>
+
+constexpr ctparsing::lark<R"(
+  start: setting ("," setting)*
+  setting: NAME "=" NUMBER
+  NAME: /[a-z]+/
+  %import common.NUMBER
+  %ignore " "
+)"> parser;
+
+int main() {
+  std::string text = "width = 80, height 25";
+  try {
+    parser.parse(text);
+  } catch (const ctparsing::unexpected_input &error) {
+    std::cout << error.what() << "\n"; // or make your own from error.line(), error.column() and error.expected()
+  }
+}
+```
+
+```text
+ctparsing: lexical error at line 1, column 20: no expected terminal matches
+  width = 80, height 25
+                     ^
+expected: '='
+```
+
+You don't like exceptions? `parser.try_parse(text)` gives a tree or an error.
+
+### Turn a text into another one
+
+A transformer goes from the leaves of a tree up to its root, and a function for each name says what becomes of it:
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+#include <string>
+
+constexpr ctparsing::lark<R"(
+  start: part*
+  ?part: WORDS | "*" part "*" -> bold | "_" part "_" -> italic
+  WORDS: /[^*_]+/
+)"> parser;
+
+constexpr auto to_html = ctparsing::transformer<std::string>(
+    "start", [](ctparsing::values<std::string> parts) {
+      std::string all;
+      for (const std::string &part : parts) {
+        all += part;
+      }
+      return all;
+    },
+    "bold", [](std::string part) { return "<b>" + part + "</b>"; },
+    "italic", [](std::string part) { return "<i>" + part + "</i>"; },
+    "WORDS", ctparsing::to<std::string>);
+
+int main() {
+  std::string text = "Parsing is *not* _that_ hard.";
+  std::cout << to_html.transform(parser.parse(text)) << "\n"; // Parsing is <b>not</b> <i>that</i> hard.
+}
+```
+
+### Let the build check a table
+
+With the text between `<` and `>`, the compiler parses it, always. A mistake in this table stops the build, and the
+program begins with the finished tree:
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+
+constexpr ctparsing::lark<R"(
+  start: route+
+  route: METHOD PATH "->" NAME
+  METHOD: "GET" | "POST"
+  PATH: /[\/a-z]+/
+  NAME: /[a-z_]+/
+  %import common.WS
+  %ignore WS
+)"> routes;
+
+constexpr auto table = routes.parse<R"(
+  GET  /cats     -> list_cats
+  POST /cats/new -> add_cat
+)">();
+static_assert(table.children().size() == 2);
+
+int main() {
+  for (auto route : table.children()) {
+    const auto [method, path, name] = route.children<3>();
+    std::cout << method << " " << path << " calls " << name << "\n";
+  }
+}
+```
+
+```text
+GET /cats calls list_cats
+POST /cats/new calls add_cat
+```
+
+### JSON in twelve lines
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+#include <string>
+
+constexpr ctparsing::lark<R"(
+  ?value: object | array | string
+        | SIGNED_NUMBER -> number
+        | "true" -> true | "false" -> false | "null" -> null
+  array: "[" (value ("," value)*)? "]"
+  object: "{" (pair ("," pair)*)? "}"
+  pair: string ":" value
+  string: ESCAPED_STRING
+  %import common.ESCAPED_STRING
+  %import common.SIGNED_NUMBER
+  %import common.WS
+  %ignore WS
+)", "value"> json;
+
+int main() {
+  std::string text = R"({"name": "Ada", "born": 1815, "wrote": ["Note G"]})";
+  std::cout << json.parse(text).pretty();
+}
+```
+
+```text
+object
+  pair
+    string	"name"
+    string	"Ada"
+  pair
+    string	"born"
+    number	1815
+  pair
+    string	"wrote"
+    array
+      string	"Note G"
+```
+
+More programs are in [`examples/`](examples/): lark's first example, a calculator, and a config that is baked into the
+program.
+
+## When something is wrong
+
+**The grammar doesn't compile.** The compiler says `this grammar can't be used`. Print the reason:
+
+```c++
+#include "ctparsing.hpp"
+#include <iostream>
+
+static constexpr ctll::fixed_string grammar = R"(
+start: WORD+
+WORD: /[a-z+/
+)";
+
+int main() { std::cout << ctparsing::grammar_error<grammar>() << "\n"; }
+```
+
+```text
+ctparsing: the grammar text is not valid Lark at line 3, column 8: this is never closed
+  WORD: /[a-z+/
+         ^
+```
+
+**The compiler says that something takes too many steps.** Names for that are "constexpr evaluation hit maximum step
+limit" (clang), "constexpr evaluation operation count exceeds limit" (GCC) and "expression did not evaluate to a
+constant" (Visual Studio). Small grammars are fine with what compilers allow. For larger ones allow more:
+
+```text
+clang          -fconstexpr-steps=500000000
+GCC            -fconstexpr-ops-limit=3000000000 -fconstexpr-loop-limit=10000000
+Visual Studio  /constexpr:steps500000000
+```
+
+CMake does that for you if you link `ctparsing::ctparsing`.
+
+**A text isn't read the way you think.** Print `parser.parse(text).pretty()` first. If that doesn't help, see
+[what the parser does](#see-what-the-parser-does).
+
+**A text stops with "overflow".** There are grammars that can read a text in very many ways, and they need memory for
+all of them. A list is the usual reason: write `list: item ("," item)*` or `list: list "," item | item`, and not
+`list: item "," list | item`.
+
+## Reference
+
+### The parser
+
+```cpp
+constexpr ctparsing::lark<grammar> parser;            // starts with the rule `start`
+constexpr ctparsing::lark<grammar, "sum"> sums;       // starts with the rule `sum`
+parser.parse(text, "sum")                             // this one time
 ```
 
 There are three ways to hand over a text:
 
-| | when | what it gives |
+| | When | What it gives |
 |------|-----------|-----------|
-| `parser.parse("1 + 2")` | While compiling as well as running. A literal of at most 1,023 bytes, whose tree has no more than about two nodes for each byte | A tree that owns everything, in arrays. It can be a constant |
-| `parser.parse(text)` | While running. A `std::string`, a `std::string_view` or a buffer of any length. From C++20 on also inside of a constant | A `ctparsing::parse_tree`, which owns everything, on the heap |
-| `parser.parse<"1 + 2">()` | Always while compiling | A `ctparsing::node`, which looks into that constant |
+| `parser.parse("1 + 2")` | while compiling as well as running. A literal of at most 1,023 bytes, whose tree has no more than about two nodes for each byte | a tree that owns everything, in arrays. It can be a constant |
+| `parser.parse(text)` | while running. A `std::string`, a `std::string_view` or a buffer of any length. From C++20 on also inside of a constant | a `ctparsing::parse_tree`, which owns everything, on the heap |
+| `parser.parse<"1 + 2">()` | always while compiling | a `ctparsing::node`, which looks into that constant |
+
+`parser.matches<"1 + 2">` is a `bool`: whether the text fits.
+
+### Trees and tokens
 
 All three give a tree or a token, with the names that Python's lark gives to everything:
 
 | | |
 |------|-----------|
 | what it is | `is_tree()`, `is_token()`, `is_none()` |
-| a tree | `data()`, `children()` |
-| a token | `type()`, `value()`, and it is equal to its text: `child == "+"` |
+| a tree | `data()` is its name, `children()` are its parts |
+| a token | `type()` is the name of its terminal, `value()` its text. It is equal to its text: `child == "+"` |
 | its children | `children()[0]`, `children()[-1]`, `children().slice(1, 3)`, `for (auto child : tree.children())`, `const auto [left, right] = tree.children<2>()` |
 | searches | `find_data("add")`, `find_token("NUMBER")`, `find_pred(function)`, `scan_values(function)`, `iter_subtrees()`, `iter_subtrees_topdown()` |
 | its place | `line()`, `column()`, `end_line()`, `end_column()`, `start_pos()`, `end_pos()` |
 | printed | `repr()`, `pretty()`. Both turn into a `std::string` and go to streams |
 
-Lines and columns count from 1, as in lark. `start_pos()` counts bytes, where lark counts
-characters. `iter_subtrees()` gives children before their parents, from the left to the right. Trees
-can be compared with `==`, and all of this works in a constant as well as while a program runs.
+Lines and columns count from 1. `start_pos()` counts bytes, where lark counts characters. `iter_subtrees()` gives
+children before their parents. Trees can be compared with `==`, and all of this works in a constant as well.
 
-A part of a tree is a `ctparsing::node`. It looks into the tree, so it is cheap to copy, and good for
-as long as the tree is there. What you take out of a temporary tree takes the tree along, so both of
-these are fine:
+A part of a tree is a `ctparsing::node`. It looks into the tree, so it is cheap to copy, and good for as long as the tree
+is there. What you take out of a temporary tree takes the tree along, so both of these are fine:
 
-```c++
+```cpp
 for (auto child : parser.parse(line).children()) { ... }
 auto last = parser.parse(line).children()[-1];
 ```
 
 To keep a part without the rest, make a tree of it: `ctparsing::parse_tree first = tree.children()[0];`
 
-**An optional part** `[x]` that isn't there leaves a `None` in its place, as in Python. So what
-comes after it is always at the same place, and `if (child)` asks whether a child is there:
+An optional part `[x]` that isn't there leaves a `None`, and `if (child)` asks whether a child is there. Write `(x)?` in
+the grammar for a part that leaves nothing behind.
 
-```c++
-// call: NAME "(" [arguments] ")" [NAME]
-const auto [name, arguments, label] = call.children<3>();
-if (arguments) { ... }
-```
+### Transformers
 
-Write `(x)?` in the grammar for a part that leaves nothing behind.
+`ctparsing::transformer<T>(name, function, ...)` makes a `T` of each node that has a function. A tree can be as deep as
+it likes. What a function gets depends on what it asks for:
 
-**A transformer** goes from the leaves of a tree up to its root, like the `Transformer` of Python's
-lark, and a tree can be as deep as it likes. The function for a tree gets its children as arguments,
-and that for a terminal gets the token. What an argument is depends on its type:
-
-| A function that asks for | gets |
+| A function that asks for | Gets |
 |------|-----------|
 | a `double`, or whatever else the transformer makes | the value that was made of the child |
 | a `std::optional<double>` | the same, or nothing if the child is an optional part `[x]` that isn't there |
@@ -259,220 +441,225 @@ and that for a terminal gets the token. What an argument is depends on its type:
 | a `std::string_view` | the text of a token |
 | a `ctparsing::values<double>` as its only argument | the values of all children, however many there are |
 
-The values are moved, so a transformer can make a `std::unique_ptr` or a `std::string`, too. What
-has no function has no value, and that is an error only if somebody asks for it.
+The values are moved, so a transformer can make a `std::unique_ptr`, too. What has no function has no value, and that is
+an error only if somebody asks for it.
 
-`ctparsing::to<T>` reads a number, in a constant as well as while a program runs: a whole one into any
-type of integer, and others into the `float` or the `double` that is nearest to the text. It throws
-a `ctparsing::lark_error` if the text is no number or doesn't fit.
+`ctparsing::to<T>` reads a number, in a constant as well: a whole one into any type of integer, and others into the
+`float` or the `double` that is nearest to the text. It throws a `ctparsing::lark_error` if the text is no number or
+doesn't fit.
 
-**When a text is wrong**, `parse` throws what Python's lark raises, and `try_parse` gives the same
-as a value:
+### Errors
 
-```c++
+```cpp
 try {
   use(parser.parse(line));
 } catch (const ctparsing::unexpected_characters &error) { // nothing that is expected matches there
   error.line(), error.column(), error.pos_in_stream(), error.expected(), error.get_context();
 } catch (const ctparsing::unexpected_eof &error) {        // the text ends too early
-}                                                      // both are an unexpected_input
+}                                                         // both are an unexpected_input
 
 if (const auto tree = parser.try_parse(line)) {
   use(*tree);
 } else {
-  std::cerr << tree.message() << '\n'; // tree.error() has the same as numbers
+  std::cerr << tree.message() << '\n';                    // tree.error() has the same as numbers
 }
 ```
 
 In a constant there is nobody who could catch that, so the compiler stops. It names the function
-`no_expected_terminal_matches_here` or `the_text_ends_too_early`, and clang shows the line and the
-column next to it: `in call to 'stop_at_line_and_column<unsigned long>(1, 9, 1)'`.
+`no_expected_terminal_matches_here` or `the_text_ends_too_early`, and clang shows the line and the column next to it:
+`in call to 'stop_at_line_and_column<unsigned long>(1, 9, 1)'`.
 
-The types that `ctparsing::parse` gives:
+### Trees that are types
 
-| Type | Accessors |
+`ctparsing::parse<grammar, "text">()` gives a tree whose whole shape is its type, for metaprogramming. Every part can
+have a type of its own then, and `if constexpr` can ask for it.
+
+| Type | Has |
 |------|-----------|
-| `tree<data, children...>` | `data()`, `child<I>()`, `child_count()`, `empty()`, `get<"name">()` (first child tree with that data; missing is a compile error), `contains<"name">()`, `count<"name">()`, `repr()`, `pretty()` |
-| `token<type, value>` | `type()` (the terminal name), `value()`, `size()`, `repr()`, `==` with `std::string_view` |
+| `ctparsing::tree<data, children...>` | `data()`, `child<I>()`, `child_count()`, `empty()`, `get<"name">()`, `contains<"name">()`, `count<"name">()`, `repr()`, `pretty()` |
+| `ctparsing::token<type, value>` | `type()`, `value()`, `size()`, `repr()`, `==` with a `std::string_view` |
+| `ctparsing::none` | an optional part that isn't there |
 
-An optional part `[x]` that isn't there is a `ctparsing::none`. All three
-carry `static constexpr ctparsing::kind node_kind` (`kind::tree`,
-`kind::token`, `kind::none`) and `is_tree()`, `is_token()` and
-`is_none()` for `if constexpr` dispatch, and
-`ctparsing::for_each_child(node, f)` visits children each with their own
-type. `repr()` and `pretty()` return `std::string_view`s into static
-storage, formatted like lark's:
+`ctparsing::for_each_child(tree, function)` visits the children, each with its own type. `ctparsing::is_valid<grammar,
+"text">` says whether a text fits, `ctparsing::error_message<grammar, "text">()` and `ctparsing::error_info<grammar,
+"text">()` say what is wrong with it, and `ctparsing::grammar_error<grammar>()` what is wrong with a grammar. If you
+define `CTPARSING_VERBOSE_ERRORS`, the message of a failed `parse` stands in the compiler's own error.
 
-```
-Tree('start', [Token('WORD', 'Hello'), Token('WORD', 'World')])
-```
+### Grammars
 
-## Debugging
+All that stands in [Grammars in a minute](#grammars-in-a-minute), and:
 
-A failed `parse<>()` is a `static_assert` naming the failing stage
-(lexical error, syntax error, bad grammar, pool overflow). The details
-are one query away, all computed at compile time:
+- templates, which are rules with parameters: after `_list{item, comma}: item (comma item)*`, a rule can ask for
+  `_list{NUMBER, ","}`
+- priorities of terminals, as in `KEYWORD.2: "if" | "else"`
+- `%import common (INT, WS)` and `%import common.INT -> NUMBER`
+- escapes such as `\n` and `\u00e9` in quotes. Texts are in UTF-8
+- regexes as Python's `re` takes them: sets, classes, anchors, lazy and possessive quantifiers, atomic groups, groups
+  with a name, references, conditions, looks ahead and behind, comments, and the flags `i m s x u` and `(?a:...)`. `\w`,
+  `\d`, `\s` and the flag `i` know the characters of Unicode that Python 3.14 knows
 
-```c++
-constexpr auto info = ctparsing::error_info<grammar, "[1, 2,]", "value">();
-// info.kind      error_kind::lex / parse / bad_grammar / ... (none = success)
-// info.position  byte offset of the failure
-// info.line, info.column   1-based
-// info.expected[0..expected_count)   the terminals some Earley item wanted
+**What is missing:** `%declare`, `%override`, `%extend`, imports from anywhere but `common`, terminals that ask for
+themselves or for rules, and in regexes `\N{...}` and repeats above a million. Each is an error that says so.
 
-static_assert(ctparsing::is_valid<grammar, input>, "see below");
-constexpr auto why = ctparsing::error_message<grammar, "[1, 2,]", "value">();
-//   ctparsing: lexical error at line 1, column 7: no expected terminal matches
-//     [1, 2,]
-//           ^
-//   expected: ESCAPED_STRING, SIGNED_NUMBER, 'true', 'false', 'null', '[', '{'
-```
+**What differs from lark:**
 
-`error_message()` renders into static storage, so it can be
-`static_assert`ed against, printed at runtime, or surfaced in your own
-diagnostics. `grammar_error<grammar>()` does the same for a grammar. It
-names the rule or terminal that is wrong
-(`ctparsing: reference to an undefined rule 'missing'`), or shows the place
-where the text can't be read:
+- If a text can be read in several ways, you get one tree, always the same: the alternative that the grammar names first
+  wins, and then the one whose first parts are longest. lark can give all of them
+- Of the terminals that can come next, the one with the highest priority wins, then the longest match, then a text in
+  quotes, then the one that the grammar names first. lark's LALR parser takes the first that matches, in an order that
+  it makes of their priorities and lengths. Its Earley parser tries them all
+- Priorities of rules are read, but not used
+- lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctparsing refuses that and asks for
+  `/(?:a|b)/ "c"`
+- A regex can ask for a group by its number, which lark's own numbering breaks
 
-```
-ctparsing: the grammar text is not valid Lark at line 2, column 8: this is never closed
-  word: /[a-z+/
-         ^
-```
+### C++17
 
-`grammar_error_info<grammar>()` gives that place as numbers.
-
-**Verbose compiler errors.** Define `CTPARSING_VERBOSE_ERRORS` and a
-failed `parse<>()` also instantiates a marker template whose arguments
-appear in the compiler's backtrace — the message, kind, line and
-column are readable directly in the error output, no query needed:
-
-```
-In instantiation of 'struct ctparsing::detail::parse_failed<
-    diag_text{"ctparsing: lexical error at line 1, column 7: no expected terminal matches"},
-    ctparsing::error_kind::lex, 1, 7>'
-```
-
-### Debugging constexpr evaluation
-
-You cannot step a debugger through constant evaluation — but every
-constexpr function here also runs at runtime, and the toolbox in
-`ctparsing::debug` is built around that:
+Before C++20, and with GCC 9, a string can't stand between `<` and `>`. Give it a name first:
 
 ```c++
-// the parse, narrated: a recording trace of lexer and Earley events
-constexpr auto t = ctparsing::debug::traced_parse<grammar, "Hello, W0rld?">();
-static_assert(t.log.view().find("lex: no terminal matches") != std::string_view::npos);
-// t.ok, t.error (an error_info_t), t.log.view() / t.log.events
+// C++17
+#include "ctparsing.hpp"
+#include <iostream>
 
-// the SAME call in main() executes the parser at runtime: set a
-// breakpoint in ctparsing::detail::run_pipeline and step through the
-// exact input that fails at compile time
-auto rt = ctparsing::debug::traced_parse<grammar, "Hello, W0rld?">();
+static constexpr auto grammar = ctll::fixed_string{"start: WORD+\nWORD: /[a-z]+/\n%ignore \" \"\n"};
+constexpr ctparsing::lark<grammar> parser;
 
-// runtime input against the compile-time tables: iterate on inputs
-// without recompiling (recognition + token stream, heap-allocated)
-auto r = ctparsing::debug::parse_runtime<grammar>("Hello, World!");
-// r.ok, r.error, r.tokens ({name, value, offset})
+int main() {
+  std::cout << parser.parse("it works").children().size() << " words\n"; // 2 words
+}
+```
 
-// what did the contextual lexer produce, and where did it stop?
-constexpr auto toks = ctparsing::debug::dump_tokens<grammar, "Hello, W0rld?">();
+## Coming from Python's lark
+
+| Python | C++ |
+|---|---|
+| `parser = Lark(grammar)` | `constexpr ctparsing::lark<grammar> parser;` |
+| `tree = parser.parse(text)` | `auto tree = parser.parse(text);` |
+| `tree.data`, `tree.children` | `tree.data()`, `tree.children()` |
+| `tree.children[-1]` | `tree.children()[-1]` |
+| `token.type`, `str(token)` | `token.type()`, `token.value()` |
+| `left, right = tree.children` | `const auto [left, right] = tree.children<2>();` |
+| `tree.find_data("add")` | `tree.find_data("add")` |
+| `class Calc(Transformer):` with a method for each name | `ctparsing::transformer<double>("add", [](double a, double b) { ... }, ...)` |
+| `NUMBER = float` | `"NUMBER", ctparsing::to<double>` |
+| `except UnexpectedInput as e:` | `catch (const ctparsing::unexpected_input &e)` |
+| `print(tree.pretty())` | `std::cout << tree.pretty();` |
+
+Most grammars work as they are. Look at [what is missing and what differs](#grammars) for the rest.
+
+## Speed and cost
+
+How much text it reads in a second, with a JSON grammar, one core of a server of GitHub, clang 18 and GCC 14 with `-O2`,
+texts of 10 KB:
+
+| Text | clang 18 | GCC 14 |
+|---|---|---|
+| long strings (4,000 characters each) | 81 MB/s | 100 MB/s |
+| short strings (40 characters each) | 49 MB/s | 55 MB/s |
+| messages, as servers send them | 30 MB/s | 29 MB/s |
+| numbers | 24 MB/s | 24 MB/s |
+
+With texts of 100 KB it is 10 to 40 percent slower. A faster parser for the many grammars that don't need all of this
+one's powers is in the making.
+
+What it costs to compile one file, and how much memory the compiler takes:
+
+| File | clang 18 | GCC 14 |
+|---|---|---|
+| only `#include <ctparsing.hpp>` | 0.5 s, 114 MB | 0.3 s, 75 MB |
+| [`examples/hello.cpp`](examples/hello.cpp) | 0.8 s, 127 MB | 0.6 s, 107 MB |
+| [`examples/calc.cpp`](examples/calc.cpp) | 1.1 s, 137 MB | 1.1 s, 148 MB |
+| [`examples/config.cpp`](examples/config.cpp) | 0.9 s, 130 MB | 0.6 s, 116 MB |
+
+Long texts cost more while compiling: 8 KB of JSON take clang 20 about 2 seconds, and Visual Studio 3.5 seconds and
+1.3 GB.
+
+## Install
+
+| You use | Do this |
+|---|---|
+| nothing | take `ctparsing.hpp` from the [newest release](https://github.com/alexios-angel/compile-time-parsing/releases/latest) and put it beside your code |
+| CMake | see below |
+| CMake, installed | `cmake -B build && cmake --install build`, then `find_package(ctparsing 0.1 REQUIRED)` |
+| Debian or Ubuntu | take the `.deb` from the newest release: `sudo apt install ./libctparsing-dev_*_all.deb` |
+| Conan | `conan create .` in a clone of this repository |
+| pkg-config | `pkg-config --cflags ctparsing`, after one of the installations above |
+| modules | `-DCTPARSING_MODULE=ON`, then `import ctparsing;`. It needs C++23, CMake 3.30 and `import std` |
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(ctparsing
+  GIT_REPOSITORY https://github.com/alexios-angel/compile-time-parsing
+  GIT_TAG v0.1.0)
+FetchContent_MakeAvailable(ctparsing)
+target_link_libraries(your-program PRIVATE ctparsing::ctparsing)
+```
+
+### Compilers
+
+GCC 9, clang 14, Xcode 16, Visual Studio 2019 16.11, and all that came after them. CI runs all tests as C++17 and as
+C++20, except that GCC 9 only gets C++17, and Visual Studio only C++20.
+
+## For experts
+
+### How it works
+
+1. **The grammar is read** by an ordinary parser ([`reader.hpp`](include/ctparsing/reader.hpp)) that happens to run in
+   your compiler, and its regexes by [`regex_reader.hpp`](include/ctparsing/regex_reader.hpp).
+2. **It becomes tables** ([`compile.hpp`](include/ctparsing/compile.hpp)). `*`, `+`, `?` and groups turn into plain
+   productions, and each terminal into a small program for a [machine](include/ctparsing/machine.hpp) that matches as
+   Python's `re` does.
+3. **The text is read** by an Earley parser ([`earley.hpp`](include/ctparsing/earley.hpp)) that asks its
+   [lexer](include/ctparsing/lexer.hpp) only for terminals that can come next. So a word can be a keyword in one place
+   and a name in another.
+4. **The tree is built** ([`tree_builder.hpp`](include/ctparsing/tree_builder.hpp)) as lark shapes it.
+
+Only the memory is a template. All the rest is plain code, which the compiler reads once for all grammars. The same code
+runs in a constant and in your program.
+
+### What your compiler can count on
+
+The work grows with the length of a grammar and of a text, never with a power of it, except for grammars that can read a
+text in very many ways. These stop with an error when the memory for a text is used up, at most 64 times of what is
+usual for its length, and don't take all of the computer's.
+
+### See what the parser does
+
+```cpp
+// each step of the lexer and the parser, as a constant or while running
+auto t = ctparsing::debug::traced_parse<grammar, "Hello, W0rld?">();   // t.ok, t.error, t.log.view()
+
+// the tokens, and where the lexer stopped
+auto tokens = ctparsing::debug::dump_tokens<grammar, "Hello, W0rld?">();
 //   WORD 'Hello' @0..5
 //   COMMA ',' @5..6
 //   WORD 'W0rld' @7..12
 //   ! lexical error at offset 12
 
-// what does the Earley parser actually run? (lowered terminals,
-// %ignore flags, desugared productions)
+// what became of the grammar: its terminals and its productions
 constexpr auto tables = ctparsing::debug::dump_grammar<grammar>();
 ```
 
-Compile with `-DCTPARSING_DEBUG_STDERR` to also stream trace events to
-stderr as they happen when a traced parse runs at runtime.
+No debugger can step through a constant. But the same call in `main()` runs in your program: put a breakpoint into
+`ctparsing::detail::run_pipeline`, and step through the text that fails while compiling.
 
-**Too much for a compiler.** Two different things can stop a big parse. The
-first is the compiler's own limit of steps, which it names:
-`-fconstexpr-steps` or `-fconstexpr-ops-limit`. Raise it as shown below. The
-second is ctparsing's memory. It begins with what is usual for the length of a
-text, and takes four times as much until that is enough, but no more than 64
-times while compiling (`error_kind::overflow`). A grammar that can read a text
-in very many ways needs the square of its length, and so does a list whose
-rule calls itself at its end: write `list: list "," item | item` or
-`list: item ("," item)*`, and not `list: item "," list | item`.
+## Contributing
 
-## Constexpr limits
+`./check` does what CI does with one compiler. It needs [uv](https://docs.astral.sh/uv/), CMake, Ninja and clang.
+[AGENTS.md](AGENTS.md) says where things are and what matters, for people and for machines. A wrong tree is the worst
+fault that ctparsing can have: if you find one, please open an issue with the grammar and the text.
 
-An Earley parse is a real algorithm running in the constant evaluator,
-and compilers cap that budget conservatively. Trivial grammars fit the
-defaults; anything real wants the limits raised:
+## Credits and license
 
-```
-clang:  -fconstexpr-steps=500000000 -fconstexpr-depth=1024
-gcc:    -fconstexpr-ops-limit=3000000000 -fconstexpr-loop-limit=10000000 -fconstexpr-depth=1024
-msvc:   /constexpr:steps500000000 /constexpr:depth1024
-```
+The language of grammars and the shape of the trees are those of [lark](https://github.com/lark-parser/lark) by Erez
+Shinan and its contributors. ctparsing began with the compile-time parser of
+[CTRE](https://github.com/hanickadot/compile-time-regular-expressions) by Hana Dusíková, and still takes its strings from
+there. Its regexes learned from [notre](https://github.com/alexios-angel/notre).
 
-The CMake target carries these on its interface automatically (opt out
-with `-DCTPARSING_CONSTEXPR_LIMITS=OFF`).
-The whole test battery — a dozen grammars including JSON and the
-calculator — compiles in seconds.
+These are built on it: [compile-time-json](https://github.com/alexios-angel/compile-time-json),
+[-json5](https://github.com/alexios-angel/compile-time-json5), [-xml](https://github.com/alexios-angel/compile-time-xml),
+[-yaml](https://github.com/alexios-angel/compile-time-yaml) and
+[-python](https://github.com/alexios-angel/compile-time-python).
 
-## C++17
-
-With a pre-C++20 compiler, inputs and keys are `constexpr
-ctll::fixed_string` variables with linkage instead of string literals:
-
-```c++
-static constexpr auto grammar = ctll::fixed_string{"start: /[a-z]+/\n"};
-static constexpr auto input = ctll::fixed_string{"hello"};
-constexpr auto tree = ctparsing::parse<grammar, input>();
-```
-
-## Building and integrating
-
-Header-only. Pick whichever fits your project:
-
-**CMake, as a subdirectory or via FetchContent:**
-
-```cmake
-add_subdirectory(compile-time-parsing)   # or FetchContent_MakeAvailable(ctparsing)
-target_link_libraries(your-target PRIVATE ctparsing::ctparsing)
-```
-
-**CMake, installed** (`cmake -B build && cmake --install build`):
-
-```cmake
-find_package(ctparsing 0.1 REQUIRED)
-target_link_libraries(your-target PRIVATE ctparsing::ctparsing)
-```
-
-The install also ships a `pkg-config` file (`ctparsing.pc`). Tests and
-examples build only when ctparsing is the top-level project
-(`CTPARSING_BUILD_TESTS`); `CTPARSING_CXX_STANDARD`
-selects the advertised standard (default 20). CPack can produce
-TGZ/ZIP archives (plus DEB/RPM where the tooling exists), and
-`-DCTPARSING_MODULE=ON` builds `ctparsing.cppm` as a named C++ module
-(experimental; needs CMake 3.30+, a modules-capable toolchain and
-`import std`).
-
-**No build system:** add `include/` to your include path (plus the
-constexpr flags above), or copy the amalgamated
-[`single-header/ctparsing.hpp`](single-header/ctparsing.hpp) (regenerate
-with `tools/single_header.py`).
-
-Requires C++17 (C++20 for the string-literal API). Runnable demos live
-in [`examples/`](examples/).
-
-Run the tests, of which most have to hold while they compile, too:
-
-```bash
-cmake --workflow --preset release
-./check                                # all that CI checks with one compiler
-```
-
-## License
-
-Apache License 2.0 with LLVM Exceptions (see [LICENSE](LICENSE)).
-The CTLL parser is Hana Dusíková's work, via notre; the grammar
-language is lark's; see [NOTICE](NOTICE).
+Apache License 2.0 with LLVM Exceptions, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
