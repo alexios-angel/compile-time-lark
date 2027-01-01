@@ -5,7 +5,7 @@ if(CTPARSING_MODULE)
 endif()
 project(
   ctparsing
-  VERSION 0.1.0
+  VERSION 0.2.0
   DESCRIPTION "Turns your grammar into a parser while your program compiles"
   HOMEPAGE_URL "https://github.com/alexios-angel/compile-time-parsing"
   LANGUAGES CXX)

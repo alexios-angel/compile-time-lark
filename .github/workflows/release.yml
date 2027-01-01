@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir try && cd try
           cp ../examples/hello.cpp try.cpp
-          printf '%s\n' 'cmake_minimum_required(VERSION 3.14)' 'project(try CXX)' 'find_package(ctparsing 0.1 REQUIRED)' \
+          printf '%s\n' 'cmake_minimum_required(VERSION 3.14)' 'project(try CXX)' 'find_package(ctparsing 0.2 REQUIRED)' \
             'add_executable(try try.cpp)' 'target_link_libraries(try ctparsing::ctparsing)' > CMakeLists.txt
           tar xzf ../dist/ctparsing-*.tar.gz && unzip -q ../dist/ctparsing-*.zip -d zip
           for folder in "$PWD"/ctparsing-* "$PWD"/zip/ctparsing-*; do

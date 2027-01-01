@@ -595,7 +595,7 @@ Long texts cost more while compiling: 8 KB of JSON take clang 20 about 2 seconds
 |---|---|
 | nothing | take `ctparsing.hpp` from the [newest release](https://github.com/alexios-angel/compile-time-parsing/releases/latest) and put it beside your code |
 | CMake | see below |
-| CMake, installed | `cmake -B build && cmake --install build`, then `find_package(ctparsing 0.1 REQUIRED)` |
+| CMake, installed | `cmake -B build && cmake --install build`, then `find_package(ctparsing 0.2 REQUIRED)` |
 | Debian or Ubuntu | take the `.deb` from the newest release: `sudo apt install ./libctparsing-dev_*_all.deb` |
 | Conan | `conan create .` in a clone of this repository |
 | pkg-config | `pkg-config --cflags ctparsing`, after one of the installations above |
@@ -605,7 +605,7 @@ Long texts cost more while compiling: 8 KB of JSON take clang 20 about 2 seconds
 include(FetchContent)
 FetchContent_Declare(ctparsing
   GIT_REPOSITORY https://github.com/alexios-angel/compile-time-parsing
-  GIT_TAG v0.1.0)
+  GIT_TAG v0.2.0)
 FetchContent_MakeAvailable(ctparsing)
 target_link_libraries(your-program PRIVATE ctparsing::ctparsing)
 ```

@@ -5,7 +5,7 @@ from conan.tools.layout import basic_layout
 
 class CtparsingConan(ConanFile):
     name = "ctparsing"
-    version = "0.1.0"
+    version = "0.2.0"
     license = "Apache-2.0 WITH LLVM-exception"
     url = "https://github.com/alexios-angel/compile-time-parsing"
     homepage = "https://github.com/alexios-angel/compile-time-parsing"
