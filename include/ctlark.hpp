@@ -234,5 +234,6 @@ constexpr auto parse() noexcept {
 #include "ctlark/debug.hpp"
 #include "ctlark/lark.hpp"
 #include "ctlark/numbers.hpp"
+#include "ctlark/transformer.hpp"
 
 #endif

@@ -72,8 +72,19 @@ for (std::string line; std::getline(std::cin, line);) {
 }
 ```
 
-`examples/calc.cpp` folds such a tree into a `double` — arithmetic
-proven by `static_assert`.
+And a transformer makes something else of a tree, with a function for each
+name:
+
+```c++
+constexpr auto calculate = ctlark::transformer<double>(
+    "add", [](double a, double b) { return a + b; },
+    "sub", [](double a, double b) { return a - b; },
+    "mul", [](double a, double b) { return a * b; },
+    "NUMBER", ctlark::to<double>);
+
+static_assert(calculate.transform(parser.parse("1 + 2 * 3")) == 7); // while compiling
+std::cout << calculate.transform(parser.parse(line)) << '\n';       // while running
+```
 
 ## How it works
 
@@ -180,8 +191,9 @@ template <grammar, start = "start"> class ctlark::lark {
     static constexpr std::string_view error();
 };
 
-// a number out of a text or a token: ctlark::to<double>("1.5")
-template <T> constexpr auto ctlark::to;
+// makes something else of a tree
+template <Result> constexpr auto ctlark::transformer(name, function, ...); // has transform(tree)
+template <T> constexpr auto ctlark::to;                                    // to<double>("1.5")
 ```
 
 There are three ways to hand over a text:
@@ -218,6 +230,20 @@ auto last = parser.parse(line).children()[-1];
 ```
 
 To keep a part without the rest, make a tree of it: `ctlark::parse_tree first = tree.children()[0];`
+
+**A transformer** goes from the leaves of a tree up to its root, like the `Transformer` of Python's
+lark, and a tree can be as deep as it likes. The function for a tree gets its children as arguments,
+and that for a terminal gets the token. What an argument is depends on its type:
+
+| A function that asks for | gets |
+|------|-----------|
+| a `double`, or whatever else the transformer makes | the value that was made of the child |
+| a `ctlark::node` | the child as it is, with its name and its place |
+| a `std::string_view` | the text of a token |
+| a `ctlark::values<double>` as its only argument | the values of all children, however many there are |
+
+The values are moved, so a transformer can make a `std::unique_ptr` or a `std::string`, too. What
+has no function has no value, and that is an error only if somebody asks for it.
 
 `ctlark::to<T>` reads a number, in a constant as well as while a program runs: a whole one into any
 type of integer, and others into the `float` or the `double` that is nearest to the text. It throws
