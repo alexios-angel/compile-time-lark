@@ -1,9 +1,9 @@
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
+#include "grammar.hpp"
 #include "names.hpp"
 #include "node.hpp"
-#include "program.hpp"
 #include "program_maker.hpp"
 #include "reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
@@ -34,6 +34,7 @@ template <std::size_t N> struct climits {
   static constexpr int nodes = static_cast<int>(4 * N + 320);
   static constexpr int pool = static_cast<int>(4 * N + 512);
   static constexpr int syms = static_cast<int>(N + 64);
+  static constexpr int ignored = syms;
   static constexpr int alts = static_cast<int>(N + 32);
   static constexpr int prods = static_cast<int>(4 * N + 64);
   static constexpr int rhs = static_cast<int>(8 * N + 128);
@@ -43,32 +44,6 @@ template <std::size_t N> struct climits {
   static constexpr int regexes = static_cast<int>(N / 3 + 64);
   static constexpr int parts = static_cast<int>(N + 256);
   static constexpr int max_depth = 64;
-};
-
-struct csym {
-  int name_off;
-  int name_len;
-  bool terminal;
-  bool defined;
-  bool imported;
-  bool ignored;
-  bool keyword; // terminals: a text without a name in the grammar
-  int lit_off;  // terminals in use that are one text: that text (or -1)
-  int lit_len;
-  int prio;
-  int pattern;        // terminals: root node id (-1 = not defined)
-  bool bang;          // rules: ! keep all tokens
-  bool cond;          // rules: ? inline when a single child
-  bool inlined;       // rules: name starts with _
-  bool splice;        // rules: synthetic helper, always splice children
-  int program;        // terminals in use: the root of the program
-  ascii_set begins;   // terminals in use: what a match can begin with
-  bool begins_beyond; // the same for characters beyond ASCII
-
-  /// Whether a match of this terminal can begin with a byte.
-  constexpr bool can_begin(int byte) const noexcept {
-    return byte < 0x80 ? begins.has(byte) : begins_beyond;
-  }
 };
 
 /// A symbol in a production.
@@ -86,19 +61,21 @@ struct calt {
   int alias_len;
 };
 
-struct cprod {
-  int lhs;
-  int rhs_off;
-  int rhs_len;
-  int alias_off;
-  int alias_len;
-  int next; // 1 + the next production of the same rule, 0 for the last
-};
-
-template <std::size_t N>
-struct grammar_tables
-    : programs<climits<N>::code, climits<N>::sets, climits<N>::items> {
+/// The tables while they are made.
+template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
   using lim = climits<N>;
+  using base = grammar_arrays<lim>;
+  using base::ignored;
+  using base::ignored_count;
+  using base::pool;
+  using base::pool_count;
+  using base::prod_count;
+  using base::prods;
+  using base::rhs_count;
+  using base::rhs_dropped;
+  using base::rhs_pool;
+  using base::sym_count;
+  using base::syms;
 
   bool ok = true;
   char error[128]{};
@@ -109,30 +86,15 @@ struct grammar_tables
   cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
   int node_count = 0;
 
-  char pool[static_cast<std::size_t>(lim::pool)]{};
-  int pool_count = 0;
-
-  csym syms[static_cast<std::size_t>(lim::syms)]{};
-  int sym_count = 0;
-
   calt alts[static_cast<std::size_t>(lim::alts)]{};
   int alt_count = 0;
 
-  cprod prods[static_cast<std::size_t>(lim::prods)]{};
-  int prod_count = 0;
-  // The symbols of each production, and ~production after the last one.
-  int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
-  bool rhs_dropped[static_cast<std::size_t>(lim::rhs)]{};
-  int rhs_count = 0;
-  // For each rule: 1 + its first production, and 1 + its last one.
-  int first_prod[static_cast<std::size_t>(lim::syms)]{};
+  /// For each rule: 1 + its last production.
   int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
   int regex_count = 0;
 
-  int ignored[static_cast<std::size_t>(lim::syms)]{};
-  int ignored_count = 0;
   int ignore_count = 0; // the %ignore statements
   int anon_count = 0;
   int helper_count = 0;
@@ -379,7 +341,7 @@ struct grammar_tables
     rhs_pool[rhs_count++] = ~prod_count;
     prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
     if (last_prod[lhs] == 0) {
-      first_prod[lhs] = prod_count;
+      syms[lhs].first_prod = prod_count;
     } else {
       prods[last_prod[lhs] - 1].next = prod_count;
     }
@@ -601,15 +563,6 @@ struct grammar_tables
              name_of(i));
       }
     }
-  }
-
-  constexpr int find_rule(std::string_view name) const noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (!syms[i].terminal && name_of(i) == name) {
-        return i;
-      }
-    }
-    return -1;
   }
 
   // --- the driver

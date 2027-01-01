@@ -1,6 +1,7 @@
 #ifndef CTLARK__CHART__HPP
 #define CTLARK__CHART__HPP
 
+#include "grammar.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #endif
@@ -19,33 +20,40 @@
 
 namespace ctlark::detail {
 
-/// Room for `Items` items. In all of these arrays, 0 stands for "none". Item 0
-/// isn't a production: it only waits for the start rule.
-template <typename GT, std::size_t Items> struct chart {
-  const GT &g;
-
-  int at[Items]{};    // the next symbol, as an index into g.rhs_pool
-  int asker[Items]{}; // the first item that waited for the left side
-  int set[Items]{};   // how many tokens have been read
-  int prev[Items]{};  // the item before the last symbol was read
-  int child[Items]{}; // the finished item that was read, none for a token
+/// The memory of a chart. In all of these arrays, 0 stands for "none", which
+/// they have to be full of at first.
+struct chart_room {
+  std::size_t items; // the size of each array up to `seen`
+  int *at;           // the next symbol, as an index into g.rhs_pool
+  int *asker;        // the first item that waited for the left side
+  int *set;          // how many tokens have been read
+  int *prev;         // the item before the last symbol was read
+  int *child;        // the finished item that was read, none for a token
   // The next item that waits for the same symbol in the same set. For the first
   // finished item that answers an asker in a set: the best one that does.
-  int link[Items]{};
-  int done[Items]{};  // for an asker: the newest finished item that answers it
-  int older[Items]{}; // the item before in the same bucket
-  int seen[Items]{};  // the last walk of leads_to() that came here
-  int count = 1;
+  int *link;
+  int *done;  // for an asker: the newest finished item that answers it
+  int *older; // the item before in the same bucket
+  int *seen;  // the last walk of leads_to() that came here
+  // For each symbol of the grammar:
+  int *newest; // 1 + the newest asker
+  int *wanted; // the terminals that this set waits for
+};
 
+struct chart : chart_room {
+  const grammar_view &g;
+
+  int count = 1; // Item 0 isn't a production. It waits for the start rule.
   int set_now = 0;
-  int set_begin = 1;           // the first item of this set
-  int newest[GT::lim::syms]{}; // 1 + the newest asker for each symbol
-  int wanted[GT::lim::syms]{}; // the terminals that this set waits for
+  int set_begin = 1; // the first item of this set
   int wanted_count = 0;
   static constexpr int buckets = 256;
   int bucket[buckets]{};
   int walks = 0;
   bool overflow = false;
+
+  constexpr chart(const grammar_view &tables, const chart_room &room) noexcept
+      : chart_room{room}, g{tables} {}
 
   constexpr void begin(int start) noexcept {
     newest[start] = 1;
@@ -89,7 +97,7 @@ private:
   }
 
   constexpr int add(int where, int asked_by, int before, int what) noexcept {
-    if (count == static_cast<int>(Items)) {
+    if (count == static_cast<int>(items)) {
       overflow = true;
       return 0;
     }
@@ -102,8 +110,8 @@ private:
   }
 
   constexpr void predict(int rule, int asked_by) noexcept {
-    for (int p = g.first_prod[rule] - 1; p >= 0; p = g.prods[p].next - 1) {
-      add(g.prods[p].rhs_off, asked_by, 0, 0);
+    for (int p = g.syms[rule].first_prod; p != 0; p = g.prods[p - 1].next) {
+      add(g.prods[p - 1].rhs_off, asked_by, 0, 0);
     }
   }
 

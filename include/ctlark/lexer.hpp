@@ -1,7 +1,7 @@
 #ifndef CTLARK__LEXER__HPP
 #define CTLARK__LEXER__HPP
 
-#include "compile.hpp"
+#include "chart.hpp"
 #include "machine.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -19,35 +19,35 @@
 
 namespace ctlark::detail {
 
-/// Reads a text of at most `M` bytes.
-template <typename GT, std::size_t M> struct lexer {
-  const GT &g;
-  std::string_view text;
-  machine<GT, 24 * (M + 10), 4 * (M + 2)> matcher{g, text};
+struct lexer {
+  const grammar_view &g;
+  machine matcher;
 
   // What find() has found: a terminal, or none.
   int best = none;
   int length = 0;
 
-  template <typename Chart>
-  constexpr void find(const Chart &chart, std::size_t at) noexcept {
+  constexpr lexer(const grammar_view &tables, std::string_view text,
+                  const machine_room &room) noexcept
+      : g{tables}, matcher{g, text, room} {}
+
+  constexpr void find(const chart &items, std::size_t at) noexcept {
     best = none;
     length = 0;
-    const int byte = byte_at(text, static_cast<int>(at));
-    for (int i = 0; i < chart.wanted_count; ++i) {
-      match(chart, chart.wanted[i], static_cast<int>(at), byte);
+    const int byte = byte_at(matcher.text, static_cast<int>(at));
+    for (int i = 0; i < items.wanted_count; ++i) {
+      match(items, items.wanted[i], static_cast<int>(at), byte);
     }
     for (int i = 0; i < g.ignored_count; ++i) {
-      if (!chart.is_wanted(g.ignored[i])) {
-        match(chart, g.ignored[i], static_cast<int>(at), byte);
+      if (!items.is_wanted(g.ignored[i])) {
+        match(items, g.ignored[i], static_cast<int>(at), byte);
       }
     }
   }
 
 private:
   /// Tries a terminal if it can begin with this byte and isn't behind already.
-  template <typename Chart>
-  constexpr void match(const Chart &chart, int terminal, int at,
+  constexpr void match(const chart &items, int terminal, int at,
                        int byte) noexcept {
     const csym &symbol = g.syms[terminal];
     if (!symbol.can_begin(byte) ||
@@ -55,14 +55,13 @@ private:
       return;
     }
     const int read = matcher.match(symbol.program, at) - at;
-    if (read > 0 && is_better(chart, terminal, read)) {
+    if (read > 0 && is_better(items, terminal, read)) {
       best = terminal;
       length = read;
     }
   }
 
-  template <typename Chart>
-  constexpr bool is_better(const Chart &chart, int a, int read) const noexcept {
+  constexpr bool is_better(const chart &items, int a, int read) const noexcept {
     const int b = best;
     if (b == none || g.syms[a].prio != g.syms[b].prio) {
       return true; // it would not have been tried with a lower priority
@@ -70,8 +69,8 @@ private:
     if (read != length) {
       return read > length;
     }
-    if (chart.is_wanted(a) != chart.is_wanted(b)) {
-      return chart.is_wanted(a);
+    if (items.is_wanted(a) != items.is_wanted(b)) {
+      return items.is_wanted(a);
     }
     const bool a_is_text = g.syms[a].lit_off >= 0;
     if (a_is_text != (g.syms[b].lit_off >= 0)) {

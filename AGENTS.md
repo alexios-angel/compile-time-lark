@@ -23,9 +23,12 @@
 - `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
 - `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `node.hpp`, and
   `regex_reader.hpp` its regexes. `common.hpp` has the terminals that `%import common.NAME` brings.
-- `include/ctlark/compile.hpp` makes tables of these nodes, with a name from `names.hpp` for each
-  terminal that has none, and `program_maker.hpp` a program (`program.hpp`) of each terminal.
-  `machine.hpp` matches with it, `lexer.hpp` finds the next token with that, and `earley.hpp` parses.
+- `include/ctlark/compile.hpp` makes the tables of `grammar.hpp` from these nodes, with a name from
+  `names.hpp` for each terminal that has none, and `program_maker.hpp` a program (`program.hpp`) of
+  each terminal.
+- `include/ctlark/earley.hpp` parses. `lexer.hpp` finds the next token for it with `machine.hpp`,
+  `chart.hpp` keeps all ways to read the tokens so far, and `tree_builder.hpp` makes the tree. None
+  of these is a template on the grammar or the text: they get tables and memory as pointers.
 - `include/ctlark/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.

@@ -102,12 +102,11 @@ namespace detail {
 
 // display spelling of a terminal: named terminals by name, anonymous
 // keyword literals by their content
-template <typename GT>
-constexpr bool term_is_literal(const GT &g, int sym) noexcept {
+constexpr bool term_is_literal(const grammar_view &g, int sym) noexcept {
   return g.syms[sym].keyword;
 }
-template <typename GT>
-constexpr std::string_view term_display(const GT &g, int sym) noexcept {
+constexpr std::string_view term_display(const grammar_view &g,
+                                        int sym) noexcept {
   if (term_is_literal(g, sym)) {
     return g.pool_view(g.syms[sym].lit_off, g.syms[sym].lit_len);
   }
@@ -177,8 +176,8 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   s.put("^");
 }
 
-template <typename GT, typename Sink>
-constexpr void render_expected(Sink &s, const GT &g,
+template <typename Sink>
+constexpr void render_expected(Sink &s, const grammar_view &g,
                                const parse_failure &failure) noexcept {
   for (int i = 0; i < failure.expected_count; ++i) {
     s.put(i == 0 ? "\nexpected: " : ", ");
@@ -213,12 +212,9 @@ constexpr std::string_view name_of_error(error_kind kind) noexcept {
   }
 }
 
-template <typename GT>
-constexpr std::string_view reason_of_error(const GT &g, error_kind kind,
+constexpr std::string_view reason_of_error(error_kind kind,
                                            bool is_at_end) noexcept {
   switch (kind) {
-  case error_kind::bad_grammar_text:
-    return g.text_error;
   case error_kind::lex:
     return "no expected terminal matches";
   case error_kind::parse:
@@ -232,16 +228,17 @@ constexpr std::string_view reason_of_error(const GT &g, error_kind kind,
 
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
-template <typename GT, typename Sink>
-constexpr void render_error(Sink &s, const GT &g, error_kind kind,
+template <typename Sink>
+constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
                             std::string_view text, std::size_t pos,
                             const parse_failure &failure,
-                            std::string_view start_rule) noexcept {
+                            std::string_view start_rule,
+                            std::string_view grammar_problem) noexcept {
   if (kind == error_kind::none) {
     return;
   }
   if (kind == error_kind::bad_grammar) {
-    s.put(g.error_view());
+    s.put(grammar_problem);
     return;
   }
   if (kind == error_kind::no_start_rule) {
@@ -259,7 +256,9 @@ constexpr void render_error(Sink &s, const GT &g, error_kind kind,
   s.put(", column ");
   put_uint(s, at.column);
   s.put(": ");
-  s.put(reason_of_error(g, kind, pos >= text.size()));
+  s.put(kind == error_kind::bad_grammar_text
+            ? grammar_problem
+            : reason_of_error(kind, pos >= text.size()));
   render_snippet(s, text, pos);
   render_expected(s, g, failure);
 }
@@ -332,7 +331,7 @@ constexpr error_kind kind_of(perr failure) noexcept {
 template <typename PD> constexpr error_kind classify() noexcept {
   if constexpr (!PD::def::text_ok) {
     return error_kind::bad_grammar_text;
-  } else if constexpr (!PD::def::tables.ok) {
+  } else if constexpr (!PD::def::ok) {
     return error_kind::bad_grammar;
   } else if constexpr (PD::start_sym < 0) {
     return error_kind::no_start_rule;
@@ -342,8 +341,8 @@ template <typename PD> constexpr error_kind classify() noexcept {
 }
 
 /// What a parse of `text` failed at.
-template <typename GT>
-constexpr error_info_t info_of(const GT &g, const parse_failure &failure,
+constexpr error_info_t info_of(const grammar_view &g,
+                               const parse_failure &failure,
                                std::string_view text) noexcept {
   error_info_t e{};
   e.kind = kind_of(failure.kind);
@@ -373,12 +372,12 @@ template <typename PD> constexpr error_info_t error_info_of() noexcept {
     e.line = place.line;
     e.column = place.column;
     return e;
-  } else if constexpr (!PD::def::tables.ok || PD::start_sym < 0) {
+  } else if constexpr (!PD::def::ok || PD::start_sym < 0) {
     error_info_t e{};
     e.kind = classify<PD>();
     return e;
   } else {
-    return info_of(PD::def::tables, PD::result.failure, input_text<PD>::view);
+    return info_of(PD::def::view, PD::result.failure, input_text<PD>::view);
   }
 }
 
@@ -402,9 +401,14 @@ template <typename PD> struct message_storage {
     }
   }
 
+  static constexpr std::string_view grammar_problem() noexcept {
+    return kind == error_kind::bad_grammar_text ? PD::def::made.text_error
+                                                : PD::def::made.error_view();
+  }
+
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.failure,
-                 start_text<PD>::view);
+    render_error(s, PD::def::view, kind, text(), pos(), PD::result.failure,
+                 start_text<PD>::view, grammar_problem());
   }
 
   static constexpr std::size_t measure() noexcept {

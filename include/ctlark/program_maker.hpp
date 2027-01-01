@@ -1,8 +1,8 @@
 #ifndef CTLARK__PROGRAM_MAKER__HPP
 #define CTLARK__PROGRAM_MAKER__HPP
 
+#include "grammar.hpp"
 #include "node.hpp"
-#include "program.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
@@ -98,7 +98,7 @@ private:
 
   constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
                          int modes = 0) noexcept {
-    if (g.code_count >= Tables::part_room) {
+    if (g.code_count >= Tables::lim::code) {
       g.fail("ctlark: the terminals are too large");
       return 0;
     }
@@ -442,7 +442,7 @@ private:
   // Sets
 
   constexpr void begin_set() noexcept {
-    if (g.set_count >= Tables::set_room) {
+    if (g.set_count >= Tables::lim::sets) {
       g.fail("ctlark: the terminals have too many sets");
       g.set_count = 0;
     }
@@ -450,7 +450,7 @@ private:
   }
 
   constexpr void add_item(int low, int high) noexcept {
-    if (g.item_count >= Tables::item_room) {
+    if (g.item_count >= Tables::lim::items) {
       g.fail("ctlark: the sets of the terminals are too large");
       return;
     }
@@ -466,9 +466,9 @@ private:
       found.add(low, high);
       return found;
     }
-    found = ascii_of(static_cast<char_class>(-low),
-                     (high & Tables::is_only_ascii) != 0);
-    if ((high & Tables::is_negative) != 0) {
+    found =
+        ascii_of(static_cast<char_class>(-low), (high & class_only_ascii) != 0);
+    if ((high & class_negative) != 0) {
       found.invert();
     }
     return found;
@@ -509,7 +509,7 @@ private:
   /// Four letters beyond ASCII are the same as some of ASCII but for the case.
   constexpr void fold_beyond_ascii(int self) noexcept {
     for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
-      if (!g.names(self, letter, false)) {
+      if (!g.view().names(self, letter, false)) {
         continue;
       }
       for (int i = next_case(letter); i != letter; i = next_case(i)) {
@@ -541,9 +541,8 @@ private:
   constexpr void add_node(int node, int modes) noexcept {
     const cnode &n = g.nodes[node];
     if (n.kind == pk::cls) {
-      add_item(-n.a,
-               ((n.flags & negative) != 0 ? Tables::is_negative : 0) |
-                   ((modes & only_ascii) != 0 ? Tables::is_only_ascii : 0));
+      add_item(-n.a, ((n.flags & negative) != 0 ? class_negative : 0) |
+                         ((modes & only_ascii) != 0 ? class_only_ascii : 0));
     } else {
       add_item(n.a, n.kind == pk::range ? n.b : n.a);
     }

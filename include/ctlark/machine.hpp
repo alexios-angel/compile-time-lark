@@ -1,7 +1,7 @@
 #ifndef CTLARK__MACHINE__HPP
 #define CTLARK__MACHINE__HPP
 
-#include "program.hpp"
+#include "grammar.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -17,9 +17,28 @@
 
 namespace ctlark::detail {
 
-/// Slots is the room of the stack, and Words that for remembering failures.
-template <typename GT, std::size_t Slots, std::size_t Words> struct machine {
-  const GT &g;
+/// The memory of a machine.
+struct machine_room {
+  // The registers: a number and a place for each part, and for each group,
+  // where it ends and begins.
+  int *number;
+  int *place;
+  // Three numbers for each entry: a register with its old number and place, or
+  // ~a part that has another way.
+  int *stack;
+  std::size_t slots;
+  /// A bit for each loop at each place.
+  std::uint64_t *dead;
+  std::size_t words;
+};
+
+/// How many registers a machine needs for the programs of a grammar.
+constexpr std::size_t registers_for(const grammar_view &g) noexcept {
+  return static_cast<std::size_t>(g.code_count + most_groups) + 1;
+}
+
+struct machine : private machine_room {
+  const grammar_view &g;
   std::string_view text;
   int end = static_cast<int>(text.size());
   bool overflow = false; ///< the stack was too small
@@ -27,8 +46,9 @@ template <typename GT, std::size_t Slots, std::size_t Words> struct machine {
   /// where that happens.
   int patience = 1000;
 
-  constexpr machine(const GT &tables, std::string_view of) noexcept
-      : g{tables}, text{of} {}
+  constexpr machine(const grammar_view &tables, std::string_view of,
+                    const machine_room &room) noexcept
+      : machine_room{room}, g{tables}, text{of} {}
 
   /// Matches a terminal at a place. Gives where the match ends, or none.
   constexpr int match(int terminal, int start) noexcept {
@@ -62,24 +82,12 @@ private:
   int here = 0;
   int began = 0;
 
-  // The registers: a number and a place for each part, and for each group,
-  // where it ends and begins.
-  static constexpr std::size_t registers =
-      static_cast<std::size_t>(GT::part_room + most_groups) + 1;
-  int number[registers]{};
-  int place[registers]{};
+  std::size_t size = 0; ///< of the stack
 
-  // Three numbers for each entry: a register with its old number and place, or
-  // ~a part that has another way.
-  int stack[Slots]{};
-  std::size_t size = 0;
-
-  static constexpr int group(int which) noexcept {
-    return GT::part_room + which;
-  }
+  constexpr int group(int which) const noexcept { return g.code_count + which; }
 
   constexpr void push(int what, int n, int at) noexcept {
-    if (size + 3 > Slots) {
+    if (size + 3 > slots) {
       overflow = true;
       return;
     }
@@ -313,8 +321,7 @@ private:
   // more, because there are so many ways to share the letters out between the
   // loops.
 
-  std::uint64_t dead[Words]{}; ///< a bit for each loop at each place
-  std::size_t dead_count = 0;  ///< how many of the words are in use
+  std::size_t dead_count = 0; ///< how many words of `dead` are in use
   int tries = 0;
   bool remembers = false;
 
@@ -368,7 +375,7 @@ private:
       }
     }
     const std::size_t bit = bit_of(i);
-    if (bit / 64 < Words) {
+    if (bit / 64 < words) {
       while (dead_count <= bit / 64) {
         dead[dead_count++] = 0;
       }

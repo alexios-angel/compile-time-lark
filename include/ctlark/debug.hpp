@@ -24,7 +24,6 @@
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string_view>
 #include <vector>
 #ifdef CTLARK_DEBUG_STDERR
@@ -137,15 +136,18 @@ constexpr traced_result<Cap> traced_parse() noexcept {
   if constexpr (!pd::def::text_ok) {
     r.error.kind = error_kind::bad_grammar_text;
     r.log.event("grammar: the grammar text is not valid Lark");
-  } else if constexpr (!pd::def::tables.ok) {
+  } else if constexpr (!pd::def::ok) {
     r.error.kind = error_kind::bad_grammar;
     r.log.event("grammar: not usable:", ctlark::grammar_error<grammar>());
   } else if constexpr (pd::start_sym < 0) {
     r.error.kind = error_kind::no_start_rule;
     r.log.event("grammar: the start rule is not defined");
   } else {
-    const auto pr = ctlark::detail::run_parse_traced<pd::def::tables, pd::in,
-                                                     pd::start_sym>(&r.log);
+    const auto pr = ctlark::detail::parse_within<
+        typename pd::def, pd::in,
+        ctlark::detail::best_attempt<typename pd::def, pd::in,
+                                     pd::start_sym>::sizes>(pd::start_sym,
+                                                            &r.log);
     r.ok = pr.ok;
     if (!pr.ok) {
       // rebuild the input characters locally so this path also
@@ -154,7 +156,7 @@ constexpr traced_result<Cap> traced_parse() noexcept {
       for (std::size_t i = 0; i < pd::in.size(); ++i) {
         buf[i] = static_cast<char>(pd::in[i]);
       }
-      r.error = detail::info_of(pd::def::tables, pr.failure,
+      r.error = detail::info_of(pd::def::view, pr.failure,
                                 std::string_view{buf, pd::in.size()});
       // the string_views in error.expected point into the static
       // grammar tables, never into buf, so returning them is fine
@@ -166,10 +168,9 @@ constexpr traced_result<Cap> traced_parse() noexcept {
 // --- parse_runtime: runtime input, compile-time grammar
 //
 // Recognition only (lexing + Earley); the tree-shaping stage that
-// parse<>() adds cannot fail on a recognized input except by depth.
-// MaxTokens bounds the token stream; inputs longer than that report
-// overflow. The chart lives on the heap - this is not constexpr, on
-// purpose.
+// parse<>() adds cannot fail on a recognized input.
+// Inputs longer than MaxTokens bytes report overflow. The chart lives on
+// the heap - this is not constexpr, on purpose.
 
 CTLL_EXPORT struct runtime_token {
   std::string_view name;  // terminal name in the grammar tables
@@ -183,6 +184,61 @@ CTLL_EXPORT struct runtime_result {
   std::vector<runtime_token> tokens{};
 };
 
+namespace detail {
+
+/// The memory of a parser on the heap. That of the tree builder is missing.
+struct heap_memory {
+  std::vector<int> numbers;
+  std::vector<std::uint64_t> dead;
+  parser_room room{};
+
+  explicit heap_memory(const parse_sizes &sizes)
+      : numbers(9 * sizes.items + 2 * sizes.symbols + 2 * sizes.registers +
+                sizes.slots + 3 * sizes.tokens),
+        dead(sizes.words) {
+    int *next = numbers.data();
+    const auto take = [&next](std::size_t count) {
+      int *const first = next;
+      next += count;
+      return first;
+    };
+    chart_room &items = room.items;
+    items.items = sizes.items;
+    for (int **array :
+         {&items.at, &items.asker, &items.set, &items.prev, &items.child,
+          &items.link, &items.done, &items.older, &items.seen}) {
+      *array = take(sizes.items);
+    }
+    items.newest = take(sizes.symbols);
+    items.wanted = take(sizes.symbols);
+    room.matcher = {take(sizes.registers), take(sizes.registers),
+                    take(sizes.slots),     sizes.slots,
+                    dead.data(),           sizes.words};
+    room.token_symbol = take(sizes.tokens);
+    room.token_at = take(sizes.tokens);
+    room.token_length = take(sizes.tokens);
+  }
+};
+
+/// Gives false when it needs more memory.
+inline bool run_on_heap(runtime_result &out, const grammar_view &g,
+                        std::string_view in, int start, bool is_usual) {
+  const heap_memory memory{sizes_for(g, in.size(), is_usual)};
+  parser<> p{g, in, memory.room};
+  p.run(start);
+  out.error = info_of(g, p.failure, in);
+  out.ok = out.error.ok();
+  for (int i = 0; out.ok && i < p.token_count; ++i) {
+    const auto offset = static_cast<std::size_t>(p.token_at[i]);
+    const auto size = static_cast<std::size_t>(p.token_length[i]);
+    out.tokens.push_back(runtime_token{g.name_of(p.token_symbol[i]),
+                                       in.substr(offset, size), offset});
+  }
+  return out.error.kind != error_kind::overflow;
+}
+
+} // namespace detail
+
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, std::size_t MaxTokens = 1024>
 runtime_result parse_runtime(std::string_view in,
                              std::string_view start_rule = "start") {
@@ -191,12 +247,11 @@ runtime_result parse_runtime(std::string_view in,
   if constexpr (!gd::text_ok) {
     r.error.kind = error_kind::bad_grammar_text;
     return r;
-  } else if constexpr (!gd::tables.ok) {
+  } else if constexpr (!gd::ok) {
     r.error.kind = error_kind::bad_grammar;
     return r;
   } else {
-    static constexpr auto &g = gd::tables;
-    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
+    const ctlark::detail::grammar_view &g = gd::view;
     const int start_sym = g.find_rule(start_rule);
     if (start_sym < 0) {
       r.error.kind = error_kind::no_start_rule;
@@ -206,23 +261,8 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    using parser =
-        ctlark::detail::parser<GT, MaxTokens,
-                               ctlark::detail::item_room(g, MaxTokens)>;
-    const std::unique_ptr<parser> p{new parser{g, in}};
-    p->run(start_sym);
-    r.error = detail::info_of(g, p->failure, in);
-    r.ok = r.error.ok();
-    if (!r.ok) {
-      return r;
-    }
-    r.tokens.reserve(static_cast<std::size_t>(p->token_count));
-    for (int i = 0; i < p->token_count; ++i) {
-      const auto offset = static_cast<std::size_t>(p->token_at[i]);
-      r.tokens.push_back(runtime_token{
-          g.name_of(p->token_symbol[i]),
-          in.substr(offset, static_cast<std::size_t>(p->token_length[i])),
-          offset});
+    if (!detail::run_on_heap(r, g, in, start_sym, true)) {
+      detail::run_on_heap(r, g, in, start_sym, false);
     }
     return r;
   }
@@ -236,11 +276,11 @@ namespace detail {
 // asking for a token dump does not disturb the cached parse)
 template <typename PD> struct tokens_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    constexpr auto &g = PD::def::tables;
-    constexpr std::size_t M = PD::in.size();
-    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
+    const grammar_view &g = PD::def::view;
     const std::string_view in = input_text<PD>::view;
-    parser<GT, M, item_room(g, M)> p{g, in};
+    parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
+        memory{};
+    parser<> p{g, in, memory.room()};
     p.run(PD::start_sym);
     // Also those before a failure.
     for (int i = 0; i < p.token_count; ++i) {
@@ -289,7 +329,7 @@ CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr std::string_view dump_tokens() noexcept {
   using pd = ctlark::detail::parse_def<grammar, input, start>;
-  if constexpr (!pd::def::text_ok || !pd::def::tables.ok) {
+  if constexpr (!pd::def::ok) {
     return ctlark::grammar_error<grammar>();
   } else if constexpr (pd::start_sym < 0) {
     return "ctlark: the start rule is not defined in the grammar";
@@ -304,7 +344,7 @@ namespace detail {
 
 template <typename GD> struct grammar_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    const auto &g = GD::tables;
+    const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {
         continue;
@@ -369,7 +409,7 @@ template <typename GD> struct grammar_storage {
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr std::string_view dump_grammar() noexcept {
   using gd = ctlark::detail::grammar_def<grammar>;
-  if constexpr (!gd::text_ok || !gd::tables.ok) {
+  if constexpr (!gd::ok) {
     return ctlark::grammar_error<grammar>();
   } else {
     return detail::grammar_storage<gd>::view;

@@ -229,11 +229,11 @@ Software.
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
-#ifndef CTLARK__NAMES__HPP
-#define CTLARK__NAMES__HPP
+#ifndef CTLARK__GRAMMAR__HPP
+#define CTLARK__GRAMMAR__HPP
 
-#ifndef CTLARK__CURSOR__HPP
-#define CTLARK__CURSOR__HPP
+#ifndef CTLARK__PROGRAM__HPP
+#define CTLARK__PROGRAM__HPP
 
 #ifndef CTLARK__CHARACTERS__HPP
 #define CTLARK__CHARACTERS__HPP
@@ -896,6 +896,295 @@ constexpr bool is_in_class(char_class which, int code,
 
 #endif
 #ifndef CTLARK_IN_A_MODULE
+#include <cstdint>
+#endif
+
+// What becomes of a terminal: a program for the machine in machine.hpp.
+//
+// It is a tree that lies in an array, and every part of it has a number. What
+// is inside of a part has a smaller number than the part. The programs of all
+// terminals are in the same arrays.
+//
+// This and the machine began as those of notre, which matches the regexes of
+// PCRE2: https://github.com/alexios-angel/notre
+
+namespace ctlark::detail {
+
+/// What a part does. The numbers a and b say more.
+enum class op : std::uint8_t {
+  text,       ///< takes the b bytes from a on in the pool
+  one_of,     ///< takes a character of set a
+  loop,       ///< does what is inside, a to b times. A negative b is ~the
+              ///< number of a loop without a limit
+  either,     ///< does one of the branches inside
+  branch,     ///< a row of parts in part a, which is an either or a test
+  group,      ///< what is inside is group a
+  atomic,     ///< does what is inside, only in the first way that matches
+  look,       ///< looks whether what is inside is here
+  test,       ///< does the first branch if group a is set, or else the second
+  again,      ///< takes what group a has taken
+  back,       ///< goes a characters back
+  word_edge,  ///< \b
+  text_begin, ///< \A
+  text_end,   ///< \Z
+  line_begin, ///< ^
+  line_end,   ///< $
+  whole,      ///< all of a terminal, which has a groups that parts ask for,
+              ///< and b loops without a limit
+};
+
+/// What else there is to say about a part.
+enum trait : std::uint8_t {
+  lazy = 1,       ///< a loop that takes as few rounds as it can
+  possessive = 2, ///< a loop that never gives a round back
+  negative = 4,   ///< what is inside of a look must not be here
+  behind = 8,     ///< a look at what comes before
+  simple = 16,    ///< a loop over a part that takes one character
+};
+
+/// The flags of a regex. No part needs the last two: they only say how to read
+/// one, and that a regex knows all of Unicode, which it does anyway.
+enum mode : std::uint8_t {
+  folds = 1,      ///< i: upper case is the same as lower case
+  lines = 2,      ///< m: ^ and $ find the begin and the end of lines
+  dot_all = 4,    ///< s: a dot takes the end of a line, too
+  only_ascii = 8, ///< a: \w, \d, \s and the flag i know only ASCII
+  verbose = 16,   ///< x: white space and comments mean nothing
+  unicode = 32,   ///< u
+};
+
+/// A part of a program, and where to go on.
+struct part {
+  op kind;
+  std::uint8_t traits;
+  std::uint8_t modes;
+  int a;
+  int b;
+  int first; ///< the first part inside, or ~itself when there is none
+  int next;  ///< the part behind it, or ~the one around it, if it is the last
+
+  constexpr bool has(trait which) const noexcept {
+    return (traits & which) != 0;
+  }
+  constexpr bool has(mode which) const noexcept { return (modes & which) != 0; }
+};
+
+/// How many groups a terminal can have.
+inline constexpr int most_groups = 100;
+/// How many loops without a limit a terminal can have.
+inline constexpr int most_loops = 256;
+
+/// What else there is to say about a class in a set.
+inline constexpr int class_negative = 1;
+inline constexpr int class_only_ascii = 2;
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// The tables of a grammar: what compile.hpp makes of its text, and all that the
+// parser knows of it.
+
+namespace ctlark::detail {
+
+/// A rule or a terminal. Names and texts lie in the grammar's pool.
+struct csym {
+  int name_off;
+  int name_len;
+  bool terminal;
+  bool defined;
+  bool imported;
+  bool ignored;
+  bool keyword; // terminals: a text without a name in the grammar
+  int lit_off;  // terminals in use that are one text: that text (or -1)
+  int lit_len;
+  int prio;
+  int pattern;        // terminals: root node id (-1 = not defined)
+  bool bang;          // rules: ! keep all tokens
+  bool cond;          // rules: ? inline when a single child
+  bool inlined;       // rules: name starts with _
+  bool splice;        // rules: synthetic helper, always splice children
+  int first_prod;     // rules: 1 + their first production
+  int program;        // terminals in use: the root of the program
+  ascii_set begins;   // terminals in use: what a match can begin with
+  bool begins_beyond; // the same for characters beyond ASCII
+
+  /// Whether a match of this terminal can begin with a byte.
+  constexpr bool can_begin(int byte) const noexcept {
+    return byte < 0x80 ? begins.has(byte) : begins_beyond;
+  }
+};
+
+struct cprod {
+  int lhs;
+  int rhs_off;
+  int rhs_len;
+  int alias_off;
+  int alias_len;
+  int next; // 1 + the next production of the same rule, 0 for the last
+};
+
+/// The tables as the parser reads them. They belong to somebody else.
+struct grammar_view {
+  const char *pool;
+  const csym *syms;
+  int sym_count;
+  const cprod *prods;
+  int prod_count;
+  const int *rhs_pool;
+  const bool *rhs_dropped;
+  int rhs_count;
+  const int *ignored;
+  int ignored_count;
+  const part *code;
+  int code_count;
+  const ascii_set *set_ascii;
+  const bool *set_negative;
+  const int *set_items;
+  const int *item_low;
+  const int *item_high;
+
+  constexpr std::string_view pool_view(int off, int len) const noexcept {
+    return std::string_view{pool + off, static_cast<std::size_t>(len)};
+  }
+  constexpr std::string_view name_of(int sym) const noexcept {
+    return pool_view(syms[sym].name_off, syms[sym].name_len);
+  }
+
+  constexpr int find_rule(std::string_view name) const noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (!syms[i].terminal && name_of(i) == name) {
+        return i;
+      }
+    }
+    return none;
+  }
+
+  /// Whether a set has a character.
+  constexpr bool has(int set, int code_of_it, bool any_case) const noexcept {
+    if (code_of_it < 0x80) {
+      return set_ascii[set].has(code_of_it);
+    }
+    bool found = names(set, code_of_it, true);
+    for (int other = next_case(code_of_it);
+         any_case && !found && other != code_of_it; other = next_case(other)) {
+      found = names(set, other, false);
+    }
+    return found != set_negative[set];
+  }
+
+  /// Whether an item of a set has a character. A class counts only for the
+  /// character that is in the text, and not for the same letter in another
+  /// case.
+  constexpr bool names(int set, int character, bool is_itself) const noexcept {
+    for (int i = set_items[set]; i < set_items[set + 1]; ++i) {
+      const int low = item_low[i];
+      const int high = item_high[i];
+      if (low >= 0 ? character >= low && character <= high
+                   : is_itself &&
+                         is_in_class(static_cast<char_class>(-low), character,
+                                     (high & class_only_ascii) != 0) !=
+                             ((high & class_negative) != 0)) {
+        return true;
+      }
+    }
+    return false;
+  }
+};
+
+/// The tables themselves, with as much room as Limits says.
+template <typename Limits> struct grammar_arrays {
+  using lim = Limits;
+
+  char pool[static_cast<std::size_t>(lim::pool)]{};
+  int pool_count = 0;
+  csym syms[static_cast<std::size_t>(lim::syms)]{};
+  int sym_count = 0;
+  cprod prods[static_cast<std::size_t>(lim::prods)]{};
+  int prod_count = 0;
+  // The symbols of each production, and ~production after the last one.
+  int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
+  bool rhs_dropped[static_cast<std::size_t>(lim::rhs)]{};
+  int rhs_count = 0;
+  int ignored[static_cast<std::size_t>(lim::ignored)]{};
+  int ignored_count = 0;
+
+  part code[static_cast<std::size_t>(lim::code)]{};
+  int code_count = 0;
+  // The characters of ASCII in each set, for which nothing else counts, and its
+  // items for all the others.
+  ascii_set set_ascii[static_cast<std::size_t>(lim::sets)]{};
+  bool set_negative[static_cast<std::size_t>(lim::sets)]{};
+  int set_items[static_cast<std::size_t>(lim::sets) +
+                1]{}; ///< where they begin
+  int set_count = 0;
+  // An item has all characters from its low to its high one. When low is
+  // negative, it is the class -low, and high says how.
+  int item_low[static_cast<std::size_t>(lim::items)]{};
+  int item_high[static_cast<std::size_t>(lim::items)]{};
+  int item_count = 0;
+
+  constexpr grammar_view view() const noexcept {
+    return {pool,     syms,        sym_count, prods,        prod_count,
+            rhs_pool, rhs_dropped, rhs_count, ignored,      ignored_count,
+            code,     code_count,  set_ascii, set_negative, set_items,
+            item_low, item_high};
+  }
+};
+
+/// As much room as the tables of a constant use. No array can be empty.
+template <const auto &Made> struct exact_limits {
+  static constexpr int pool = Made.pool_count + 1;
+  static constexpr int syms = Made.sym_count + 1;
+  static constexpr int prods = Made.prod_count + 1;
+  static constexpr int rhs = Made.rhs_count + 1;
+  static constexpr int ignored = Made.ignored_count + 1;
+  static constexpr int code = Made.code_count + 1;
+  static constexpr int sets = Made.set_count + 1;
+  static constexpr int items = Made.item_count + 1;
+};
+
+template <typename T>
+constexpr int copy_all(const T *from, int count, T *to) noexcept {
+  for (int i = 0; i < count; ++i) {
+    to[i] = from[i];
+  }
+  return count;
+}
+
+/// The tables of a constant without the room that they don't use.
+template <const auto &Made> constexpr auto exact_tables() noexcept {
+  const auto from = Made; // GCC 9 would copy it for each element
+  grammar_arrays<exact_limits<Made>> to{};
+  to.pool_count = copy_all(from.pool, from.pool_count, to.pool);
+  to.sym_count = copy_all(from.syms, from.sym_count, to.syms);
+  to.prod_count = copy_all(from.prods, from.prod_count, to.prods);
+  to.rhs_count = copy_all(from.rhs_pool, from.rhs_count, to.rhs_pool);
+  copy_all(from.rhs_dropped, from.rhs_count, to.rhs_dropped);
+  to.ignored_count = copy_all(from.ignored, from.ignored_count, to.ignored);
+  to.code_count = copy_all(from.code, from.code_count, to.code);
+  to.set_count = copy_all(from.set_ascii, from.set_count, to.set_ascii);
+  copy_all(from.set_negative, from.set_count, to.set_negative);
+  copy_all(from.set_items, from.set_count + 1, to.set_items);
+  to.item_count = copy_all(from.item_low, from.item_count, to.item_low);
+  copy_all(from.item_high, from.item_count, to.item_high);
+  return to;
+}
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__NAMES__HPP
+#define CTLARK__NAMES__HPP
+
+#ifndef CTLARK__CURSOR__HPP
+#define CTLARK__CURSOR__HPP
+
+#ifndef CTLARK_IN_A_MODULE
 #include <string_view>
 #endif
 
@@ -1105,147 +1394,6 @@ struct numbered_name {
 #ifndef CTLARK__NODE__HPP
 #define CTLARK__NODE__HPP
 
-#ifndef CTLARK__PROGRAM__HPP
-#define CTLARK__PROGRAM__HPP
-
-#ifndef CTLARK_IN_A_MODULE
-#include <cstdint>
-#endif
-
-// What becomes of a terminal: a program for the machine in machine.hpp.
-//
-// It is a tree that lies in an array, and every part of it has a number. What
-// is inside of a part has a smaller number than the part. The programs of all
-// terminals are in the same arrays.
-//
-// This and the machine began as those of notre, which matches the regexes of
-// PCRE2: https://github.com/alexios-angel/notre
-
-namespace ctlark::detail {
-
-/// What a part does. The numbers a and b say more.
-enum class op : std::uint8_t {
-  text,       ///< takes the b bytes from a on in the pool
-  one_of,     ///< takes a character of set a
-  loop,       ///< does what is inside, a to b times. A negative b is ~the
-              ///< number of a loop without a limit
-  either,     ///< does one of the branches inside
-  branch,     ///< a row of parts in part a, which is an either or a test
-  group,      ///< what is inside is group a
-  atomic,     ///< does what is inside, only in the first way that matches
-  look,       ///< looks whether what is inside is here
-  test,       ///< does the first branch if group a is set, or else the second
-  again,      ///< takes what group a has taken
-  back,       ///< goes a characters back
-  word_edge,  ///< \b
-  text_begin, ///< \A
-  text_end,   ///< \Z
-  line_begin, ///< ^
-  line_end,   ///< $
-  whole,      ///< all of a terminal, which has a groups that parts ask for,
-              ///< and b loops without a limit
-};
-
-/// What else there is to say about a part.
-enum trait : std::uint8_t {
-  lazy = 1,       ///< a loop that takes as few rounds as it can
-  possessive = 2, ///< a loop that never gives a round back
-  negative = 4,   ///< what is inside of a look must not be here
-  behind = 8,     ///< a look at what comes before
-  simple = 16,    ///< a loop over a part that takes one character
-};
-
-/// The flags of a regex. No part needs the last two: they only say how to read
-/// one, and that a regex knows all of Unicode, which it does anyway.
-enum mode : std::uint8_t {
-  folds = 1,      ///< i: upper case is the same as lower case
-  lines = 2,      ///< m: ^ and $ find the begin and the end of lines
-  dot_all = 4,    ///< s: a dot takes the end of a line, too
-  only_ascii = 8, ///< a: \w, \d, \s and the flag i know only ASCII
-  verbose = 16,   ///< x: white space and comments mean nothing
-  unicode = 32,   ///< u
-};
-
-/// A part of a program, and where to go on.
-struct part {
-  op kind;
-  std::uint8_t traits;
-  std::uint8_t modes;
-  int a;
-  int b;
-  int first; ///< the first part inside, or ~itself when there is none
-  int next;  ///< the part behind it, or ~the one around it, if it is the last
-
-  constexpr bool has(trait which) const noexcept {
-    return (traits & which) != 0;
-  }
-  constexpr bool has(mode which) const noexcept { return (modes & which) != 0; }
-};
-
-/// How many groups a terminal can have.
-inline constexpr int most_groups = 100;
-/// How many loops without a limit a terminal can have.
-inline constexpr int most_loops = 256;
-
-/// The programs of the terminals.
-template <int Parts, int Sets, int Items> struct programs {
-  static constexpr int part_room = Parts;
-  static constexpr int set_room = Sets;
-  static constexpr int item_room = Items;
-
-  part code[static_cast<std::size_t>(Parts)]{};
-  int code_count = 0;
-
-  // The characters of ASCII in each set, for which nothing else counts, and its
-  // items for all the others.
-  ascii_set set_ascii[static_cast<std::size_t>(Sets)]{};
-  bool set_negative[static_cast<std::size_t>(Sets)]{};
-  int set_items[static_cast<std::size_t>(Sets) + 1]{}; ///< where they begin
-  int set_count = 0;
-
-  // An item has all characters from its low to its high one. When low is
-  // negative, it is the class -low, and high says how.
-  static constexpr int is_negative = 1;
-  static constexpr int is_only_ascii = 2;
-  int item_low[static_cast<std::size_t>(Items)]{};
-  int item_high[static_cast<std::size_t>(Items)]{};
-  int item_count = 0;
-
-  /// Whether a set has a character.
-  constexpr bool has(int set, int code_of_it, bool any_case) const noexcept {
-    if (code_of_it < 0x80) {
-      return set_ascii[set].has(code_of_it);
-    }
-    bool found = names(set, code_of_it, true);
-    for (int other = next_case(code_of_it);
-         any_case && !found && other != code_of_it; other = next_case(other)) {
-      found = names(set, other, false);
-    }
-    return found != set_negative[set];
-  }
-
-  /// Whether an item of a set has a character. A class counts only for the
-  /// character that is in the text, and not for the same letter in another
-  /// case.
-  constexpr bool names(int set, int character, bool is_itself) const noexcept {
-    for (int i = set_items[set]; i < set_items[set + 1]; ++i) {
-      const int low = item_low[i];
-      const int high = item_high[i];
-      if (low >= 0 ? character >= low && character <= high
-                   : is_itself &&
-                         is_in_class(static_cast<char_class>(-low), character,
-                                     (high & is_only_ascii) != 0) !=
-                             ((high & is_negative) != 0)) {
-        return true;
-      }
-    }
-    return false;
-  }
-};
-
-} // namespace ctlark::detail
-
-#endif
 #ifndef CTLARK_IN_A_MODULE
 #include <cstdint>
 #endif
@@ -1421,7 +1569,7 @@ private:
 
   constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
                          int modes = 0) noexcept {
-    if (g.code_count >= Tables::part_room) {
+    if (g.code_count >= Tables::lim::code) {
       g.fail("ctlark: the terminals are too large");
       return 0;
     }
@@ -1765,7 +1913,7 @@ private:
   // Sets
 
   constexpr void begin_set() noexcept {
-    if (g.set_count >= Tables::set_room) {
+    if (g.set_count >= Tables::lim::sets) {
       g.fail("ctlark: the terminals have too many sets");
       g.set_count = 0;
     }
@@ -1773,7 +1921,7 @@ private:
   }
 
   constexpr void add_item(int low, int high) noexcept {
-    if (g.item_count >= Tables::item_room) {
+    if (g.item_count >= Tables::lim::items) {
       g.fail("ctlark: the sets of the terminals are too large");
       return;
     }
@@ -1789,9 +1937,9 @@ private:
       found.add(low, high);
       return found;
     }
-    found = ascii_of(static_cast<char_class>(-low),
-                     (high & Tables::is_only_ascii) != 0);
-    if ((high & Tables::is_negative) != 0) {
+    found =
+        ascii_of(static_cast<char_class>(-low), (high & class_only_ascii) != 0);
+    if ((high & class_negative) != 0) {
       found.invert();
     }
     return found;
@@ -1832,7 +1980,7 @@ private:
   /// Four letters beyond ASCII are the same as some of ASCII but for the case.
   constexpr void fold_beyond_ascii(int self) noexcept {
     for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
-      if (!g.names(self, letter, false)) {
+      if (!g.view().names(self, letter, false)) {
         continue;
       }
       for (int i = next_case(letter); i != letter; i = next_case(i)) {
@@ -1864,9 +2012,8 @@ private:
   constexpr void add_node(int node, int modes) noexcept {
     const cnode &n = g.nodes[node];
     if (n.kind == pk::cls) {
-      add_item(-n.a,
-               ((n.flags & negative) != 0 ? Tables::is_negative : 0) |
-                   ((modes & only_ascii) != 0 ? Tables::is_only_ascii : 0));
+      add_item(-n.a, ((n.flags & negative) != 0 ? class_negative : 0) |
+                         ((modes & only_ascii) != 0 ? class_only_ascii : 0));
     } else {
       add_item(n.a, n.kind == pk::range ? n.b : n.a);
     }
@@ -3088,6 +3235,7 @@ template <std::size_t N> struct climits {
   static constexpr int nodes = static_cast<int>(4 * N + 320);
   static constexpr int pool = static_cast<int>(4 * N + 512);
   static constexpr int syms = static_cast<int>(N + 64);
+  static constexpr int ignored = syms;
   static constexpr int alts = static_cast<int>(N + 32);
   static constexpr int prods = static_cast<int>(4 * N + 64);
   static constexpr int rhs = static_cast<int>(8 * N + 128);
@@ -3097,32 +3245,6 @@ template <std::size_t N> struct climits {
   static constexpr int regexes = static_cast<int>(N / 3 + 64);
   static constexpr int parts = static_cast<int>(N + 256);
   static constexpr int max_depth = 64;
-};
-
-struct csym {
-  int name_off;
-  int name_len;
-  bool terminal;
-  bool defined;
-  bool imported;
-  bool ignored;
-  bool keyword; // terminals: a text without a name in the grammar
-  int lit_off;  // terminals in use that are one text: that text (or -1)
-  int lit_len;
-  int prio;
-  int pattern;        // terminals: root node id (-1 = not defined)
-  bool bang;          // rules: ! keep all tokens
-  bool cond;          // rules: ? inline when a single child
-  bool inlined;       // rules: name starts with _
-  bool splice;        // rules: synthetic helper, always splice children
-  int program;        // terminals in use: the root of the program
-  ascii_set begins;   // terminals in use: what a match can begin with
-  bool begins_beyond; // the same for characters beyond ASCII
-
-  /// Whether a match of this terminal can begin with a byte.
-  constexpr bool can_begin(int byte) const noexcept {
-    return byte < 0x80 ? begins.has(byte) : begins_beyond;
-  }
 };
 
 /// A symbol in a production.
@@ -3140,19 +3262,21 @@ struct calt {
   int alias_len;
 };
 
-struct cprod {
-  int lhs;
-  int rhs_off;
-  int rhs_len;
-  int alias_off;
-  int alias_len;
-  int next; // 1 + the next production of the same rule, 0 for the last
-};
-
-template <std::size_t N>
-struct grammar_tables
-    : programs<climits<N>::code, climits<N>::sets, climits<N>::items> {
+/// The tables while they are made.
+template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
   using lim = climits<N>;
+  using base = grammar_arrays<lim>;
+  using base::ignored;
+  using base::ignored_count;
+  using base::pool;
+  using base::pool_count;
+  using base::prod_count;
+  using base::prods;
+  using base::rhs_count;
+  using base::rhs_dropped;
+  using base::rhs_pool;
+  using base::sym_count;
+  using base::syms;
 
   bool ok = true;
   char error[128]{};
@@ -3163,30 +3287,15 @@ struct grammar_tables
   cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
   int node_count = 0;
 
-  char pool[static_cast<std::size_t>(lim::pool)]{};
-  int pool_count = 0;
-
-  csym syms[static_cast<std::size_t>(lim::syms)]{};
-  int sym_count = 0;
-
   calt alts[static_cast<std::size_t>(lim::alts)]{};
   int alt_count = 0;
 
-  cprod prods[static_cast<std::size_t>(lim::prods)]{};
-  int prod_count = 0;
-  // The symbols of each production, and ~production after the last one.
-  int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
-  bool rhs_dropped[static_cast<std::size_t>(lim::rhs)]{};
-  int rhs_count = 0;
-  // For each rule: 1 + its first production, and 1 + its last one.
-  int first_prod[static_cast<std::size_t>(lim::syms)]{};
+  /// For each rule: 1 + its last production.
   int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
   int regex_count = 0;
 
-  int ignored[static_cast<std::size_t>(lim::syms)]{};
-  int ignored_count = 0;
   int ignore_count = 0; // the %ignore statements
   int anon_count = 0;
   int helper_count = 0;
@@ -3433,7 +3542,7 @@ struct grammar_tables
     rhs_pool[rhs_count++] = ~prod_count;
     prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
     if (last_prod[lhs] == 0) {
-      first_prod[lhs] = prod_count;
+      syms[lhs].first_prod = prod_count;
     } else {
       prods[last_prod[lhs] - 1].next = prod_count;
     }
@@ -3657,15 +3766,6 @@ struct grammar_tables
     }
   }
 
-  constexpr int find_rule(std::string_view name) const noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (!syms[i].terminal && name_of(i) == name) {
-        return i;
-      }
-    }
-    return -1;
-  }
-
   // --- the driver
 
   constexpr void finish() noexcept {
@@ -3798,33 +3898,40 @@ template <bool V, typename A, typename B> using conditional = typename condition
 
 namespace ctlark::detail {
 
-/// Room for `Items` items. In all of these arrays, 0 stands for "none". Item 0
-/// isn't a production: it only waits for the start rule.
-template <typename GT, std::size_t Items> struct chart {
-  const GT &g;
-
-  int at[Items]{};    // the next symbol, as an index into g.rhs_pool
-  int asker[Items]{}; // the first item that waited for the left side
-  int set[Items]{};   // how many tokens have been read
-  int prev[Items]{};  // the item before the last symbol was read
-  int child[Items]{}; // the finished item that was read, none for a token
+/// The memory of a chart. In all of these arrays, 0 stands for "none", which
+/// they have to be full of at first.
+struct chart_room {
+  std::size_t items; // the size of each array up to `seen`
+  int *at;           // the next symbol, as an index into g.rhs_pool
+  int *asker;        // the first item that waited for the left side
+  int *set;          // how many tokens have been read
+  int *prev;         // the item before the last symbol was read
+  int *child;        // the finished item that was read, none for a token
   // The next item that waits for the same symbol in the same set. For the first
   // finished item that answers an asker in a set: the best one that does.
-  int link[Items]{};
-  int done[Items]{};  // for an asker: the newest finished item that answers it
-  int older[Items]{}; // the item before in the same bucket
-  int seen[Items]{};  // the last walk of leads_to() that came here
-  int count = 1;
+  int *link;
+  int *done;  // for an asker: the newest finished item that answers it
+  int *older; // the item before in the same bucket
+  int *seen;  // the last walk of leads_to() that came here
+  // For each symbol of the grammar:
+  int *newest; // 1 + the newest asker
+  int *wanted; // the terminals that this set waits for
+};
 
+struct chart : chart_room {
+  const grammar_view &g;
+
+  int count = 1; // Item 0 isn't a production. It waits for the start rule.
   int set_now = 0;
-  int set_begin = 1;           // the first item of this set
-  int newest[GT::lim::syms]{}; // 1 + the newest asker for each symbol
-  int wanted[GT::lim::syms]{}; // the terminals that this set waits for
+  int set_begin = 1; // the first item of this set
   int wanted_count = 0;
   static constexpr int buckets = 256;
   int bucket[buckets]{};
   int walks = 0;
   bool overflow = false;
+
+  constexpr chart(const grammar_view &tables, const chart_room &room) noexcept
+      : chart_room{room}, g{tables} {}
 
   constexpr void begin(int start) noexcept {
     newest[start] = 1;
@@ -3868,7 +3975,7 @@ private:
   }
 
   constexpr int add(int where, int asked_by, int before, int what) noexcept {
-    if (count == static_cast<int>(Items)) {
+    if (count == static_cast<int>(items)) {
       overflow = true;
       return 0;
     }
@@ -3881,8 +3988,8 @@ private:
   }
 
   constexpr void predict(int rule, int asked_by) noexcept {
-    for (int p = g.first_prod[rule] - 1; p >= 0; p = g.prods[p].next - 1) {
-      add(g.prods[p].rhs_off, asked_by, 0, 0);
+    for (int p = g.syms[rule].first_prod; p != 0; p = g.prods[p - 1].next) {
+      add(g.prods[p - 1].rhs_off, asked_by, 0, 0);
     }
   }
 
@@ -4040,9 +4147,28 @@ private:
 
 namespace ctlark::detail {
 
-/// Slots is the room of the stack, and Words that for remembering failures.
-template <typename GT, std::size_t Slots, std::size_t Words> struct machine {
-  const GT &g;
+/// The memory of a machine.
+struct machine_room {
+  // The registers: a number and a place for each part, and for each group,
+  // where it ends and begins.
+  int *number;
+  int *place;
+  // Three numbers for each entry: a register with its old number and place, or
+  // ~a part that has another way.
+  int *stack;
+  std::size_t slots;
+  /// A bit for each loop at each place.
+  std::uint64_t *dead;
+  std::size_t words;
+};
+
+/// How many registers a machine needs for the programs of a grammar.
+constexpr std::size_t registers_for(const grammar_view &g) noexcept {
+  return static_cast<std::size_t>(g.code_count + most_groups) + 1;
+}
+
+struct machine : private machine_room {
+  const grammar_view &g;
   std::string_view text;
   int end = static_cast<int>(text.size());
   bool overflow = false; ///< the stack was too small
@@ -4050,8 +4176,9 @@ template <typename GT, std::size_t Slots, std::size_t Words> struct machine {
   /// where that happens.
   int patience = 1000;
 
-  constexpr machine(const GT &tables, std::string_view of) noexcept
-      : g{tables}, text{of} {}
+  constexpr machine(const grammar_view &tables, std::string_view of,
+                    const machine_room &room) noexcept
+      : machine_room{room}, g{tables}, text{of} {}
 
   /// Matches a terminal at a place. Gives where the match ends, or none.
   constexpr int match(int terminal, int start) noexcept {
@@ -4085,24 +4212,12 @@ private:
   int here = 0;
   int began = 0;
 
-  // The registers: a number and a place for each part, and for each group,
-  // where it ends and begins.
-  static constexpr std::size_t registers =
-      static_cast<std::size_t>(GT::part_room + most_groups) + 1;
-  int number[registers]{};
-  int place[registers]{};
+  std::size_t size = 0; ///< of the stack
 
-  // Three numbers for each entry: a register with its old number and place, or
-  // ~a part that has another way.
-  int stack[Slots]{};
-  std::size_t size = 0;
-
-  static constexpr int group(int which) noexcept {
-    return GT::part_room + which;
-  }
+  constexpr int group(int which) const noexcept { return g.code_count + which; }
 
   constexpr void push(int what, int n, int at) noexcept {
-    if (size + 3 > Slots) {
+    if (size + 3 > slots) {
       overflow = true;
       return;
     }
@@ -4336,8 +4451,7 @@ private:
   // more, because there are so many ways to share the letters out between the
   // loops.
 
-  std::uint64_t dead[Words]{}; ///< a bit for each loop at each place
-  std::size_t dead_count = 0;  ///< how many of the words are in use
+  std::size_t dead_count = 0; ///< how many words of `dead` are in use
   int tries = 0;
   bool remembers = false;
 
@@ -4391,7 +4505,7 @@ private:
       }
     }
     const std::size_t bit = bit_of(i);
-    if (bit / 64 < Words) {
+    if (bit / 64 < words) {
       while (dead_count <= bit / 64) {
         dead[dead_count++] = 0;
       }
@@ -4558,35 +4672,35 @@ private:
 
 namespace ctlark::detail {
 
-/// Reads a text of at most `M` bytes.
-template <typename GT, std::size_t M> struct lexer {
-  const GT &g;
-  std::string_view text;
-  machine<GT, 24 * (M + 10), 4 * (M + 2)> matcher{g, text};
+struct lexer {
+  const grammar_view &g;
+  machine matcher;
 
   // What find() has found: a terminal, or none.
   int best = none;
   int length = 0;
 
-  template <typename Chart>
-  constexpr void find(const Chart &chart, std::size_t at) noexcept {
+  constexpr lexer(const grammar_view &tables, std::string_view text,
+                  const machine_room &room) noexcept
+      : g{tables}, matcher{g, text, room} {}
+
+  constexpr void find(const chart &items, std::size_t at) noexcept {
     best = none;
     length = 0;
-    const int byte = byte_at(text, static_cast<int>(at));
-    for (int i = 0; i < chart.wanted_count; ++i) {
-      match(chart, chart.wanted[i], static_cast<int>(at), byte);
+    const int byte = byte_at(matcher.text, static_cast<int>(at));
+    for (int i = 0; i < items.wanted_count; ++i) {
+      match(items, items.wanted[i], static_cast<int>(at), byte);
     }
     for (int i = 0; i < g.ignored_count; ++i) {
-      if (!chart.is_wanted(g.ignored[i])) {
-        match(chart, g.ignored[i], static_cast<int>(at), byte);
+      if (!items.is_wanted(g.ignored[i])) {
+        match(items, g.ignored[i], static_cast<int>(at), byte);
       }
     }
   }
 
 private:
   /// Tries a terminal if it can begin with this byte and isn't behind already.
-  template <typename Chart>
-  constexpr void match(const Chart &chart, int terminal, int at,
+  constexpr void match(const chart &items, int terminal, int at,
                        int byte) noexcept {
     const csym &symbol = g.syms[terminal];
     if (!symbol.can_begin(byte) ||
@@ -4594,14 +4708,13 @@ private:
       return;
     }
     const int read = matcher.match(symbol.program, at) - at;
-    if (read > 0 && is_better(chart, terminal, read)) {
+    if (read > 0 && is_better(items, terminal, read)) {
       best = terminal;
       length = read;
     }
   }
 
-  template <typename Chart>
-  constexpr bool is_better(const Chart &chart, int a, int read) const noexcept {
+  constexpr bool is_better(const chart &items, int a, int read) const noexcept {
     const int b = best;
     if (b == none || g.syms[a].prio != g.syms[b].prio) {
       return true; // it would not have been tried with a lower priority
@@ -4609,8 +4722,8 @@ private:
     if (read != length) {
       return read > length;
     }
-    if (chart.is_wanted(a) != chart.is_wanted(b)) {
-      return chart.is_wanted(a);
+    if (items.is_wanted(a) != items.is_wanted(b)) {
+      return items.is_wanted(a);
     }
     const bool a_is_text = g.syms[a].lit_off >= 0;
     if (a_is_text != (g.syms[b].lit_off >= 0)) {
@@ -4653,50 +4766,53 @@ struct rnode {
   int count;
 };
 
-template <std::size_t Nodes> struct node_list {
-  rnode nodes[Nodes]{};
-  int node_count = 0;
-  int children[Nodes]{};
-  int child_count = 0;
-  int root = -1;
+enum class work : std::uint8_t {
+  read,  // the children of finished item a. b: whether it keeps all tokens
+  token, // token a, which is terminal b
+  close  // production a, whose children begin at b
+};
+struct task {
+  work what;
+  int a;
+  int b;
+};
+
+/// The memory of a tree builder.
+struct tree_room {
+  std::size_t size; ///< of each array
+  task *tasks;      ///< what is still to do
+  int *kids;        ///< the nodes that don't have a parent yet
+  rnode *nodes;
+  int *children;
 };
 
 /// Does without recursion: a text can nest deeper than a compiler wants to
-/// follow. What is still to do lies on a stack.
-template <typename Parser, std::size_t Nodes> struct tree_builder {
+/// follow.
+template <typename Parser> struct tree_builder : tree_room {
   const Parser &p;
-  node_list<Nodes> &out;
   bool overflow = false;
-
-  enum class work : std::uint8_t {
-    read,  // the children of finished item a. b: whether it keeps all tokens
-    token, // token a, which is terminal b
-    close  // production a, whose children begin at b
-  };
-  work kind[Nodes]{};
-  int a[Nodes]{};
-  int b[Nodes]{};
-  int work_count = 0;
-
-  // The nodes that don't have a parent yet.
-  int kids[Nodes]{};
+  int task_count = 0;
   int kid_count = 0;
+  int node_count = 0;
+  int child_count = 0;
 
-  constexpr void build(int start) noexcept {
+  constexpr tree_builder(const Parser &parsed, const tree_room &room) noexcept
+      : tree_room{room}, p{parsed} {}
+
+  /// Gives the root of the tree, which is the last node.
+  constexpr int build(int start) noexcept {
     push(work::read, p.items.done[0], false);
-    while (work_count > 0 && !overflow) {
-      --work_count;
-      const int first = a[work_count];
-      const int second = b[work_count];
-      switch (kind[work_count]) {
+    while (task_count > 0 && !overflow) {
+      const task next = tasks[--task_count];
+      switch (next.what) {
       case work::read:
-        read(first, second != 0);
+        read(next.a, next.b != 0);
         break;
       case work::token:
-        add_token(first, second);
+        add_token(next.a, next.b);
         break;
       case work::close:
-        close(first, second);
+        close(next.a, next.b);
         break;
       }
     }
@@ -4704,18 +4820,16 @@ template <typename Parser, std::size_t Nodes> struct tree_builder {
     if (kid_count != 1) {
       add_tree(p.g.syms[start].name_off, p.g.syms[start].name_len, 0);
     }
-    out.root = overflow ? -1 : kids[0];
+    return overflow ? none : kids[0];
   }
 
 private:
-  constexpr void push(work what, int first, int second) noexcept {
-    if (work_count == static_cast<int>(Nodes)) {
+  constexpr void push(work what, int a, int b) noexcept {
+    if (task_count == static_cast<int>(size)) {
       overflow = true;
       return;
     }
-    kind[work_count] = what;
-    a[work_count] = first;
-    b[work_count++] = second;
+    tasks[task_count++] = {what, a, b};
   }
 
   constexpr void read(int finished, bool keep_all) noexcept {
@@ -4760,21 +4874,21 @@ private:
 
   /// The nodes from `first_kid` on become the children of a new one.
   constexpr void add_tree(int name_off, int name_len, int first_kid) noexcept {
-    const int first = out.child_count;
+    const int first = child_count;
     for (int i = first_kid; i < kid_count; ++i) {
-      out.children[out.child_count++] = kids[i];
+      children[child_count++] = kids[i];
     }
     kid_count = first_kid;
-    add_node(rnode{false, name_off, name_len, first, out.child_count - first});
+    add_node(rnode{false, name_off, name_len, first, child_count - first});
   }
 
   constexpr void add_node(rnode node) noexcept {
-    if (out.node_count == static_cast<int>(Nodes)) {
+    if (node_count == static_cast<int>(size)) {
       overflow = true;
       return;
     }
-    out.nodes[out.node_count] = node;
-    kids[kid_count++] = out.node_count++;
+    nodes[node_count] = node;
+    kids[kid_count++] = node_count++;
   }
 };
 
@@ -4785,7 +4899,6 @@ private:
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <type_traits>
 #endif
 
 // The parser: Earley's algorithm, which takes every context-free grammar, with
@@ -4817,27 +4930,117 @@ struct parse_failure {
   int expected_total = 0;
 };
 
+/// The sizes of the memory of a parser.
+struct parse_sizes {
+  std::size_t symbols;   ///< of the grammar
+  std::size_t registers; ///< of the machine
+  std::size_t words;     ///< to remember its failures
+  std::size_t slots;     ///< of its stack
+  std::size_t items;     ///< of the chart
+  std::size_t tokens;
+  std::size_t nodes; ///< of the tree
+};
+
+/// How much memory a parser gets for a text of some length. The usual sizes are
+/// enough for most texts, and much smaller than the others.
+constexpr parse_sizes sizes_for(const grammar_view &g, std::size_t length,
+                                bool is_usual) noexcept {
+  std::size_t loops = 0; // the most that a terminal has
+  for (int i = 0; i < g.code_count; ++i) {
+    if (g.code[i].kind == op::whole &&
+        static_cast<std::size_t>(g.code[i].b) > loops) {
+      loops = static_cast<std::size_t>(g.code[i].b);
+    }
+  }
+  const auto width = static_cast<std::size_t>(g.rhs_count);
+  parse_sizes sizes{};
+  sizes.symbols = static_cast<std::size_t>(g.sym_count) + 1;
+  sizes.registers = registers_for(g);
+  sizes.words = loops * (length + 1) / 64 + 1;
+  sizes.slots = 12 * length + 256;
+  sizes.items = (8 + width / 8) * length / 2 + width + 256;
+  sizes.tokens = length + 1;
+  sizes.nodes = 2 * length + 64;
+  if (!is_usual) {
+    sizes.slots *= 8;
+    sizes.items += (width + 16) * (length + 2) * 2;
+    sizes.nodes *= 4;
+  }
+  return sizes;
+}
+
+/// The memory of a parser.
+struct parser_room {
+  chart_room items;
+  machine_room matcher;
+  // For each token: its terminal, and where it is in the text.
+  int *token_symbol;
+  int *token_at;
+  int *token_length;
+  // For the tree builder:
+  task *tasks;
+  int *kids;
+};
+
+/// The memory of a parser while compiling.
+template <const parse_sizes &Sizes> struct parser_memory {
+  int at[Sizes.items]{};
+  int asker[Sizes.items]{};
+  int set[Sizes.items]{};
+  int prev[Sizes.items]{};
+  int child[Sizes.items]{};
+  int link[Sizes.items]{};
+  int done[Sizes.items]{};
+  int older[Sizes.items]{};
+  int seen[Sizes.items]{};
+  int newest[Sizes.symbols]{};
+  int wanted[Sizes.symbols]{};
+  int number[Sizes.registers]{};
+  int place[Sizes.registers]{};
+  int stack[Sizes.slots]{};
+  std::uint64_t dead[Sizes.words]{};
+  int token_symbol[Sizes.tokens]{};
+  int token_at[Sizes.tokens]{};
+  int token_length[Sizes.tokens]{};
+  task tasks[Sizes.nodes]{};
+  int kids[Sizes.nodes]{};
+
+  constexpr parser_room room() noexcept {
+    return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
+             newest, wanted},
+            {number, place, stack, Sizes.slots, dead, Sizes.words},
+            token_symbol,
+            token_at,
+            token_length,
+            tasks,
+            kids};
+  }
+};
+
 /// Traces nothing, and costs nothing. debug.hpp has one that does.
 struct null_tracer {
   static constexpr bool enabled = false;
 };
 
-/// Reads a text of at most `M` bytes.
-template <typename GT, std::size_t M, std::size_t Items,
-          typename Tracer = null_tracer>
-struct parser {
-  const GT &g;
+template <typename Tracer = null_tracer> struct parser {
+  const grammar_view &g;
   std::string_view text;
-  Tracer *trace = nullptr;
+  Tracer *trace;
 
-  chart<GT, Items> items{g};
-  lexer<GT, M> tokens{g, text};
-  int token_symbol[M + 1]{};
-  int token_at[M + 1]{};
-  int token_length[M + 1]{};
+  chart items;
+  lexer tokens;
+  int *token_symbol;
+  int *token_at;
+  int *token_length;
   int token_count = 0;
   std::size_t at = 0;
   parse_failure failure{};
+
+  constexpr parser(const grammar_view &tables, std::string_view of,
+                   const parser_room &room, Tracer *tracer = nullptr) noexcept
+      : g{tables}, text{of}, trace{tracer}, items{g, room.items},
+        tokens{g, of, room.matcher}, token_symbol{room.token_symbol},
+        token_at{room.token_at}, token_length{room.token_length} {}
 
   constexpr void run(int start) noexcept {
     items.begin(start);
@@ -4942,49 +5145,67 @@ private:
   }
 };
 
-/// How many items a text of `length` bytes may need.
-template <typename GT>
-constexpr std::size_t item_room(const GT &g, std::size_t length) noexcept {
-  return (static_cast<std::size_t>(g.rhs_count) + 16) * (length + 2) * 2;
-}
-
-template <std::size_t M> struct parse_result : node_list<8 * (M + 2) + 128> {
+/// What a parser makes of a text.
+template <std::size_t Nodes> struct parse_result {
   bool ok = false;
   parse_failure failure{};
+  rnode nodes[Nodes]{};
+  int node_count = 0;
+  int children[Nodes]{};
+  int child_count = 0;
+  int root = none;
 };
 
-template <const auto &G, const auto &In, int StartSym,
-          typename Tracer = null_tracer>
-constexpr auto run_parse_traced(Tracer *trace = nullptr) noexcept {
-  constexpr std::size_t M = In.size();
-  using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
-
-  // the input is a ctll::fixed_string (char32_t units holding bytes)
-  char bytes[M + 1]{};
-  for (std::size_t i = 0; i < M; ++i) {
-    bytes[i] = static_cast<char>(In[i]);
+/// Reads a text and makes its tree.
+template <std::size_t Nodes, typename Tracer = null_tracer>
+constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
+                          std::string_view text, int start,
+                          const parser_room &room,
+                          Tracer *trace = nullptr) noexcept {
+  parser<Tracer> p{g, text, room, trace};
+  p.run(start);
+  out.failure = p.failure;
+  if (p.failure.kind != perr::nothing) {
+    return;
   }
-
-  using reader = parser<GT, M, item_room(G, M), Tracer>;
-  reader p{G, std::string_view{bytes, M}, trace};
-  p.run(StartSym);
-
-  parse_result<M> r{};
-  if (p.failure.kind == perr::nothing) {
-    tree_builder<reader, 8 * (M + 2) + 128> builder{p, r};
-    builder.build(StartSym);
-    if (builder.overflow) {
-      p.failure.kind = perr::overflow;
-    }
+  tree_builder<parser<Tracer>> builder{
+      p, {Nodes, room.tasks, room.kids, out.nodes, out.children}};
+  out.root = builder.build(start);
+  out.node_count = builder.node_count;
+  out.child_count = builder.child_count;
+  out.ok = !builder.overflow;
+  if (builder.overflow) {
+    out.failure.kind = perr::overflow;
   }
-  r.failure = p.failure;
-  r.ok = p.failure.kind == perr::nothing;
-  return r;
 }
 
-template <const auto &G, const auto &In, int StartSym>
-constexpr auto run_parse() noexcept {
-  return run_parse_traced<G, In, StartSym>();
+/// Reads a text while compiling, with memory of some sizes.
+template <typename Grammar, const auto &In, const parse_sizes &Sizes,
+          typename Tracer = null_tracer>
+constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
+  // the input is a ctll::fixed_string (char32_t units holding bytes)
+  char bytes[In.size() + 1]{};
+  for (std::size_t i = 0; i < In.size(); ++i) {
+    bytes[i] = static_cast<char>(In[i]);
+  }
+  const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+  parser_memory<Sizes> memory{};
+  parse_result<Sizes.nodes> made{};
+  parse_into(made, tables.view(), std::string_view{bytes, In.size()}, start,
+             memory.room(), trace);
+  return made;
+}
+
+/// A result without the room that it doesn't use.
+template <const auto &Made> constexpr auto exact_result() noexcept {
+  const auto from = Made;
+  parse_result<static_cast<std::size_t>(Made.node_count) + 1> to{};
+  to.ok = from.ok;
+  to.failure = from.failure;
+  to.node_count = copy_all(from.nodes, from.node_count, to.nodes);
+  to.child_count = copy_all(from.children, from.child_count, to.children);
+  to.root = from.root;
+  return to;
 }
 
 } // namespace ctlark::detail
@@ -5890,12 +6111,11 @@ namespace detail {
 
 // display spelling of a terminal: named terminals by name, anonymous
 // keyword literals by their content
-template <typename GT>
-constexpr bool term_is_literal(const GT &g, int sym) noexcept {
+constexpr bool term_is_literal(const grammar_view &g, int sym) noexcept {
   return g.syms[sym].keyword;
 }
-template <typename GT>
-constexpr std::string_view term_display(const GT &g, int sym) noexcept {
+constexpr std::string_view term_display(const grammar_view &g,
+                                        int sym) noexcept {
   if (term_is_literal(g, sym)) {
     return g.pool_view(g.syms[sym].lit_off, g.syms[sym].lit_len);
   }
@@ -5965,8 +6185,8 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   s.put("^");
 }
 
-template <typename GT, typename Sink>
-constexpr void render_expected(Sink &s, const GT &g,
+template <typename Sink>
+constexpr void render_expected(Sink &s, const grammar_view &g,
                                const parse_failure &failure) noexcept {
   for (int i = 0; i < failure.expected_count; ++i) {
     s.put(i == 0 ? "\nexpected: " : ", ");
@@ -6001,12 +6221,9 @@ constexpr std::string_view name_of_error(error_kind kind) noexcept {
   }
 }
 
-template <typename GT>
-constexpr std::string_view reason_of_error(const GT &g, error_kind kind,
+constexpr std::string_view reason_of_error(error_kind kind,
                                            bool is_at_end) noexcept {
   switch (kind) {
-  case error_kind::bad_grammar_text:
-    return g.text_error;
   case error_kind::lex:
     return "no expected terminal matches";
   case error_kind::parse:
@@ -6020,16 +6237,17 @@ constexpr std::string_view reason_of_error(const GT &g, error_kind kind,
 
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
-template <typename GT, typename Sink>
-constexpr void render_error(Sink &s, const GT &g, error_kind kind,
+template <typename Sink>
+constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
                             std::string_view text, std::size_t pos,
                             const parse_failure &failure,
-                            std::string_view start_rule) noexcept {
+                            std::string_view start_rule,
+                            std::string_view grammar_problem) noexcept {
   if (kind == error_kind::none) {
     return;
   }
   if (kind == error_kind::bad_grammar) {
-    s.put(g.error_view());
+    s.put(grammar_problem);
     return;
   }
   if (kind == error_kind::no_start_rule) {
@@ -6047,7 +6265,9 @@ constexpr void render_error(Sink &s, const GT &g, error_kind kind,
   s.put(", column ");
   put_uint(s, at.column);
   s.put(": ");
-  s.put(reason_of_error(g, kind, pos >= text.size()));
+  s.put(kind == error_kind::bad_grammar_text
+            ? grammar_problem
+            : reason_of_error(kind, pos >= text.size()));
   render_snippet(s, text, pos);
   render_expected(s, g, failure);
 }
@@ -6120,7 +6340,7 @@ constexpr error_kind kind_of(perr failure) noexcept {
 template <typename PD> constexpr error_kind classify() noexcept {
   if constexpr (!PD::def::text_ok) {
     return error_kind::bad_grammar_text;
-  } else if constexpr (!PD::def::tables.ok) {
+  } else if constexpr (!PD::def::ok) {
     return error_kind::bad_grammar;
   } else if constexpr (PD::start_sym < 0) {
     return error_kind::no_start_rule;
@@ -6130,8 +6350,8 @@ template <typename PD> constexpr error_kind classify() noexcept {
 }
 
 /// What a parse of `text` failed at.
-template <typename GT>
-constexpr error_info_t info_of(const GT &g, const parse_failure &failure,
+constexpr error_info_t info_of(const grammar_view &g,
+                               const parse_failure &failure,
                                std::string_view text) noexcept {
   error_info_t e{};
   e.kind = kind_of(failure.kind);
@@ -6161,12 +6381,12 @@ template <typename PD> constexpr error_info_t error_info_of() noexcept {
     e.line = place.line;
     e.column = place.column;
     return e;
-  } else if constexpr (!PD::def::tables.ok || PD::start_sym < 0) {
+  } else if constexpr (!PD::def::ok || PD::start_sym < 0) {
     error_info_t e{};
     e.kind = classify<PD>();
     return e;
   } else {
-    return info_of(PD::def::tables, PD::result.failure, input_text<PD>::view);
+    return info_of(PD::def::view, PD::result.failure, input_text<PD>::view);
   }
 }
 
@@ -6190,9 +6410,14 @@ template <typename PD> struct message_storage {
     }
   }
 
+  static constexpr std::string_view grammar_problem() noexcept {
+    return kind == error_kind::bad_grammar_text ? PD::def::made.text_error
+                                                : PD::def::made.error_view();
+  }
+
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    render_error(s, PD::def::tables, kind, text(), pos(), PD::result.failure,
-                 start_text<PD>::view);
+    render_error(s, PD::def::view, kind, text(), pos(), PD::result.failure,
+                 start_text<PD>::view, grammar_problem());
   }
 
   static constexpr std::size_t measure() noexcept {
@@ -6416,11 +6641,30 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
     }
     return compile_tables<text.size()>(std::string_view{buf, text.size()});
   }
-  static constexpr auto tables = make();
-  static constexpr bool text_ok = tables.text_ok;
+  static constexpr auto made = make();
+  static constexpr bool ok = made.ok;
+  static constexpr bool text_ok = made.text_ok;
   // where the text stops being a grammar (0 when it is one)
-  static constexpr std::size_t text_error_pos = tables.text_error_at;
+  static constexpr std::size_t text_error_pos = made.text_error_at;
+
+  static constexpr auto tables = exact_tables<made>();
+  static constexpr grammar_view view = tables.view();
 };
+
+/// One try to parse, with the usual sizes of memory or with the largest.
+template <typename Grammar, const auto &In, int Start, bool IsUsual>
+struct attempt {
+  static constexpr parse_sizes sizes =
+      sizes_for(Grammar::view, In.size(), IsUsual);
+  static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
+};
+
+/// The first try that had enough memory, or else the last one.
+template <typename Grammar, const auto &In, int Start>
+using best_attempt =
+    attempt<Grammar, In, Start,
+            attempt<Grammar, In, Start, true>::made.failure.kind !=
+                perr::overflow>;
 
 // one instantiation per (grammar, input, start): the flat parse
 template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
@@ -6440,15 +6684,15 @@ struct parse_def {
     for (std::size_t i = 0; i < start_name.size(); ++i) {
       buf[i] = static_cast<char>(start_name[i]);
     }
-    return def::tables.find_rule(std::string_view{buf, start_name.size()});
+    return def::view.find_rule(std::string_view{buf, start_name.size()});
   }
   static constexpr int start_sym = find_start();
 
   static constexpr auto make() noexcept {
-    if constexpr (!def::tables.ok || start_sym < 0) {
-      return parse_result<in.size()>{}; // ok = false
+    if constexpr (!def::ok || start_sym < 0) {
+      return parse_result<1>{}; // ok = false
     } else {
-      return run_parse<def::tables, in, start_sym>();
+      return exact_result<best_attempt<def, in, start_sym>::made>();
     }
   }
   static constexpr auto result = make();
@@ -6458,13 +6702,13 @@ struct parse_def {
 
 // does the grammar text parse and lower to a usable grammar?
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
-constexpr bool grammar_valid = detail::grammar_def<grammar>::tables.ok;
+constexpr bool grammar_valid = detail::grammar_def<grammar>::ok;
 
 /// What is wrong with a grammar and, when its text can't be read, where. Empty
 /// when nothing is.
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr std::string_view grammar_error() noexcept {
-  if constexpr (detail::grammar_def<grammar>::tables.ok) {
+  if constexpr (detail::grammar_def<grammar>::ok) {
     return std::string_view{};
   } else { // so nothing gets parsed here
     return detail::message_storage<detail::parse_def<
@@ -6519,7 +6763,7 @@ constexpr error_info_t grammar_error_info() noexcept {
         locate(detail::grammar_text<gd>::view, e.position);
     e.line = at.line;
     e.column = at.column;
-  } else if constexpr (!gd::tables.ok) {
+  } else if constexpr (!gd::ok) {
     e.kind = error_kind::bad_grammar;
   }
   return e;
@@ -6606,10 +6850,10 @@ constexpr auto parse() noexcept {
                 "ctlark: the grammar text is not valid Lark - print "
                 "ctlark::grammar_error_info<grammar>() for the line and column "
                 "(see the README for the supported subset)");
-  static_assert(!pd::def::text_ok || pd::def::tables.ok,
+  static_assert(!pd::def::text_ok || pd::def::ok,
                 "ctlark: the grammar is not usable - print "
                 "ctlark::grammar_error<grammar>() for the reason");
-  static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
+  static_assert(!pd::def::ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
       pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,
@@ -6684,7 +6928,6 @@ CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string_view>
 #include <vector>
 #ifdef CTLARK_DEBUG_STDERR
@@ -6797,15 +7040,18 @@ constexpr traced_result<Cap> traced_parse() noexcept {
   if constexpr (!pd::def::text_ok) {
     r.error.kind = error_kind::bad_grammar_text;
     r.log.event("grammar: the grammar text is not valid Lark");
-  } else if constexpr (!pd::def::tables.ok) {
+  } else if constexpr (!pd::def::ok) {
     r.error.kind = error_kind::bad_grammar;
     r.log.event("grammar: not usable:", ctlark::grammar_error<grammar>());
   } else if constexpr (pd::start_sym < 0) {
     r.error.kind = error_kind::no_start_rule;
     r.log.event("grammar: the start rule is not defined");
   } else {
-    const auto pr = ctlark::detail::run_parse_traced<pd::def::tables, pd::in,
-                                                     pd::start_sym>(&r.log);
+    const auto pr = ctlark::detail::parse_within<
+        typename pd::def, pd::in,
+        ctlark::detail::best_attempt<typename pd::def, pd::in,
+                                     pd::start_sym>::sizes>(pd::start_sym,
+                                                            &r.log);
     r.ok = pr.ok;
     if (!pr.ok) {
       // rebuild the input characters locally so this path also
@@ -6814,7 +7060,7 @@ constexpr traced_result<Cap> traced_parse() noexcept {
       for (std::size_t i = 0; i < pd::in.size(); ++i) {
         buf[i] = static_cast<char>(pd::in[i]);
       }
-      r.error = detail::info_of(pd::def::tables, pr.failure,
+      r.error = detail::info_of(pd::def::view, pr.failure,
                                 std::string_view{buf, pd::in.size()});
       // the string_views in error.expected point into the static
       // grammar tables, never into buf, so returning them is fine
@@ -6826,10 +7072,9 @@ constexpr traced_result<Cap> traced_parse() noexcept {
 // --- parse_runtime: runtime input, compile-time grammar
 //
 // Recognition only (lexing + Earley); the tree-shaping stage that
-// parse<>() adds cannot fail on a recognized input except by depth.
-// MaxTokens bounds the token stream; inputs longer than that report
-// overflow. The chart lives on the heap - this is not constexpr, on
-// purpose.
+// parse<>() adds cannot fail on a recognized input.
+// Inputs longer than MaxTokens bytes report overflow. The chart lives on
+// the heap - this is not constexpr, on purpose.
 
 CTLL_EXPORT struct runtime_token {
   std::string_view name;  // terminal name in the grammar tables
@@ -6843,6 +7088,61 @@ CTLL_EXPORT struct runtime_result {
   std::vector<runtime_token> tokens{};
 };
 
+namespace detail {
+
+/// The memory of a parser on the heap. That of the tree builder is missing.
+struct heap_memory {
+  std::vector<int> numbers;
+  std::vector<std::uint64_t> dead;
+  parser_room room{};
+
+  explicit heap_memory(const parse_sizes &sizes)
+      : numbers(9 * sizes.items + 2 * sizes.symbols + 2 * sizes.registers +
+                sizes.slots + 3 * sizes.tokens),
+        dead(sizes.words) {
+    int *next = numbers.data();
+    const auto take = [&next](std::size_t count) {
+      int *const first = next;
+      next += count;
+      return first;
+    };
+    chart_room &items = room.items;
+    items.items = sizes.items;
+    for (int **array :
+         {&items.at, &items.asker, &items.set, &items.prev, &items.child,
+          &items.link, &items.done, &items.older, &items.seen}) {
+      *array = take(sizes.items);
+    }
+    items.newest = take(sizes.symbols);
+    items.wanted = take(sizes.symbols);
+    room.matcher = {take(sizes.registers), take(sizes.registers),
+                    take(sizes.slots),     sizes.slots,
+                    dead.data(),           sizes.words};
+    room.token_symbol = take(sizes.tokens);
+    room.token_at = take(sizes.tokens);
+    room.token_length = take(sizes.tokens);
+  }
+};
+
+/// Gives false when it needs more memory.
+inline bool run_on_heap(runtime_result &out, const grammar_view &g,
+                        std::string_view in, int start, bool is_usual) {
+  const heap_memory memory{sizes_for(g, in.size(), is_usual)};
+  parser<> p{g, in, memory.room};
+  p.run(start);
+  out.error = info_of(g, p.failure, in);
+  out.ok = out.error.ok();
+  for (int i = 0; out.ok && i < p.token_count; ++i) {
+    const auto offset = static_cast<std::size_t>(p.token_at[i]);
+    const auto size = static_cast<std::size_t>(p.token_length[i]);
+    out.tokens.push_back(runtime_token{g.name_of(p.token_symbol[i]),
+                                       in.substr(offset, size), offset});
+  }
+  return out.error.kind != error_kind::overflow;
+}
+
+} // namespace detail
+
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, std::size_t MaxTokens = 1024>
 runtime_result parse_runtime(std::string_view in,
                              std::string_view start_rule = "start") {
@@ -6851,12 +7151,11 @@ runtime_result parse_runtime(std::string_view in,
   if constexpr (!gd::text_ok) {
     r.error.kind = error_kind::bad_grammar_text;
     return r;
-  } else if constexpr (!gd::tables.ok) {
+  } else if constexpr (!gd::ok) {
     r.error.kind = error_kind::bad_grammar;
     return r;
   } else {
-    static constexpr auto &g = gd::tables;
-    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
+    const ctlark::detail::grammar_view &g = gd::view;
     const int start_sym = g.find_rule(start_rule);
     if (start_sym < 0) {
       r.error.kind = error_kind::no_start_rule;
@@ -6866,23 +7165,8 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    using parser =
-        ctlark::detail::parser<GT, MaxTokens,
-                               ctlark::detail::item_room(g, MaxTokens)>;
-    const std::unique_ptr<parser> p{new parser{g, in}};
-    p->run(start_sym);
-    r.error = detail::info_of(g, p->failure, in);
-    r.ok = r.error.ok();
-    if (!r.ok) {
-      return r;
-    }
-    r.tokens.reserve(static_cast<std::size_t>(p->token_count));
-    for (int i = 0; i < p->token_count; ++i) {
-      const auto offset = static_cast<std::size_t>(p->token_at[i]);
-      r.tokens.push_back(runtime_token{
-          g.name_of(p->token_symbol[i]),
-          in.substr(offset, static_cast<std::size_t>(p->token_length[i])),
-          offset});
+    if (!detail::run_on_heap(r, g, in, start_sym, true)) {
+      detail::run_on_heap(r, g, in, start_sym, false);
     }
     return r;
   }
@@ -6896,11 +7180,11 @@ namespace detail {
 // asking for a token dump does not disturb the cached parse)
 template <typename PD> struct tokens_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    constexpr auto &g = PD::def::tables;
-    constexpr std::size_t M = PD::in.size();
-    using GT = std::remove_cv_t<std::remove_reference_t<decltype(g)>>;
+    const grammar_view &g = PD::def::view;
     const std::string_view in = input_text<PD>::view;
-    parser<GT, M, item_room(g, M)> p{g, in};
+    parser_memory<best_attempt<typename PD::def, PD::in, PD::start_sym>::sizes>
+        memory{};
+    parser<> p{g, in, memory.room()};
     p.run(PD::start_sym);
     // Also those before a failure.
     for (int i = 0; i < p.token_count; ++i) {
@@ -6949,7 +7233,7 @@ CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
                       CTLARK_STRING_INPUT start = default_start_rule>
 constexpr std::string_view dump_tokens() noexcept {
   using pd = ctlark::detail::parse_def<grammar, input, start>;
-  if constexpr (!pd::def::text_ok || !pd::def::tables.ok) {
+  if constexpr (!pd::def::ok) {
     return ctlark::grammar_error<grammar>();
   } else if constexpr (pd::start_sym < 0) {
     return "ctlark: the start rule is not defined in the grammar";
@@ -6964,7 +7248,7 @@ namespace detail {
 
 template <typename GD> struct grammar_storage {
   template <typename Sink> static constexpr void render(Sink &s) noexcept {
-    const auto &g = GD::tables;
+    const grammar_view &g = GD::view;
     for (int t = 0; t < g.sym_count; ++t) {
       if (!g.syms[t].terminal) {
         continue;
@@ -7029,7 +7313,7 @@ template <typename GD> struct grammar_storage {
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr std::string_view dump_grammar() noexcept {
   using gd = ctlark::detail::grammar_def<grammar>;
-  if constexpr (!gd::text_ok || !gd::tables.ok) {
+  if constexpr (!gd::ok) {
     return ctlark::grammar_error<grammar>();
   } else {
     return detail::grammar_storage<gd>::view;

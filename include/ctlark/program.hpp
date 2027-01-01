@@ -81,61 +81,9 @@ inline constexpr int most_groups = 100;
 /// How many loops without a limit a terminal can have.
 inline constexpr int most_loops = 256;
 
-/// The programs of the terminals.
-template <int Parts, int Sets, int Items> struct programs {
-  static constexpr int part_room = Parts;
-  static constexpr int set_room = Sets;
-  static constexpr int item_room = Items;
-
-  part code[static_cast<std::size_t>(Parts)]{};
-  int code_count = 0;
-
-  // The characters of ASCII in each set, for which nothing else counts, and its
-  // items for all the others.
-  ascii_set set_ascii[static_cast<std::size_t>(Sets)]{};
-  bool set_negative[static_cast<std::size_t>(Sets)]{};
-  int set_items[static_cast<std::size_t>(Sets) + 1]{}; ///< where they begin
-  int set_count = 0;
-
-  // An item has all characters from its low to its high one. When low is
-  // negative, it is the class -low, and high says how.
-  static constexpr int is_negative = 1;
-  static constexpr int is_only_ascii = 2;
-  int item_low[static_cast<std::size_t>(Items)]{};
-  int item_high[static_cast<std::size_t>(Items)]{};
-  int item_count = 0;
-
-  /// Whether a set has a character.
-  constexpr bool has(int set, int code_of_it, bool any_case) const noexcept {
-    if (code_of_it < 0x80) {
-      return set_ascii[set].has(code_of_it);
-    }
-    bool found = names(set, code_of_it, true);
-    for (int other = next_case(code_of_it);
-         any_case && !found && other != code_of_it; other = next_case(other)) {
-      found = names(set, other, false);
-    }
-    return found != set_negative[set];
-  }
-
-  /// Whether an item of a set has a character. A class counts only for the
-  /// character that is in the text, and not for the same letter in another
-  /// case.
-  constexpr bool names(int set, int character, bool is_itself) const noexcept {
-    for (int i = set_items[set]; i < set_items[set + 1]; ++i) {
-      const int low = item_low[i];
-      const int high = item_high[i];
-      if (low >= 0 ? character >= low && character <= high
-                   : is_itself &&
-                         is_in_class(static_cast<char_class>(-low), character,
-                                     (high & is_only_ascii) != 0) !=
-                             ((high & is_negative) != 0)) {
-        return true;
-      }
-    }
-    return false;
-  }
-};
+/// What else there is to say about a class in a set.
+inline constexpr int class_negative = 1;
+inline constexpr int class_only_ascii = 2;
 
 } // namespace ctlark::detail
 

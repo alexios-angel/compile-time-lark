@@ -57,11 +57,30 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
     }
     return compile_tables<text.size()>(std::string_view{buf, text.size()});
   }
-  static constexpr auto tables = make();
-  static constexpr bool text_ok = tables.text_ok;
+  static constexpr auto made = make();
+  static constexpr bool ok = made.ok;
+  static constexpr bool text_ok = made.text_ok;
   // where the text stops being a grammar (0 when it is one)
-  static constexpr std::size_t text_error_pos = tables.text_error_at;
+  static constexpr std::size_t text_error_pos = made.text_error_at;
+
+  static constexpr auto tables = exact_tables<made>();
+  static constexpr grammar_view view = tables.view();
 };
+
+/// One try to parse, with the usual sizes of memory or with the largest.
+template <typename Grammar, const auto &In, int Start, bool IsUsual>
+struct attempt {
+  static constexpr parse_sizes sizes =
+      sizes_for(Grammar::view, In.size(), IsUsual);
+  static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
+};
+
+/// The first try that had enough memory, or else the last one.
+template <typename Grammar, const auto &In, int Start>
+using best_attempt =
+    attempt<Grammar, In, Start,
+            attempt<Grammar, In, Start, true>::made.failure.kind !=
+                perr::overflow>;
 
 // one instantiation per (grammar, input, start): the flat parse
 template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
@@ -81,15 +100,15 @@ struct parse_def {
     for (std::size_t i = 0; i < start_name.size(); ++i) {
       buf[i] = static_cast<char>(start_name[i]);
     }
-    return def::tables.find_rule(std::string_view{buf, start_name.size()});
+    return def::view.find_rule(std::string_view{buf, start_name.size()});
   }
   static constexpr int start_sym = find_start();
 
   static constexpr auto make() noexcept {
-    if constexpr (!def::tables.ok || start_sym < 0) {
-      return parse_result<in.size()>{}; // ok = false
+    if constexpr (!def::ok || start_sym < 0) {
+      return parse_result<1>{}; // ok = false
     } else {
-      return run_parse<def::tables, in, start_sym>();
+      return exact_result<best_attempt<def, in, start_sym>::made>();
     }
   }
   static constexpr auto result = make();
@@ -99,13 +118,13 @@ struct parse_def {
 
 // does the grammar text parse and lower to a usable grammar?
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
-constexpr bool grammar_valid = detail::grammar_def<grammar>::tables.ok;
+constexpr bool grammar_valid = detail::grammar_def<grammar>::ok;
 
 /// What is wrong with a grammar and, when its text can't be read, where. Empty
 /// when nothing is.
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr std::string_view grammar_error() noexcept {
-  if constexpr (detail::grammar_def<grammar>::tables.ok) {
+  if constexpr (detail::grammar_def<grammar>::ok) {
     return std::string_view{};
   } else { // so nothing gets parsed here
     return detail::message_storage<detail::parse_def<
@@ -160,7 +179,7 @@ constexpr error_info_t grammar_error_info() noexcept {
         locate(detail::grammar_text<gd>::view, e.position);
     e.line = at.line;
     e.column = at.column;
-  } else if constexpr (!gd::tables.ok) {
+  } else if constexpr (!gd::ok) {
     e.kind = error_kind::bad_grammar;
   }
   return e;
@@ -247,10 +266,10 @@ constexpr auto parse() noexcept {
                 "ctlark: the grammar text is not valid Lark - print "
                 "ctlark::grammar_error_info<grammar>() for the line and column "
                 "(see the README for the supported subset)");
-  static_assert(!pd::def::text_ok || pd::def::tables.ok,
+  static_assert(!pd::def::text_ok || pd::def::ok,
                 "ctlark: the grammar is not usable - print "
                 "ctlark::grammar_error<grammar>() for the reason");
-  static_assert(!pd::def::tables.ok || pd::start_sym >= 0,
+  static_assert(!pd::def::ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
       pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,

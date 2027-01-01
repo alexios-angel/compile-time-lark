@@ -2,14 +2,12 @@
 #define CTLARK__EARLEY__HPP
 
 #include "chart.hpp"
-#include "compile.hpp"
 #include "lexer.hpp"
 #include "tree_builder.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <type_traits>
 #endif
 
 // The parser: Earley's algorithm, which takes every context-free grammar, with
@@ -41,27 +39,117 @@ struct parse_failure {
   int expected_total = 0;
 };
 
+/// The sizes of the memory of a parser.
+struct parse_sizes {
+  std::size_t symbols;   ///< of the grammar
+  std::size_t registers; ///< of the machine
+  std::size_t words;     ///< to remember its failures
+  std::size_t slots;     ///< of its stack
+  std::size_t items;     ///< of the chart
+  std::size_t tokens;
+  std::size_t nodes; ///< of the tree
+};
+
+/// How much memory a parser gets for a text of some length. The usual sizes are
+/// enough for most texts, and much smaller than the others.
+constexpr parse_sizes sizes_for(const grammar_view &g, std::size_t length,
+                                bool is_usual) noexcept {
+  std::size_t loops = 0; // the most that a terminal has
+  for (int i = 0; i < g.code_count; ++i) {
+    if (g.code[i].kind == op::whole &&
+        static_cast<std::size_t>(g.code[i].b) > loops) {
+      loops = static_cast<std::size_t>(g.code[i].b);
+    }
+  }
+  const auto width = static_cast<std::size_t>(g.rhs_count);
+  parse_sizes sizes{};
+  sizes.symbols = static_cast<std::size_t>(g.sym_count) + 1;
+  sizes.registers = registers_for(g);
+  sizes.words = loops * (length + 1) / 64 + 1;
+  sizes.slots = 12 * length + 256;
+  sizes.items = (8 + width / 8) * length / 2 + width + 256;
+  sizes.tokens = length + 1;
+  sizes.nodes = 2 * length + 64;
+  if (!is_usual) {
+    sizes.slots *= 8;
+    sizes.items += (width + 16) * (length + 2) * 2;
+    sizes.nodes *= 4;
+  }
+  return sizes;
+}
+
+/// The memory of a parser.
+struct parser_room {
+  chart_room items;
+  machine_room matcher;
+  // For each token: its terminal, and where it is in the text.
+  int *token_symbol;
+  int *token_at;
+  int *token_length;
+  // For the tree builder:
+  task *tasks;
+  int *kids;
+};
+
+/// The memory of a parser while compiling.
+template <const parse_sizes &Sizes> struct parser_memory {
+  int at[Sizes.items]{};
+  int asker[Sizes.items]{};
+  int set[Sizes.items]{};
+  int prev[Sizes.items]{};
+  int child[Sizes.items]{};
+  int link[Sizes.items]{};
+  int done[Sizes.items]{};
+  int older[Sizes.items]{};
+  int seen[Sizes.items]{};
+  int newest[Sizes.symbols]{};
+  int wanted[Sizes.symbols]{};
+  int number[Sizes.registers]{};
+  int place[Sizes.registers]{};
+  int stack[Sizes.slots]{};
+  std::uint64_t dead[Sizes.words]{};
+  int token_symbol[Sizes.tokens]{};
+  int token_at[Sizes.tokens]{};
+  int token_length[Sizes.tokens]{};
+  task tasks[Sizes.nodes]{};
+  int kids[Sizes.nodes]{};
+
+  constexpr parser_room room() noexcept {
+    return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
+             newest, wanted},
+            {number, place, stack, Sizes.slots, dead, Sizes.words},
+            token_symbol,
+            token_at,
+            token_length,
+            tasks,
+            kids};
+  }
+};
+
 /// Traces nothing, and costs nothing. debug.hpp has one that does.
 struct null_tracer {
   static constexpr bool enabled = false;
 };
 
-/// Reads a text of at most `M` bytes.
-template <typename GT, std::size_t M, std::size_t Items,
-          typename Tracer = null_tracer>
-struct parser {
-  const GT &g;
+template <typename Tracer = null_tracer> struct parser {
+  const grammar_view &g;
   std::string_view text;
-  Tracer *trace = nullptr;
+  Tracer *trace;
 
-  chart<GT, Items> items{g};
-  lexer<GT, M> tokens{g, text};
-  int token_symbol[M + 1]{};
-  int token_at[M + 1]{};
-  int token_length[M + 1]{};
+  chart items;
+  lexer tokens;
+  int *token_symbol;
+  int *token_at;
+  int *token_length;
   int token_count = 0;
   std::size_t at = 0;
   parse_failure failure{};
+
+  constexpr parser(const grammar_view &tables, std::string_view of,
+                   const parser_room &room, Tracer *tracer = nullptr) noexcept
+      : g{tables}, text{of}, trace{tracer}, items{g, room.items},
+        tokens{g, of, room.matcher}, token_symbol{room.token_symbol},
+        token_at{room.token_at}, token_length{room.token_length} {}
 
   constexpr void run(int start) noexcept {
     items.begin(start);
@@ -166,49 +254,67 @@ private:
   }
 };
 
-/// How many items a text of `length` bytes may need.
-template <typename GT>
-constexpr std::size_t item_room(const GT &g, std::size_t length) noexcept {
-  return (static_cast<std::size_t>(g.rhs_count) + 16) * (length + 2) * 2;
-}
-
-template <std::size_t M> struct parse_result : node_list<8 * (M + 2) + 128> {
+/// What a parser makes of a text.
+template <std::size_t Nodes> struct parse_result {
   bool ok = false;
   parse_failure failure{};
+  rnode nodes[Nodes]{};
+  int node_count = 0;
+  int children[Nodes]{};
+  int child_count = 0;
+  int root = none;
 };
 
-template <const auto &G, const auto &In, int StartSym,
-          typename Tracer = null_tracer>
-constexpr auto run_parse_traced(Tracer *trace = nullptr) noexcept {
-  constexpr std::size_t M = In.size();
-  using GT = std::remove_cv_t<std::remove_reference_t<decltype(G)>>;
-
-  // the input is a ctll::fixed_string (char32_t units holding bytes)
-  char bytes[M + 1]{};
-  for (std::size_t i = 0; i < M; ++i) {
-    bytes[i] = static_cast<char>(In[i]);
+/// Reads a text and makes its tree.
+template <std::size_t Nodes, typename Tracer = null_tracer>
+constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
+                          std::string_view text, int start,
+                          const parser_room &room,
+                          Tracer *trace = nullptr) noexcept {
+  parser<Tracer> p{g, text, room, trace};
+  p.run(start);
+  out.failure = p.failure;
+  if (p.failure.kind != perr::nothing) {
+    return;
   }
-
-  using reader = parser<GT, M, item_room(G, M), Tracer>;
-  reader p{G, std::string_view{bytes, M}, trace};
-  p.run(StartSym);
-
-  parse_result<M> r{};
-  if (p.failure.kind == perr::nothing) {
-    tree_builder<reader, 8 * (M + 2) + 128> builder{p, r};
-    builder.build(StartSym);
-    if (builder.overflow) {
-      p.failure.kind = perr::overflow;
-    }
+  tree_builder<parser<Tracer>> builder{
+      p, {Nodes, room.tasks, room.kids, out.nodes, out.children}};
+  out.root = builder.build(start);
+  out.node_count = builder.node_count;
+  out.child_count = builder.child_count;
+  out.ok = !builder.overflow;
+  if (builder.overflow) {
+    out.failure.kind = perr::overflow;
   }
-  r.failure = p.failure;
-  r.ok = p.failure.kind == perr::nothing;
-  return r;
 }
 
-template <const auto &G, const auto &In, int StartSym>
-constexpr auto run_parse() noexcept {
-  return run_parse_traced<G, In, StartSym>();
+/// Reads a text while compiling, with memory of some sizes.
+template <typename Grammar, const auto &In, const parse_sizes &Sizes,
+          typename Tracer = null_tracer>
+constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
+  // the input is a ctll::fixed_string (char32_t units holding bytes)
+  char bytes[In.size() + 1]{};
+  for (std::size_t i = 0; i < In.size(); ++i) {
+    bytes[i] = static_cast<char>(In[i]);
+  }
+  const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+  parser_memory<Sizes> memory{};
+  parse_result<Sizes.nodes> made{};
+  parse_into(made, tables.view(), std::string_view{bytes, In.size()}, start,
+             memory.room(), trace);
+  return made;
+}
+
+/// A result without the room that it doesn't use.
+template <const auto &Made> constexpr auto exact_result() noexcept {
+  const auto from = Made;
+  parse_result<static_cast<std::size_t>(Made.node_count) + 1> to{};
+  to.ok = from.ok;
+  to.failure = from.failure;
+  to.node_count = copy_all(from.nodes, from.node_count, to.nodes);
+  to.child_count = copy_all(from.children, from.child_count, to.children);
+  to.root = from.root;
+  return to;
 }
 
 } // namespace ctlark::detail
