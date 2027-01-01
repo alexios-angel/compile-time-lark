@@ -49,8 +49,7 @@ template <std::size_t N> struct climits {
 /// A symbol in a production.
 struct cpart {
   int sym;
-  /// Whether its token is left out of the tree. That is so for a text in a rule
-  /// and for _NAMES, but not for the same terminal by another name.
+  /// Whether its token is left out of the tree.
   bool dropped;
 };
 
@@ -316,6 +315,7 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
   // variable of the same name in this one.
   cpart parts[static_cast<std::size_t>(lim::parts)]{};
   int part_count = 0;
+  int current_rule = 0; ///< whose productions these are
 
   constexpr void add_part(cpart one) noexcept {
     if (part_count >= lim::parts) {
@@ -391,6 +391,60 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
                             : regex_text{n.a, n.b, n.flags, 0, false, 0};
   }
 
+  /// Puts the names of terminals into the place of all texts and regexes in a
+  /// rule, whose alternatives begin with `first`. lark gives numbers to those
+  /// without a name from the innermost ones to the outermost ones, and there
+  /// from the left to the right. So this lists them from the outside to the
+  /// inside and from the right to the left, and then goes back.
+  constexpr void name_patterns(int first) noexcept {
+    int end = first;
+    while (end < alt_count && alts[end].sym == alts[first].sym) {
+      ++end;
+    }
+    part_count = 0;
+    for (int i = end; i > first; --i) {
+      add_part({alts[i - 1].root, alts[i - 1].alias_off >= 0});
+    }
+    for (int i = 0; i < part_count && ok; ++i) {
+      list_inside(parts[i].sym, parts[i].dropped);
+    }
+    for (int i = part_count; i > 0 && ok; --i) {
+      name_pattern(parts[i - 1].sym);
+    }
+  }
+
+  /// Lists what is inside of a part, from the right to the left. lark has one
+  /// more level in a group and below an alias. Such a part comes once more.
+  constexpr void list_inside(int node, bool comes_once_more) noexcept {
+    const cnode &n = nodes[node];
+    if (n.kind == pk::seq && comes_once_more) {
+      return add_part({node, false});
+    }
+    if (n.kind == pk::str || n.kind == pk::rx) {
+      return;
+    }
+    int from = part_count;
+    for (int c = n.child; c >= 0; c = nodes[c].sib) {
+      if (nodes[c].kind != pk::rref && nodes[c].kind != pk::tref) {
+        add_part({c, n.kind != pk::alt});
+      }
+    }
+    for (int to = part_count - 1; from < to; ++from, --to) {
+      const cpart other = parts[from];
+      parts[from] = parts[to];
+      parts[to] = other;
+    }
+  }
+
+  constexpr void name_pattern(int node) noexcept {
+    const pk kind = nodes[node].kind;
+    if (kind == pk::str || kind == pk::rx) {
+      nodes[node].a = terminal_for(node);
+      nodes[node].kind = pk::tref;
+      nodes[node].flags = kind == pk::str ? by_text : by_regex;
+    }
+  }
+
   /// The terminal for a pattern in a rule. That is the last one that is defined
   /// as the same pattern, or else a new one.
   constexpr int terminal_for(int node) noexcept {
@@ -403,7 +457,12 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
         found = i;
       }
     }
-    return found != none ? found : define(name_for(node), node);
+    if (found != none) {
+      return found;
+    }
+    const int pattern = add(pk::str);
+    nodes[pattern] = nodes[node];
+    return define(name_for(pattern), pattern);
   }
 
   constexpr int define(std::string_view name, int pattern) noexcept {
@@ -469,15 +528,21 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     case pk::rref:
       return add_part({n.a, false});
     case pk::tref:
-      return add_part({n.a, name_of(n.a)[0] == '_'});
-    case pk::alt:
-      return lower_group(node, depth);
+      return add_part({n.a, is_dropped(n)});
     case pk::rep:
-      return n.b == none || (n.a == 0 && n.b == 1) ? lower_group(node, depth)
-                                                   : lower_repeat(node, depth);
-    default: // a text or a regex
-      return add_part({terminal_for(node), n.kind == pk::str});
+      if (n.b != none && (n.a != 0 || n.b != 1)) {
+        return lower_repeat(node, depth);
+      }
+      return lower_group(node, depth);
+    default:
+      return lower_group(node, depth);
     }
+  }
+
+  /// Whether the token of a terminal is left out of the tree. That is so for a
+  /// text in a rule, and for a name with a _.
+  constexpr bool is_dropped(const cnode &n) const noexcept {
+    return n.flags == by_text || (n.flags == by_name && name_of(n.a)[0] == '_');
   }
 
   /// A group is a rule of its own, whose children go to the rule around it.
@@ -575,7 +640,11 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
       if (alts[i].alias_off >= 0 && syms[alts[i].sym].inlined) {
         fail("ctlark: a rule with _ can't have an alias", name_of(alts[i].sym));
       }
+      if (i == 0 || alts[i].sym != current_rule) {
+        name_patterns(i);
+      }
       part_count = 0;
+      current_rule = alts[i].sym;
       lower(alts[i].root, 0);
       add_prod(alts[i].sym, 0, alts[i].alias_off, alts[i].alias_len);
     }

@@ -20,7 +20,7 @@ enum class pk : std::uint8_t {
   str,   // a text: b bytes from a on in the pool. The flag is folds
   rx,    // regex number a. The child is what it matches
   rref,  // rule a
-  tref,  // terminal a
+  tref,  // terminal a. The flag says how it is named
 
   // In regexes only.
   either, // children are alternatives, of which the first ones count first
@@ -36,6 +36,9 @@ enum class pk : std::uint8_t {
   again,  // what group a has matched
   place,  // op number a, which asks about the place. The flag is negative
 };
+
+/// How a rule names a terminal: by its name, or by what it matches.
+enum naming : std::uint8_t { by_name, by_text, by_regex };
 
 struct cnode {
   pk kind;

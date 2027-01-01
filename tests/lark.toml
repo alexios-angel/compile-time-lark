@@ -294,6 +294,23 @@ C: "c"
 texts = ["a", "abba", "abcab", "cab", "bcababd", "ad", ""]
 
 [[trees]]
+about = "patterns without a name get numbers from the innermost ones to the outermost ones"
+grammar = '''
+start: /a/ | /b/ /c/? | (/d/ | /e/) | /f/ -> x | /g/+ -> y | "1" /h/ [/i/] (/j/) (/k/ | /l/)+ ((/m/)) | other
+other: "2" /n/ (/o/) | "if" ("IF") | "3" "if"
+'''
+texts = ["a", "b", "bc", "d", "e", "f", "gg", "1hijklm", "1hjlm", "2no", "ifIF", "3if"]
+
+[[trees]]
+about = "a regex in a rule stays in the tree, whatever its terminal is called"
+grammar = '''
+start: /a/ _A "b" B
+_A: /a/
+B: "b"
+'''
+texts = ["aabb"]
+
+[[trees]]
 about = "~ repeats"
 grammar = '''
 start: A ~ 2 B ~ 1..3 (A B) ~ 0..2
