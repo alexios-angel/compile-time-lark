@@ -285,12 +285,15 @@ constexpr auto tables = ctlark::debug::dump_grammar<grammar>();
 Compile with `-DCTLARK_DEBUG_STDERR` to also stream trace events to
 stderr as they happen when a traced parse runs at runtime.
 
-**Overflow vs the compiler's budget.** Two different things can stop
-a big parse: the library's own pools
-(`error_kind::overflow` — queryable, raise the input size or simplify
-the grammar) and the compiler's constexpr-step ceiling (a
-hard compiler error naming `-fconstexpr-steps` or
-`-fconstexpr-ops-limit` — not catchable; raise the flags below).
+**Too much for a compiler.** Two different things can stop a big parse. The
+first is the compiler's own limit of steps, which it names:
+`-fconstexpr-steps` or `-fconstexpr-ops-limit`. Raise it as shown below. The
+second is ctlark's memory. It begins with what is usual for the length of a
+text, and takes four times as much until that is enough, but no more than 64
+times while compiling (`error_kind::overflow`). A grammar that can read a text
+in very many ways needs the square of its length, and so does a list whose
+rule calls itself at its end: write `list: list "," item | item` or
+`list: item ("," item)*`, and not `list: item "," list | item`.
 
 ## Constexpr limits
 

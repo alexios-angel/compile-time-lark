@@ -2368,6 +2368,9 @@ template <const auto &Text> struct bytes_of {
 } // namespace ctlark::detail
 
 #endif
+#ifndef CTLARK__PARSE_MEMORY__HPP
+#define CTLARK__PARSE_MEMORY__HPP
+
 #ifndef CTLARK__TREE_BUILDER__HPP
 #define CTLARK__TREE_BUILDER__HPP
 
@@ -2547,6 +2550,183 @@ private:
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
+#include <vector>
+#endif
+
+// The memory of a parser. While compiling it is made of arrays, whose sizes are
+// constants. In a program that runs it comes from the heap.
+//
+// Most texts need a small part of what the worst one of the same length would.
+// So the first try gets what is usual, and each other one four times as much.
+
+#if defined(__cpp_lib_constexpr_vector)
+#define CTLARK_CONSTEXPR_VECTOR constexpr
+#else
+#define CTLARK_CONSTEXPR_VECTOR inline
+#endif
+
+namespace ctlark::detail {
+
+/// Whether a constant is being made, and not a program running.
+constexpr bool is_constant_evaluated() noexcept {
+#if defined(_MSC_VER) && _MSC_VER < 1925 && !defined(__clang__)
+  return true; // Nobody knows there.
+#else
+  return __builtin_is_constant_evaluated();
+#endif
+}
+
+/// The sizes of the memory of a parser.
+struct parse_sizes {
+  std::size_t symbols;   ///< of the grammar
+  std::size_t registers; ///< of the machine
+  std::size_t words;     ///< to remember its failures
+  std::size_t slots;     ///< of its stack
+  std::size_t items;     ///< of the chart
+  std::size_t tokens;
+  std::size_t nodes; ///< of the tree
+
+  /// How many ints that makes, without those of the tree.
+  constexpr std::uint64_t ints() const noexcept {
+    return std::uint64_t{9} * items + 2 * symbols + 2 * registers + slots +
+           3 * tokens;
+  }
+  /// Whether ints can number them all, and a pointer can reach them.
+  constexpr bool are_possible() const noexcept {
+    constexpr std::uint64_t most = 0x7FFFFFFF;
+    return items <= most && slots <= most && nodes <= most && words <= most &&
+           ints() <= static_cast<std::size_t>(-1) / 8;
+  }
+};
+
+/// The last level that a compiler tries. That is enough for a list of two
+/// hundred items whose rule calls itself at its end, which takes the square.
+inline constexpr int last_level = 3;
+
+/// A size at some level. What no int can count stays too much at all levels.
+constexpr std::size_t size_at(std::uint64_t usual, int level) noexcept {
+  constexpr std::uint64_t too_much = std::uint64_t{1} << 31;
+  for (; level > 0 && usual < too_much; --level) {
+    usual *= 4;
+  }
+  return static_cast<std::size_t>(usual < too_much ? usual : too_much);
+}
+
+/// How much memory a parser gets for a text of some length.
+constexpr parse_sizes sizes_for(const grammar_view &g, std::size_t length,
+                                int level) noexcept {
+  std::uint64_t loops = 0; // the most that a terminal has
+  for (int i = 0; i < g.code_count; ++i) {
+    if (g.code[i].kind == op::whole &&
+        static_cast<std::uint64_t>(g.code[i].b) > loops) {
+      loops = static_cast<std::uint64_t>(g.code[i].b);
+    }
+  }
+  const auto width = static_cast<std::uint64_t>(g.rhs_count);
+  const std::uint64_t bytes = length;
+  parse_sizes sizes{};
+  sizes.symbols = static_cast<std::size_t>(g.sym_count) + 1;
+  sizes.registers = registers_for(g);
+  sizes.words = size_at(loops * (bytes + 1) / 64 + 1, 0);
+  sizes.slots = size_at(12 * bytes + 256, level);
+  sizes.items = size_at((8 + width / 8) * bytes / 2 + width + 256, level);
+  sizes.tokens = length + 1;
+  sizes.nodes = size_at(2 * bytes + 64, level);
+  return sizes;
+}
+
+/// The memory of a parser, which belongs to somebody else.
+struct parser_room {
+  chart_room items;
+  machine_room matcher;
+  // For each token: its terminal, and where it is in the text.
+  int *token_symbol;
+  int *token_at;
+  int *token_length;
+};
+
+/// The memory of a parser while compiling. GCC keeps the elements that are in
+/// use in a list, so what grows together has to be in arrays of its own.
+template <const parse_sizes &Sizes> struct parser_memory {
+  int at[Sizes.items]{};
+  int asker[Sizes.items]{};
+  int set[Sizes.items]{};
+  int prev[Sizes.items]{};
+  int child[Sizes.items]{};
+  int link[Sizes.items]{};
+  int done[Sizes.items]{};
+  int older[Sizes.items]{};
+  int seen[Sizes.items]{};
+  int newest[Sizes.symbols]{};
+  int wanted[Sizes.symbols]{};
+  int number[Sizes.registers]{};
+  int place[Sizes.registers]{};
+  int stack[Sizes.slots]{};
+  std::uint64_t dead[Sizes.words]{};
+  int token_symbol[Sizes.tokens]{};
+  int token_at[Sizes.tokens]{};
+  int token_length[Sizes.tokens]{};
+  task tasks[Sizes.nodes]{};
+  stored_node kids[Sizes.nodes]{};
+
+  constexpr parser_room room() noexcept {
+    return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
+             newest, wanted},
+            {number, place, stack, Sizes.slots, dead, Sizes.words},
+            token_symbol,
+            token_at,
+            token_length};
+  }
+  /// For a tree that goes to `nodes`, which has to be as long as the others.
+  constexpr tree_room tree(stored_node *nodes) noexcept {
+    return {Sizes.nodes, tasks, kids, nodes};
+  }
+};
+
+/// The memory of a parser on the heap.
+struct heap_memory {
+  std::vector<int> numbers;
+  std::vector<std::uint64_t> dead;
+
+  CTLARK_CONSTEXPR_VECTOR explicit heap_memory(const parse_sizes &sizes)
+      : numbers(static_cast<std::size_t>(sizes.ints())), dead(sizes.words) {}
+
+  CTLARK_CONSTEXPR_VECTOR parser_room room(const parse_sizes &sizes) noexcept {
+    int *next = numbers.data();
+    const auto take = [&next](std::size_t count) {
+      int *const first = next;
+      next += count;
+      return first;
+    };
+    parser_room all{};
+    chart_room &items = all.items;
+    items.items = sizes.items;
+    for (int **array :
+         {&items.at, &items.asker, &items.set, &items.prev, &items.child,
+          &items.link, &items.done, &items.older, &items.seen}) {
+      *array = take(sizes.items);
+    }
+    items.newest = take(sizes.symbols);
+    items.wanted = take(sizes.symbols);
+    all.matcher.number = take(sizes.registers);
+    all.matcher.place = take(sizes.registers);
+    all.matcher.stack = take(sizes.slots);
+    all.matcher.slots = sizes.slots;
+    all.matcher.dead = dead.data();
+    all.matcher.words = sizes.words;
+    for (int **array : {&all.token_symbol, &all.token_at, &all.token_length}) {
+      *array = take(sizes.tokens);
+    }
+    return all;
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
 #include <string_view>
 #endif
 
@@ -2577,93 +2757,6 @@ struct parse_failure {
   int expected[static_cast<std::size_t>(expected_cap)]{};
   int expected_count = 0;
   int expected_total = 0;
-};
-
-/// The sizes of the memory of a parser.
-struct parse_sizes {
-  std::size_t symbols;   ///< of the grammar
-  std::size_t registers; ///< of the machine
-  std::size_t words;     ///< to remember its failures
-  std::size_t slots;     ///< of its stack
-  std::size_t items;     ///< of the chart
-  std::size_t tokens;
-  std::size_t nodes; ///< of the tree
-};
-
-/// How much memory a parser gets for a text of some length. The usual sizes are
-/// enough for most texts, and much smaller than the others.
-constexpr parse_sizes sizes_for(const grammar_view &g, std::size_t length,
-                                bool is_usual) noexcept {
-  std::size_t loops = 0; // the most that a terminal has
-  for (int i = 0; i < g.code_count; ++i) {
-    if (g.code[i].kind == op::whole &&
-        static_cast<std::size_t>(g.code[i].b) > loops) {
-      loops = static_cast<std::size_t>(g.code[i].b);
-    }
-  }
-  const auto width = static_cast<std::size_t>(g.rhs_count);
-  parse_sizes sizes{};
-  sizes.symbols = static_cast<std::size_t>(g.sym_count) + 1;
-  sizes.registers = registers_for(g);
-  sizes.words = loops * (length + 1) / 64 + 1;
-  sizes.slots = 12 * length + 256;
-  sizes.items = (8 + width / 8) * length / 2 + width + 256;
-  sizes.tokens = length + 1;
-  sizes.nodes = 2 * length + 64;
-  if (!is_usual) {
-    sizes.slots *= 8;
-    sizes.items += (width + 16) * (length + 2) * 2;
-    sizes.nodes *= 4;
-  }
-  return sizes;
-}
-
-/// The memory of a parser.
-struct parser_room {
-  chart_room items;
-  machine_room matcher;
-  // For each token: its terminal, and where it is in the text.
-  int *token_symbol;
-  int *token_at;
-  int *token_length;
-  // For the tree builder:
-  task *tasks;
-  stored_node *kids;
-};
-
-/// The memory of a parser while compiling.
-template <const parse_sizes &Sizes> struct parser_memory {
-  int at[Sizes.items]{};
-  int asker[Sizes.items]{};
-  int set[Sizes.items]{};
-  int prev[Sizes.items]{};
-  int child[Sizes.items]{};
-  int link[Sizes.items]{};
-  int done[Sizes.items]{};
-  int older[Sizes.items]{};
-  int seen[Sizes.items]{};
-  int newest[Sizes.symbols]{};
-  int wanted[Sizes.symbols]{};
-  int number[Sizes.registers]{};
-  int place[Sizes.registers]{};
-  int stack[Sizes.slots]{};
-  std::uint64_t dead[Sizes.words]{};
-  int token_symbol[Sizes.tokens]{};
-  int token_at[Sizes.tokens]{};
-  int token_length[Sizes.tokens]{};
-  task tasks[Sizes.nodes]{};
-  stored_node kids[Sizes.nodes]{};
-
-  constexpr parser_room room() noexcept {
-    return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
-             newest, wanted},
-            {number, place, stack, Sizes.slots, dead, Sizes.words},
-            token_symbol,
-            token_at,
-            token_length,
-            tasks,
-            kids};
-  }
 };
 
 /// Traces nothing, and costs nothing. debug.hpp has one that does.
@@ -2804,11 +2897,11 @@ template <std::size_t Nodes> struct parse_result {
   constexpr int root() const noexcept { return node_count - 1; }
 };
 
-/// Reads a text and makes its tree.
+/// Reads a text and makes its tree, in `nodes` and with the memory of `tree`.
 template <std::size_t Nodes, typename Tracer = null_tracer>
 constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
                           std::string_view text, int start,
-                          const parser_room &room,
+                          const parser_room &room, const tree_room &tree,
                           Tracer *trace = nullptr) noexcept {
   parser<Tracer> p{g, text, room, trace};
   p.run(start);
@@ -2816,8 +2909,7 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
   if (p.failure.kind != perr::nothing) {
     return;
   }
-  tree_builder<parser<Tracer>> builder{
-      p, {Nodes, room.tasks, room.kids, out.nodes}};
+  tree_builder<parser<Tracer>> builder{p, tree};
   builder.build();
   out.node_count = builder.node_count;
   out.ok = !builder.overflow;
@@ -2835,7 +2927,8 @@ constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
   const auto tables = Grammar::tables;
   parser_memory<Sizes> memory{};
   parse_result<Sizes.nodes> made{};
-  parse_into(made, tables.view(), text.view(), start, memory.room(), trace);
+  parse_into(made, tables.view(), text.view(), start, memory.room(),
+             memory.tree(made.nodes), trace);
   return made;
 }
 
@@ -6591,20 +6684,27 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
   static constexpr grammar_view view = tables.view();
 };
 
-/// One try to parse, with the usual sizes of memory or with the largest.
-template <typename Grammar, const auto &In, int Start, bool IsUsual>
+/// One try to parse, with the memory of some level.
+template <typename Grammar, const auto &In, int Start, int Level>
 struct attempt {
   static constexpr parse_sizes sizes =
-      sizes_for(Grammar::view, In.size(), IsUsual);
+      sizes_for(Grammar::view, In.size(), Level);
   static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
 };
 
 /// The first try that had enough memory, or else the last one.
+template <typename Grammar, const auto &In, int Start, int Level = 0>
+constexpr auto find_attempt() noexcept {
+  using here = attempt<Grammar, In, Start, Level>;
+  if constexpr (here::made.failure.kind == perr::overflow &&
+                Level < last_level) {
+    return find_attempt<Grammar, In, Start, Level + 1>();
+  } else {
+    return here{};
+  }
+}
 template <typename Grammar, const auto &In, int Start>
-using best_attempt =
-    attempt<Grammar, In, Start,
-            attempt<Grammar, In, Start, true>::made.failure.kind !=
-                perr::overflow>;
+using best_attempt = decltype(find_attempt<Grammar, In, Start>());
 
 /// The tree of a text, or the reason why it has none.
 template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
@@ -6985,19 +7085,6 @@ namespace detail {
 
 using namespace ctlark::detail;
 
-// runtime-vs-constexpr detection, usable from C++17
-constexpr bool constant_evaluated() noexcept {
-#if defined(__cpp_lib_is_constant_evaluated)
-  return std::is_constant_evaluated();
-#elif defined(__GNUC__) || defined(__clang__)
-  return __builtin_is_constant_evaluated();
-#elif defined(_MSC_VER) && _MSC_VER >= 1925
-  return __builtin_is_constant_evaluated();
-#else
-  return true; // unknown: assume constexpr, never attempt runtime I/O
-#endif
-}
-
 } // namespace detail
 
 // --- the trace log: a flat text of one line per parser event
@@ -7040,7 +7127,7 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
     }
     put("\n");
 #ifdef CTLARK_DEBUG_STDERR
-    if (!detail::constant_evaluated()) {
+    if (!ctlark::detail::is_constant_evaluated()) {
       std::fwrite(buf + start, 1, len - start, stderr);
     }
 #else
@@ -7111,45 +7198,12 @@ CTLL_EXPORT struct runtime_result {
 
 namespace detail {
 
-/// The memory of a parser on the heap. That of the tree builder is missing.
-struct heap_memory {
-  std::vector<int> numbers;
-  std::vector<std::uint64_t> dead;
-  parser_room room{};
-
-  explicit heap_memory(const parse_sizes &sizes)
-      : numbers(9 * sizes.items + 2 * sizes.symbols + 2 * sizes.registers +
-                sizes.slots + 3 * sizes.tokens),
-        dead(sizes.words) {
-    int *next = numbers.data();
-    const auto take = [&next](std::size_t count) {
-      int *const first = next;
-      next += count;
-      return first;
-    };
-    chart_room &items = room.items;
-    items.items = sizes.items;
-    for (int **array :
-         {&items.at, &items.asker, &items.set, &items.prev, &items.child,
-          &items.link, &items.done, &items.older, &items.seen}) {
-      *array = take(sizes.items);
-    }
-    items.newest = take(sizes.symbols);
-    items.wanted = take(sizes.symbols);
-    room.matcher = {take(sizes.registers), take(sizes.registers),
-                    take(sizes.slots),     sizes.slots,
-                    dead.data(),           sizes.words};
-    room.token_symbol = take(sizes.tokens);
-    room.token_at = take(sizes.tokens);
-    room.token_length = take(sizes.tokens);
-  }
-};
-
 /// Gives false when it needs more memory.
 inline bool run_on_heap(runtime_result &out, const grammar_view &g,
-                        std::string_view in, int start, bool is_usual) {
-  const heap_memory memory{sizes_for(g, in.size(), is_usual)};
-  parser<> p{g, in, memory.room};
+                        std::string_view in, int start, int level) {
+  const parse_sizes sizes = sizes_for(g, in.size(), level);
+  heap_memory memory{sizes};
+  parser<> p{g, in, memory.room(sizes)};
   p.run(start);
   out.error = info_of(g, p.failure, in);
   out.ok = out.error.ok();
@@ -7186,8 +7240,10 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    if (!detail::run_on_heap(r, g, in, start_sym, true)) {
-      detail::run_on_heap(r, g, in, start_sym, false);
+    int level = 0;
+    while (!detail::run_on_heap(r, g, in, start_sym, level) &&
+           level < detail::last_level) {
+      ++level;
     }
     return r;
   }

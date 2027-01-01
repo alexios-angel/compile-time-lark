@@ -42,20 +42,27 @@ template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
   static constexpr grammar_view view = tables.view();
 };
 
-/// One try to parse, with the usual sizes of memory or with the largest.
-template <typename Grammar, const auto &In, int Start, bool IsUsual>
+/// One try to parse, with the memory of some level.
+template <typename Grammar, const auto &In, int Start, int Level>
 struct attempt {
   static constexpr parse_sizes sizes =
-      sizes_for(Grammar::view, In.size(), IsUsual);
+      sizes_for(Grammar::view, In.size(), Level);
   static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
 };
 
 /// The first try that had enough memory, or else the last one.
+template <typename Grammar, const auto &In, int Start, int Level = 0>
+constexpr auto find_attempt() noexcept {
+  using here = attempt<Grammar, In, Start, Level>;
+  if constexpr (here::made.failure.kind == perr::overflow &&
+                Level < last_level) {
+    return find_attempt<Grammar, In, Start, Level + 1>();
+  } else {
+    return here{};
+  }
+}
 template <typename Grammar, const auto &In, int Start>
-using best_attempt =
-    attempt<Grammar, In, Start,
-            attempt<Grammar, In, Start, true>::made.failure.kind !=
-                perr::overflow>;
+using best_attempt = decltype(find_attempt<Grammar, In, Start>());
 
 /// The tree of a text, or the reason why it has none.
 template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,

@@ -33,6 +33,7 @@
 - `include/ctlark/earley.hpp` parses. `lexer.hpp` finds the next token for it with `machine.hpp`,
   `chart.hpp` keeps all ways to read the tokens so far, and `tree_builder.hpp` makes the tree. None
   of these is a template on the grammar or the text: they get tables and memory as pointers.
+  `parse_memory.hpp` has that memory, in arrays or on the heap, and says how much a text gets.
 - `include/ctlark/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.

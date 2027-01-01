@@ -4,6 +4,7 @@
 #include "chart.hpp"
 #include "lexer.hpp"
 #include "output.hpp"
+#include "parse_memory.hpp"
 #include "tree_builder.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -38,93 +39,6 @@ struct parse_failure {
   int expected[static_cast<std::size_t>(expected_cap)]{};
   int expected_count = 0;
   int expected_total = 0;
-};
-
-/// The sizes of the memory of a parser.
-struct parse_sizes {
-  std::size_t symbols;   ///< of the grammar
-  std::size_t registers; ///< of the machine
-  std::size_t words;     ///< to remember its failures
-  std::size_t slots;     ///< of its stack
-  std::size_t items;     ///< of the chart
-  std::size_t tokens;
-  std::size_t nodes; ///< of the tree
-};
-
-/// How much memory a parser gets for a text of some length. The usual sizes are
-/// enough for most texts, and much smaller than the others.
-constexpr parse_sizes sizes_for(const grammar_view &g, std::size_t length,
-                                bool is_usual) noexcept {
-  std::size_t loops = 0; // the most that a terminal has
-  for (int i = 0; i < g.code_count; ++i) {
-    if (g.code[i].kind == op::whole &&
-        static_cast<std::size_t>(g.code[i].b) > loops) {
-      loops = static_cast<std::size_t>(g.code[i].b);
-    }
-  }
-  const auto width = static_cast<std::size_t>(g.rhs_count);
-  parse_sizes sizes{};
-  sizes.symbols = static_cast<std::size_t>(g.sym_count) + 1;
-  sizes.registers = registers_for(g);
-  sizes.words = loops * (length + 1) / 64 + 1;
-  sizes.slots = 12 * length + 256;
-  sizes.items = (8 + width / 8) * length / 2 + width + 256;
-  sizes.tokens = length + 1;
-  sizes.nodes = 2 * length + 64;
-  if (!is_usual) {
-    sizes.slots *= 8;
-    sizes.items += (width + 16) * (length + 2) * 2;
-    sizes.nodes *= 4;
-  }
-  return sizes;
-}
-
-/// The memory of a parser.
-struct parser_room {
-  chart_room items;
-  machine_room matcher;
-  // For each token: its terminal, and where it is in the text.
-  int *token_symbol;
-  int *token_at;
-  int *token_length;
-  // For the tree builder:
-  task *tasks;
-  stored_node *kids;
-};
-
-/// The memory of a parser while compiling.
-template <const parse_sizes &Sizes> struct parser_memory {
-  int at[Sizes.items]{};
-  int asker[Sizes.items]{};
-  int set[Sizes.items]{};
-  int prev[Sizes.items]{};
-  int child[Sizes.items]{};
-  int link[Sizes.items]{};
-  int done[Sizes.items]{};
-  int older[Sizes.items]{};
-  int seen[Sizes.items]{};
-  int newest[Sizes.symbols]{};
-  int wanted[Sizes.symbols]{};
-  int number[Sizes.registers]{};
-  int place[Sizes.registers]{};
-  int stack[Sizes.slots]{};
-  std::uint64_t dead[Sizes.words]{};
-  int token_symbol[Sizes.tokens]{};
-  int token_at[Sizes.tokens]{};
-  int token_length[Sizes.tokens]{};
-  task tasks[Sizes.nodes]{};
-  stored_node kids[Sizes.nodes]{};
-
-  constexpr parser_room room() noexcept {
-    return {{Sizes.items, at, asker, set, prev, child, link, done, older, seen,
-             newest, wanted},
-            {number, place, stack, Sizes.slots, dead, Sizes.words},
-            token_symbol,
-            token_at,
-            token_length,
-            tasks,
-            kids};
-  }
 };
 
 /// Traces nothing, and costs nothing. debug.hpp has one that does.
@@ -265,11 +179,11 @@ template <std::size_t Nodes> struct parse_result {
   constexpr int root() const noexcept { return node_count - 1; }
 };
 
-/// Reads a text and makes its tree.
+/// Reads a text and makes its tree, in `nodes` and with the memory of `tree`.
 template <std::size_t Nodes, typename Tracer = null_tracer>
 constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
                           std::string_view text, int start,
-                          const parser_room &room,
+                          const parser_room &room, const tree_room &tree,
                           Tracer *trace = nullptr) noexcept {
   parser<Tracer> p{g, text, room, trace};
   p.run(start);
@@ -277,8 +191,7 @@ constexpr void parse_into(parse_result<Nodes> &out, const grammar_view &g,
   if (p.failure.kind != perr::nothing) {
     return;
   }
-  tree_builder<parser<Tracer>> builder{
-      p, {Nodes, room.tasks, room.kids, out.nodes}};
+  tree_builder<parser<Tracer>> builder{p, tree};
   builder.build();
   out.node_count = builder.node_count;
   out.ok = !builder.overflow;
@@ -296,7 +209,8 @@ constexpr auto parse_within(int start, Tracer *trace = nullptr) noexcept {
   const auto tables = Grammar::tables;
   parser_memory<Sizes> memory{};
   parse_result<Sizes.nodes> made{};
-  parse_into(made, tables.view(), text.view(), start, memory.room(), trace);
+  parse_into(made, tables.view(), text.view(), start, memory.room(),
+             memory.tree(made.nodes), trace);
   return made;
 }
 

@@ -37,19 +37,6 @@ namespace detail {
 
 using namespace ctlark::detail;
 
-// runtime-vs-constexpr detection, usable from C++17
-constexpr bool constant_evaluated() noexcept {
-#if defined(__cpp_lib_is_constant_evaluated)
-  return std::is_constant_evaluated();
-#elif defined(__GNUC__) || defined(__clang__)
-  return __builtin_is_constant_evaluated();
-#elif defined(_MSC_VER) && _MSC_VER >= 1925
-  return __builtin_is_constant_evaluated();
-#else
-  return true; // unknown: assume constexpr, never attempt runtime I/O
-#endif
-}
-
 } // namespace detail
 
 // --- the trace log: a flat text of one line per parser event
@@ -92,7 +79,7 @@ CTLL_EXPORT template <std::size_t Cap = 4096> struct trace_log {
     }
     put("\n");
 #ifdef CTLARK_DEBUG_STDERR
-    if (!detail::constant_evaluated()) {
+    if (!ctlark::detail::is_constant_evaluated()) {
       std::fwrite(buf + start, 1, len - start, stderr);
     }
 #else
@@ -163,45 +150,12 @@ CTLL_EXPORT struct runtime_result {
 
 namespace detail {
 
-/// The memory of a parser on the heap. That of the tree builder is missing.
-struct heap_memory {
-  std::vector<int> numbers;
-  std::vector<std::uint64_t> dead;
-  parser_room room{};
-
-  explicit heap_memory(const parse_sizes &sizes)
-      : numbers(9 * sizes.items + 2 * sizes.symbols + 2 * sizes.registers +
-                sizes.slots + 3 * sizes.tokens),
-        dead(sizes.words) {
-    int *next = numbers.data();
-    const auto take = [&next](std::size_t count) {
-      int *const first = next;
-      next += count;
-      return first;
-    };
-    chart_room &items = room.items;
-    items.items = sizes.items;
-    for (int **array :
-         {&items.at, &items.asker, &items.set, &items.prev, &items.child,
-          &items.link, &items.done, &items.older, &items.seen}) {
-      *array = take(sizes.items);
-    }
-    items.newest = take(sizes.symbols);
-    items.wanted = take(sizes.symbols);
-    room.matcher = {take(sizes.registers), take(sizes.registers),
-                    take(sizes.slots),     sizes.slots,
-                    dead.data(),           sizes.words};
-    room.token_symbol = take(sizes.tokens);
-    room.token_at = take(sizes.tokens);
-    room.token_length = take(sizes.tokens);
-  }
-};
-
 /// Gives false when it needs more memory.
 inline bool run_on_heap(runtime_result &out, const grammar_view &g,
-                        std::string_view in, int start, bool is_usual) {
-  const heap_memory memory{sizes_for(g, in.size(), is_usual)};
-  parser<> p{g, in, memory.room};
+                        std::string_view in, int start, int level) {
+  const parse_sizes sizes = sizes_for(g, in.size(), level);
+  heap_memory memory{sizes};
+  parser<> p{g, in, memory.room(sizes)};
   p.run(start);
   out.error = info_of(g, p.failure, in);
   out.ok = out.error.ok();
@@ -238,8 +192,10 @@ runtime_result parse_runtime(std::string_view in,
       r.error.kind = error_kind::overflow;
       return r;
     }
-    if (!detail::run_on_heap(r, g, in, start_sym, true)) {
-      detail::run_on_heap(r, g, in, start_sym, false);
+    int level = 0;
+    while (!detail::run_on_heap(r, g, in, start_sym, level) &&
+           level < detail::last_level) {
+      ++level;
     }
     return r;
   }
