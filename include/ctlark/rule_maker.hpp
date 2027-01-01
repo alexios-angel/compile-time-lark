@@ -190,11 +190,10 @@ private:
   }
 
   /// Lists what is inside of a part, from the right to the left. lark has one
-  /// more level in a group, around arguments and below an alias. Such a part
-  /// comes once more.
+  /// more level in a group and below an alias. Such a part comes once more.
   constexpr void list_inside(int node, bool comes_once_more) noexcept {
     const cnode &n = g.nodes[node];
-    if ((n.kind == pk::seq || n.kind == pk::use) && comes_once_more) {
+    if (n.kind == pk::seq && comes_once_more) {
       return add_part({node, false});
     }
     if (n.kind == pk::str || n.kind == pk::rx) {

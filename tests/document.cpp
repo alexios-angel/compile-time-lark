@@ -107,6 +107,11 @@ CHECK(is_refused<"start: two{A, A}\ntwo{x}: x x\nA: \"a\"">(
     "ctlark: wrong number of arguments for the rule 'two'"));
 CHECK(is_refused<"start: two\ntwo{x}: x x\nA: \"a\"">(
     "ctlark: a rule with parameters needs arguments 'two'"));
+// A template is no rule, so nothing can start with it or put it in a terminal.
+CHECK(ctlark::is_valid<"start: two{A}\ntwo{x}: x x\nA: \"a\"", "aa">);
+CHECK(!ctlark::is_valid<"start: two{A}\ntwo{x}: x x\nA: \"a\"", "aa", "two">);
+CHECK(is_refused<"start: A\ntwo{x}: x x\nA: two{\"a\"}">(
+    "ctlark: rule reference inside a terminal"));
 CHECK(is_refused<"start: A\ntwo{x, x}: x x\nA: \"a\"">(
     "ctlark: two parameters have the same name 'x'"));
 CHECK(is_refused<"start: A\ntwo{start}: A\nA: \"a\"">(

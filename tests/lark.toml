@@ -782,14 +782,26 @@ texts = ["aa|aa"]
 [[trees]]
 about = "a template as an argument"
 grammar = '''
-start: both{two} | "1" both{three}
+start: both{two} | "1" both{three} | "2" each{A, two}
 both{t}: t{A} "," t{B}
+each{x, t}: x "," t{x}
 two{x}: x x
 three{x}: x x x
 A: "a"
 B: "b"
 '''
-texts = ["aa,bb", "1aaa,bbb", "aa,b"]
+texts = ["aa,bb", "1aaa,bbb", "aa,b", "2a,aa"]
+
+[[trees]]
+about = "uses of a template that differ only in their last argument"
+grammar = '''
+start: pair{A, B} pair{A, C} pair{B, C}
+pair{x, y}: x y
+A: "a"
+B: "b"
+C: "c"
+'''
+texts = ["abacbc", "ababbc", "acabbc"]
 
 [[trees]]
 about = "patterns without a name as arguments, and in templates"
@@ -799,6 +811,14 @@ two{x}: x /y/ x
 three{x}: /z/ (x ";")+
 '''
 texts = ["qxyxyxyxr", "uyuv", "1wyw", "2z1;2;zaa;A;"]
+
+[[trees]]
+about = "the numbers of patterns beside an argument"
+grammar = '''
+start: two{/x/} (/r/) /q/ | (/s/) two{/t/} /u/
+two{x}: x x
+'''
+texts = ["xxrq", "sttu"]
 
 [[trees]]
 about = "the None of an optional part with templates and parameters"
