@@ -38,7 +38,7 @@ template <const auto &G, const auto &In, const auto &R, int Id>
 struct lift_node {
   static constexpr stored_node node = R.nodes[Id];
   static constexpr std::make_index_sequence<static_cast<std::size_t>(
-      node.count)>
+      node.is_token() ? node.end - node.begin : node.count)>
       parts{};
   using name = typename name_text_of<G, node.what>::type;
 
@@ -50,7 +50,7 @@ struct lift_node {
   }
   static constexpr auto make() noexcept {
     if constexpr (node.is_token()) {
-      return ctlark::token<name, decltype(input_text_of<In, node.first>::make(
+      return ctlark::token<name, decltype(input_text_of<In, node.begin>::make(
                                      parts))>{};
     } else {
       return make_tree(parts);

@@ -22,8 +22,10 @@ namespace ctlark::detail {
 /// itself, and the root is the last node.
 struct stored_node {
   int what;   ///< a token's terminal, or ~the production of a tree
-  int first;  ///< where a token begins in the text, or a tree's first child
-  int count;  ///< of bytes, or of children
+  int begin;  ///< where it begins in the text, with the tokens that it drops
+  int end;    ///< the place behind it
+  int first;  ///< the first child
+  int count;  ///< of children. A token has none.
   int parent; ///< none for the root
 
   constexpr bool is_token() const noexcept { return what >= 0; }
@@ -32,7 +34,7 @@ struct stored_node {
 enum class work : std::uint8_t {
   read,  // the children of finished item a. b: whether it keeps all tokens
   token, // token a, which is terminal b
-  close  // production a, whose children begin at b
+  close  // finished item a, whose children begin at b
 };
 struct task {
   work what;
@@ -78,7 +80,7 @@ template <typename Parser> struct tree_builder : tree_room {
     }
     // A start rule that left its children, or none at all, is a tree as well.
     if (kid_count != 1) {
-      add_tree(production_of(p.items.link[p.items.done[0]]), 0);
+      add_tree(p.items.link[p.items.done[0]], 0);
     }
     if (!overflow) {
       place(kids[0]);
@@ -109,7 +111,7 @@ private:
     if (!rule.splice) {
       keep_all = rule.bang;
       if (!rule.inlined) {
-        push(work::close, production, kid_count);
+        push(work::close, item, kid_count);
       }
     }
     // From the last symbol to the first, which then lies on top.
@@ -123,31 +125,39 @@ private:
     }
   }
 
-  constexpr void close(int production, int first_kid) noexcept {
-    const cprod &from = p.g.prods[production];
+  constexpr void close(int item, int first_kid) noexcept {
+    const cprod &from = p.g.prods[production_of(item)];
     if (from.alias_off >= 0 || !p.g.syms[from.lhs].cond ||
         kid_count - first_kid != 1) {
-      add_tree(production, first_kid);
+      add_tree(item, first_kid);
     }
   }
 
   constexpr void add_token(int token, int terminal) noexcept {
-    add_kid({terminal, p.token_at[token], p.token_length[token], none});
+    const int begin = p.token_at[token];
+    add_kid({terminal, begin, begin + p.token_length[token], 0, 0, none});
   }
 
   /// The nodes from `first_kid` on become the children of a new one.
-  constexpr void add_tree(int production, int first_kid) noexcept {
+  constexpr void add_tree(int item, int first_kid) noexcept {
     const int first = node_count;
+    const int from = p.items.set[p.items.asker[item]];
+    const int to = p.items.set[item];
+    const int begin = from < p.token_count ? p.token_at[from]
+                                           : static_cast<int>(p.text.size());
+    const int end =
+        from < to ? p.token_at[to - 1] + p.token_length[to - 1] : begin;
     for (int i = first_kid; i < kid_count; ++i) {
       place(kids[i]);
     }
     kid_count = first_kid;
-    add_kid({~production, first, node_count - first, none});
+    add_kid(
+        {~production_of(item), begin, end, first, node_count - first, none});
   }
 
   /// Gives a node its place, which is what its children need to know.
   constexpr void place(const stored_node &kid) noexcept {
-    for (int i = 0; !kid.is_token() && i < kid.count; ++i) {
+    for (int i = 0; i < kid.count; ++i) {
       nodes[kid.first + i].parent = node_count;
     }
     nodes[node_count++] = kid;
