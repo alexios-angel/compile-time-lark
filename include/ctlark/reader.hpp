@@ -4,6 +4,7 @@
 #include "ast.hpp"
 #include "common.hpp"
 #include "cursor.hpp"
+#include "grammar_tables.hpp"
 #include "regex_reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -11,8 +12,8 @@
 #endif
 
 // Reads the text of a grammar: rules, terminals, %ignore and %import. An
-// ordinary recursive-descent parser that hands what it finds to a builder
-// (grammar_tables in compile.hpp).
+// ordinary recursive-descent parser that hands what it finds to the tables
+// (grammar_tables.hpp).
 //
 //   item         !?name{a, b}.priority: expansions | %ignore ... | %import ...
 //   expansions   sequence -> alias | sequence ...   (| may start a line)
@@ -26,8 +27,8 @@
 
 namespace ctlark::detail {
 
-template <typename Builder> struct reader : cursor {
-  Builder &b;
+struct reader : cursor {
+  grammar_tables &g;
 
   struct name_type {
     std::string_view view{};
@@ -104,14 +105,14 @@ private:
 
   // Items
 
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it);
-    b.link(self, none, child);
+  constexpr int wrap(pk kind, int child, int a = 0, int b = 0) noexcept {
+    const int self = g.add(kind, a, b);
+    g.link(self, none, child);
     return self;
   }
 
   constexpr void read_item() noexcept {
-    b.forget_params();
+    g.forget_params();
     if (take('%')) {
       read_statement();
       return;
@@ -137,9 +138,9 @@ private:
       return;
     }
     if (defined.terminal) {
-      b.def_term(defined.view, priority, read_pattern());
+      g.def_term(defined.view, priority, read_pattern());
     } else {
-      read_rule(b.def_rule(defined.view, bang, cond, priority));
+      read_rule(g.def_rule(defined.view, bang, cond, priority));
     }
   }
 
@@ -153,7 +154,7 @@ private:
         fail("a parameter is written like a rule, in lower case",
              static_cast<int>(param.view.size()));
       }
-      b.add_param(param.view);
+      g.add_param(param.view);
       skip_spaces();
     } while (ok() && take(','));
     close('}', from);
@@ -162,7 +163,7 @@ private:
 
   constexpr void read_statement() noexcept {
     if (take("ignore")) {
-      b.add_ignore(read_pattern());
+      g.add_ignore(read_pattern());
     } else if (take("import")) {
       read_import();
     } else {
@@ -214,19 +215,19 @@ private:
       return;
     }
     if (!known || terminal.empty()) {
-      b.fail("ctlark: %import supports only common.<NAME>");
+      g.fail("ctlark: %import supports only common.<NAME>");
       return;
     }
     const common_terminal found = find_common(terminal);
     if (found.body.empty()) {
-      b.fail("ctlark: %import: not a supported common.* terminal", terminal);
+      g.fail("ctlark: %import: not a supported common.* terminal", terminal);
       return;
     }
-    reader imported{{found.body}, b};
+    reader imported{{found.body}, g};
     const int root = imported.read_sequence();
     if (ok()) {
-      b.regexes[b.nodes[b.unwrapped(root)].a].length = found.length;
-      b.def_import(alias, root);
+      g.regexes[g.nodes[g.unwrapped(root)].a].length = found.length;
+      g.def_import(alias, root);
     }
   }
 
@@ -247,7 +248,7 @@ private:
       const int root = read_sequence();
       const std::string_view alias = read_alias();
       if (ok()) {
-        b.add_alternative(symbol, root, alias);
+        g.add_alternative(symbol, root, alias);
       }
     } while (take_or(line_over));
     if (!line_over) {
@@ -260,9 +261,9 @@ private:
     bool line_over = false;
     int all = none;
     do {
-      all = b.add_way(all, read_sequence());
+      all = g.add_way(all, read_sequence());
       if (!read_alias().empty()) {
-        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
+        g.fail("ctlark: an alias (->) is only for the alternatives of a rule");
       }
     } while (take_or(line_over));
     if (!line_over) {
@@ -295,11 +296,11 @@ private:
   }
 
   constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
+    const int self = g.add(pk::seq);
     int last = none;
     skip_spaces();
     while (ok() && at_atom()) {
-      last = b.link(self, last, read_quantified(read_atom()));
+      last = g.link(self, last, read_quantified(read_atom()));
     }
     return self;
   }
@@ -309,8 +310,8 @@ private:
       return read_group(')');
     }
     if (take('[')) {
-      const int self = b.add(pk::rep, 0, 1, leaves_none);
-      b.link(self, none, read_group(']'));
+      const int self = g.add(pk::rep, 0, 1, leaves_none);
+      g.link(self, none, read_group(']'));
       return self;
     }
     return read_argument();
@@ -329,7 +330,7 @@ private:
     if (!used.terminal && take('{')) {
       return read_use(used.view);
     }
-    return ok() ? b.add_ref(used.view, used.terminal) : 0;
+    return ok() ? g.add_ref(used.view, used.terminal) : 0;
   }
 
   /// Reads the arguments of a template behind a {.
@@ -338,7 +339,7 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int self = b.add_use(name);
+    const int self = g.add_use(name);
     int last = none;
     do {
       skip_spaces();
@@ -346,7 +347,7 @@ private:
         fail("an argument is a name, a text or a regex");
         return 0;
       }
-      last = b.link(self, last, read_argument());
+      last = g.link(self, last, read_argument());
       skip_spaces();
     } while (ok() && take(','));
     close('}', from);
@@ -395,12 +396,12 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int all = b.add(pk::alt);
+    const int all = g.add(pk::alt);
     int last = none;
     int count = 0;
     bool line_over = false;
     do {
-      last = b.link(all, last, read_sequence());
+      last = g.link(all, last, read_sequence());
       ++count;
     } while (ok() && take_or(line_over));
     if (line_over || ended()) {
@@ -422,7 +423,7 @@ private:
 
   constexpr quoted read_quoted() noexcept {
     const int from = at;
-    quoted made{b.pool_count, 0, 0};
+    quoted made{g.pool_count, 0, 0};
     need('"', "a \" is missing here");
     while (ok() && !take('"')) {
       character c = next();
@@ -434,7 +435,7 @@ private:
         c = {peek(1), 2};
       }
       at += c.size;
-      b.pool_add_character(c.code);
+      g.pool_add_character(c.code);
       made.last = c.code;
       ++made.count;
     }
@@ -448,10 +449,10 @@ private:
   constexpr int read_literal() noexcept {
     const int from = at;
     const quoted low = read_quoted();
-    const int size = b.pool_count - low.from;
+    const int size = g.pool_count - low.from;
     const bool any_case = take('i');
     if (!take("..")) {
-      return b.add(pk::str, low.from, size, any_case ? folds : 0);
+      return g.add(pk::str, low.from, size, any_case ? folds : 0);
     }
     skip_spaces();
     const quoted high = read_quoted();
@@ -463,46 +464,46 @@ private:
 
   /// lark makes the regex [a-z] of "a".."z".
   constexpr int make_range(int low, int high) noexcept {
-    const int from = b.pool_count;
-    b.pool_push('[');
-    b.pool_add_character(low);
-    b.pool_push('-');
-    b.pool_add_character(high);
-    b.pool_push(']');
-    return wrap(pk::rx, b.add(pk::range, low, high),
-                b.add_regex({from, b.pool_count - from, 0, 0, false, 0}));
+    const int from = g.pool_count;
+    g.pool_push('[');
+    g.pool_add_character(low);
+    g.pool_push('-');
+    g.pool_add_character(high);
+    g.pool_push(']');
+    return wrap(pk::rx, g.add(pk::range, low, high),
+                g.add_regex({from, g.pool_count - from, 0, 0, false, 0}));
   }
 
   /// Reads a regex behind its first slash. It ends at the first slash that has
   /// no backslash before it.
   constexpr int read_regex() noexcept {
     const int from = at;
-    const int in_pool = b.pool_count;
+    const int in_pool = g.pool_count;
     bool has_lines = false;
     while (ok() && !ended() && peek() != '/') {
       has_lines = has_lines || peek() == '\n';
       copy_evaluated();
     }
     close('/', from - 1);
-    const int size = b.pool_count - in_pool;
+    const int size = g.pool_count - in_pool;
     const int flags = read_flags();
     if (has_lines && (flags & verbose) == 0) {
       fail("only a regex with the flag x can have more than one line",
            at - from + 1);
     }
-    regex_reader<Builder> inside{
-        {b.pool_view(in_pool, size)}, b, (flags & verbose) != 0};
+    regex_reader inside{
+        {g.pool_view(in_pool, size)}, g, (flags & verbose) != 0};
     const int all = ok() ? inside.read() : 0;
     if (!inside.ok()) {
       at = from;
-      while (b.pool_count - in_pool - size < inside.problem_at && b.ok) {
+      while (g.pool_count - in_pool - size < inside.problem_at && g.ok) {
         copy_evaluated(); // up to the same place
       }
       fail(inside.problem);
     }
     return wrap(
         pk::rx, all,
-        b.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
+        g.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
   }
 
   /// Reads a character of a regex, or an escape, and adds what lark makes of it
@@ -512,13 +513,13 @@ private:
     at += c.size;
     if (c.code == '\\' && c.size == 1) {
       if (peek() != '"') {
-        b.pool_push('\\');
+        g.pool_push('\\');
       }
       c = read_character(text, at);
       at += c.size;
     }
     if (c.size > 0) {
-      b.pool_add_character(c.code);
+      g.pool_add_character(c.code);
     }
   }
 

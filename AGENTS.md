@@ -29,9 +29,11 @@
 - `include/ctlark/static_parse.hpp` makes the tables of a grammar and the tree of a text, each once.
 - `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and
   `regex_reader.hpp` its regexes. `common.hpp` has the terminals that `%import common.NAME` brings.
-- `include/ctlark/compile.hpp` makes the tables of `grammar.hpp` from these nodes, with a name from
-  `names.hpp` for each terminal that has none. `rule_maker.hpp` makes the productions of each rule,
-  and `program_maker.hpp` a program (`program.hpp`) of each terminal.
+- `include/ctlark/compile.hpp` makes the tables of `grammar.hpp` from these nodes. While that goes
+  on, `grammar_tables.hpp` has them, with a name from `names.hpp` for each terminal that has none.
+  `rule_maker.hpp` makes the productions of each rule, and `program_maker.hpp` a program
+  (`program.hpp`) of each terminal. Only the memory is a template. All the rest is plain code, which
+  the compiler reads once for all grammars.
 - `include/ctlark/earley.hpp` parses. `lexer.hpp` finds the next token for it with `machine.hpp`,
   `chart.hpp` keeps all ways to read the tokens so far, and `tree_builder.hpp` makes the tree. None
   of these is a template on the grammar or the text: they get tables and memory as pointers.

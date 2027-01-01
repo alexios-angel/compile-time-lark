@@ -1201,37 +1201,39 @@ struct grammar_view {
   }
 };
 
-/// The tables themselves, with as much room as Limits says.
-template <typename Limits> struct grammar_arrays {
-  using lim = Limits;
-
-  char pool[static_cast<std::size_t>(lim::pool)]{};
+/// How many elements the arrays of some tables have.
+struct table_counts {
   int pool_count = 0;
-  csym syms[static_cast<std::size_t>(lim::syms)]{};
   int sym_count = 0;
-  cprod prods[static_cast<std::size_t>(lim::prods)]{};
   int prod_count = 0;
-  // The symbols of each production, and ~production after the last one.
-  int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
-  bool rhs_dropped[static_cast<std::size_t>(lim::rhs)]{};
   int rhs_count = 0;
-  int ignored[static_cast<std::size_t>(lim::ignored)]{};
   int ignored_count = 0;
-
-  part code[static_cast<std::size_t>(lim::code)]{};
   int code_count = 0;
+  int set_count = 0;
+  int item_count = 0;
+};
+
+/// The tables themselves, with room for one element more than Limits::most
+/// says, because no array can be empty.
+template <typename Limits> struct grammar_arrays : table_counts {
+  char pool[Limits::most.pool_count + 1]{};
+  csym syms[Limits::most.sym_count + 1]{};
+  cprod prods[Limits::most.prod_count + 1]{};
+  // The symbols of each production, and ~production after the last one.
+  int rhs_pool[Limits::most.rhs_count + 1]{};
+  bool rhs_dropped[Limits::most.rhs_count + 1]{};
+  int ignored[Limits::most.ignored_count + 1]{};
+
+  part code[Limits::most.code_count + 1]{};
   // The characters of ASCII in each set, for which nothing else counts, and its
   // items for all the others.
-  ascii_set set_ascii[static_cast<std::size_t>(lim::sets)]{};
-  bool set_negative[static_cast<std::size_t>(lim::sets)]{};
-  int set_items[static_cast<std::size_t>(lim::sets) +
-                1]{}; ///< where they begin
-  int set_count = 0;
+  ascii_set set_ascii[Limits::most.set_count + 1]{};
+  bool set_negative[Limits::most.set_count + 1]{};
+  int set_items[Limits::most.set_count + 1]{}; ///< where they begin
   // An item has all characters from its low to its high one. When low is
   // negative, it is the class -low, and high says how.
-  int item_low[static_cast<std::size_t>(lim::items)]{};
-  int item_high[static_cast<std::size_t>(lim::items)]{};
-  int item_count = 0;
+  int item_low[Limits::most.item_count + 1]{};
+  int item_high[Limits::most.item_count + 1]{};
 
   constexpr grammar_view view() const noexcept {
     return {pool,     syms,        sym_count, prods,        prod_count,
@@ -1241,16 +1243,9 @@ template <typename Limits> struct grammar_arrays {
   }
 };
 
-/// As much room as the tables of a constant use. No array can be empty.
+/// As much room as the tables of a constant use.
 template <const auto &Made> struct exact_limits {
-  static constexpr int pool = Made.pool_count + 1;
-  static constexpr int syms = Made.sym_count + 1;
-  static constexpr int prods = Made.prod_count + 1;
-  static constexpr int rhs = Made.rhs_count + 1;
-  static constexpr int ignored = Made.ignored_count + 1;
-  static constexpr int code = Made.code_count + 1;
-  static constexpr int sets = Made.set_count + 1;
-  static constexpr int items = Made.item_count + 1;
+  static constexpr table_counts most = Made;
 };
 
 template <typename T>
@@ -1265,17 +1260,18 @@ constexpr int copy_all(const T *from, int count, T *to) noexcept {
 template <const auto &Made> constexpr auto exact_tables() noexcept {
   const auto from = Made; // GCC 9 would copy it for each element
   grammar_arrays<exact_limits<Made>> to{};
-  to.pool_count = copy_all(from.pool, from.pool_count, to.pool);
-  to.sym_count = copy_all(from.syms, from.sym_count, to.syms);
-  to.prod_count = copy_all(from.prods, from.prod_count, to.prods);
-  to.rhs_count = copy_all(from.rhs_pool, from.rhs_count, to.rhs_pool);
+  static_cast<table_counts &>(to) = from;
+  copy_all(from.pool, from.pool_count, to.pool);
+  copy_all(from.syms, from.sym_count, to.syms);
+  copy_all(from.prods, from.prod_count, to.prods);
+  copy_all(from.rhs_pool, from.rhs_count, to.rhs_pool);
   copy_all(from.rhs_dropped, from.rhs_count, to.rhs_dropped);
-  to.ignored_count = copy_all(from.ignored, from.ignored_count, to.ignored);
-  to.code_count = copy_all(from.code, from.code_count, to.code);
-  to.set_count = copy_all(from.set_ascii, from.set_count, to.set_ascii);
+  copy_all(from.ignored, from.ignored_count, to.ignored);
+  copy_all(from.code, from.code_count, to.code);
+  copy_all(from.set_ascii, from.set_count, to.set_ascii);
   copy_all(from.set_negative, from.set_count, to.set_negative);
   copy_all(from.set_items, from.set_count + 1, to.set_items);
-  to.item_count = copy_all(from.item_low, from.item_count, to.item_low);
+  copy_all(from.item_low, from.item_count, to.item_low);
   copy_all(from.item_high, from.item_count, to.item_high);
   return to;
 }
@@ -4085,6 +4081,9 @@ struct lift_node {
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
+#ifndef CTLARK__GRAMMAR_TABLES__HPP
+#define CTLARK__GRAMMAR_TABLES__HPP
+
 #ifndef CTLARK__AST__HPP
 #define CTLARK__AST__HPP
 
@@ -4389,6 +4388,483 @@ struct numbered_name {
 } // namespace ctlark::detail
 
 #endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// The tables of a grammar while they are made, and what is needed only for
+// that. reader.hpp adds the symbols and nodes, rule_maker.hpp the productions,
+// and program_maker.hpp the programs.
+//
+// A text or a regex in a rule becomes a terminal with the name that lark gives
+// it, unless there is a terminal with the same pattern.
+
+namespace ctlark::detail {
+
+/// An alternative of a rule.
+struct calt {
+  int sym;
+  int root;
+  int alias_off;
+  int alias_len;
+};
+
+/// A rule with parameters.
+struct ctemplate {
+  int first_alt;
+  int param_count;
+};
+
+/// The name of a parameter, in the pool.
+struct cparam {
+  int name_off;
+  int name_len;
+};
+
+/// A rule that a template made.
+struct cinstance {
+  int sym;
+  int of;        ///< the symbol of the template
+  int arguments; ///< a row of names, one for each parameter
+};
+
+/// A symbol in a production.
+struct cpart {
+  int sym;
+  /// Whether its token is left out of the tree.
+  bool dropped;
+};
+
+/// An alternative in the program of a terminal, and what lark sorts it by.
+struct coption {
+  int branch;
+  int most; ///< how many characters it takes, or none without a limit
+  int least;
+  int value;
+};
+
+/// How many elements all arrays have while the tables are made.
+struct work_counts : table_counts {
+  int node_count = 0;
+  int alt_count = 0;
+  int regex_count = 0;
+  int template_count = 0;
+  int param_count = 0;
+  int instance_count = 0;
+  int part_count = 0;
+  int option_count = 0;
+};
+
+/// The memory of these arrays, which belongs to somebody else.
+struct grammar_room {
+  char *pool;
+  csym *syms;
+  cprod *prods;
+  int *rhs_pool;
+  bool *rhs_dropped;
+  int *ignored;
+  part *code;
+  ascii_set *set_ascii;
+  bool *set_negative;
+  int *set_items;
+  int *item_low;
+  int *item_high;
+
+  cnode *nodes;
+  calt *alts;
+  regex_text *regexes;
+  ctemplate *templates;
+  cparam *params;
+  cinstance *instances;
+  cpart *parts;     ///< of the productions that are being made
+  coption *options; ///< of all choices that are being made
+  int *last_prod;   ///< for each rule: 1 + its last production
+};
+
+/// What is wrong with a grammar, if something is.
+struct grammar_report {
+  bool ok = true;
+  char error[128]{};
+  bool text_ok = true;           ///< whether the text is a grammar at all
+  std::size_t text_error_at = 0; ///< if not: where it stops being one,
+  const char *text_error = "";   ///< and why
+
+  /// Keeps the first reason, and the name of what it is about.
+  constexpr void fail(std::string_view reason,
+                      std::string_view name = {}) noexcept {
+    if (!ok) {
+      return;
+    }
+    ok = false;
+    std::size_t size = 0;
+    for (const std::string_view one :
+         {reason, std::string_view{name.empty() ? "" : " '"}, name,
+          std::string_view{name.empty() ? "" : "'"}}) {
+      for (std::size_t i = 0; i < one.size() && size + 1 < sizeof(error); ++i) {
+        error[size++] = one[i];
+      }
+    }
+  }
+  constexpr std::string_view error_view() const noexcept { return error; }
+};
+
+struct grammar_tables : grammar_room, work_counts, grammar_report {
+  static constexpr int max_depth = 64;
+
+  work_counts most; ///< how many elements the arrays have room for
+
+  int first_param = 0;  ///< of the rule that is being read
+  int use_count = 0;    ///< of templates
+  int ignore_count = 0; ///< the %ignore statements
+  int anon_count = 0;
+
+  // --- pools
+
+  constexpr int pool_add(std::string_view s) noexcept {
+    if (pool_count + static_cast<int>(s.size()) > most.pool_count) {
+      fail("ctlark: grammar too large (string pool)");
+      return 0;
+    }
+    const int off = pool_count;
+    for (const char c : s) {
+      pool[pool_count++] = c;
+    }
+    return off;
+  }
+  constexpr void pool_push(char c) noexcept {
+    if (pool_count >= most.pool_count) {
+      fail("ctlark: grammar too large (string pool)");
+      return;
+    }
+    pool[pool_count++] = c;
+  }
+  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
+  constexpr void pool_add_character(int letter) noexcept {
+    if (letter >= 0xDC80 && letter <= 0xDCFF) {
+      pool_push(static_cast<char>(letter - 0xDC00));
+      return;
+    }
+    const int size = letter < 0x80      ? 1
+                     : letter < 0x800   ? 2
+                     : letter < 0x10000 ? 3
+                                        : 4;
+    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
+    int shift = 6 * (size - 1);
+    pool_push(static_cast<char>(marks[size] | letter >> shift));
+    while (shift > 0) {
+      shift -= 6;
+      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
+    }
+  }
+  constexpr std::string_view pool_view(int off, int len) const noexcept {
+    return std::string_view{pool + off, static_cast<std::size_t>(len)};
+  }
+  constexpr std::string_view name_of(int sym) const noexcept {
+    return pool_view(syms[sym].name_off, syms[sym].name_len);
+  }
+
+  // --- what the reader calls
+
+  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
+    if (node_count >= most.node_count) {
+      fail("ctlark: grammar too large (node pool)");
+      return 0;
+    }
+    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
+    return node_count++;
+  }
+  constexpr int link(int parent, int last, int child) noexcept {
+    if (!ok) {
+      return child;
+    }
+    if (last < 0) {
+      nodes[parent].child = child;
+    } else {
+      nodes[last].sib = child;
+    }
+    return child;
+  }
+  constexpr int add_regex(const regex_text &one) noexcept {
+    if (regex_count >= most.regex_count) {
+      fail("ctlark: grammar too large (regexes)");
+      return 0;
+    }
+    regexes[regex_count] = one;
+    return regex_count++;
+  }
+  constexpr int intern(std::string_view name, bool terminal) noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (syms[i].terminal == terminal && name_of(i) == name) {
+        return i;
+      }
+    }
+    if (sym_count >= most.sym_count) {
+      fail("ctlark: grammar too large (symbols)");
+      return 0;
+    }
+    csym s{};
+    s.name_off = pool_add(name);
+    s.name_len = static_cast<int>(name.size());
+    s.terminal = terminal;
+    s.lit_off = -1;
+    s.pattern = -1;
+    s.program = -1;
+    s.inlined = !terminal && !name.empty() && name[0] == '_';
+    syms[sym_count] = s;
+    return sym_count++;
+  }
+  constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+    const int param = terminal ? none : find_param(name);
+    if (param != none) {
+      return add(pk::param, param);
+    }
+    return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
+  }
+  /// The arguments become its children.
+  constexpr int add_use(std::string_view name) noexcept {
+    ++use_count;
+    const int param = find_param(name);
+    return add(pk::use, param == none ? intern(name, false) : none, param);
+  }
+
+  constexpr void forget_params() noexcept { first_param = param_count; }
+  constexpr void add_param(std::string_view name) noexcept {
+    if (find_param(name) != none) {
+      fail("ctlark: two parameters have the same name", name);
+      return;
+    }
+    params[param_count++] = {pool_add(name), static_cast<int>(name.size())};
+  }
+  constexpr std::string_view name_of_param(int number) const noexcept {
+    return pool_view(params[number].name_off, params[number].name_len);
+  }
+  /// The number of a parameter of the rule that is being read.
+  constexpr int find_param(std::string_view name) const noexcept {
+    for (int i = first_param; i < param_count; ++i) {
+      if (name_of_param(i) == name) {
+        return i - first_param;
+      }
+    }
+    return none;
+  }
+
+  constexpr int def_rule(std::string_view name, bool bang, bool cond,
+                         int prio) noexcept {
+    const int s = intern(name, false);
+    if (syms[s].defined) {
+      fail("ctlark: duplicate rule definition", name);
+    }
+    syms[s].defined = true;
+    syms[s].bang = bang;
+    syms[s].cond = cond;
+    syms[s].prio = prio;
+    if (param_count > first_param && ok) {
+      syms[s].pattern = template_count;
+      templates[template_count++] = {alt_count, param_count - first_param};
+    }
+    return s;
+  }
+  constexpr void def_term(std::string_view name, int prio,
+                          int pattern) noexcept {
+    const int s = intern(name, true);
+    if (syms[s].defined) {
+      fail("ctlark: duplicate terminal definition", name);
+    }
+    syms[s].defined = true;
+    syms[s].prio = prio;
+    syms[s].pattern = pattern;
+  }
+  constexpr void add_alternative(int sym, int root,
+                                 std::string_view alias) noexcept {
+    if (alt_count >= most.alt_count) {
+      fail("ctlark: grammar too large (alternatives)");
+      return;
+    }
+    const int aoff = alias.empty() ? -1 : pool_add(alias);
+    alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
+  }
+  /// Adds an alternative to the pattern of a terminal. Gives the new pattern.
+  constexpr int add_way(int pattern, int more) noexcept {
+    if (pattern == none || !ok) {
+      return more;
+    }
+    if (nodes[pattern].kind != pk::alt) {
+      const int all = add(pk::alt);
+      link(all, none, pattern);
+      nodes[all].b = pattern; // the last one
+      pattern = all;
+    }
+    nodes[pattern].b = link(pattern, nodes[pattern].b, more);
+    return pattern;
+  }
+
+  /// Ignores a terminal, or a pattern without a name.
+  constexpr void add_ignore(int pattern) noexcept {
+    const int number = ignore_count++;
+    const int first = nodes[pattern].child;
+    const bool is_name = nodes[pattern].kind == pk::seq && first >= 0 &&
+                         nodes[first].kind == pk::tref && nodes[first].sib < 0;
+    const int symbol =
+        is_name ? nodes[first].a
+                : define(numbered_name{"__IGNORE_", number}.view(), pattern);
+    syms[symbol].ignored = true;
+  }
+
+  /// Importing the same terminal twice is fine.
+  constexpr void def_import(std::string_view alias, int root) noexcept {
+    const int s = intern(alias, true);
+    if (syms[s].defined &&
+        !(syms[s].imported &&
+          is_same_pattern(unwrapped(syms[s].pattern), unwrapped(root)))) {
+      fail("ctlark: duplicate terminal definition (%import)", alias);
+      return;
+    }
+    syms[s].defined = true;
+    syms[s].imported = true;
+    syms[s].pattern = root;
+  }
+
+  // --- terminals for the patterns in rules
+
+  /// The pattern that a node stands for, without what is around it: a row of
+  /// one part, and the names of terminals.
+  constexpr int unwrapped(int node) const noexcept {
+    for (int steps = 0; steps < max_depth; ++steps) {
+      const cnode &n = nodes[node];
+      if (n.kind == pk::seq && n.child >= 0 && nodes[n.child].sib < 0) {
+        node = n.child;
+      } else if (n.kind == pk::tref && syms[n.a].pattern >= 0) {
+        node = syms[n.a].pattern;
+      } else {
+        break;
+      }
+    }
+    return node;
+  }
+
+  /// Whether lark takes two patterns for the same one: two texts or two
+  /// regexes, with the same characters and flags.
+  constexpr bool is_same_pattern(int one, int other) const noexcept {
+    const cnode &a = nodes[one];
+    const cnode &b = nodes[other];
+    if (a.kind != b.kind || (a.kind != pk::str && a.kind != pk::rx)) {
+      return false;
+    }
+    const regex_text x = written(a);
+    const regex_text y = written(b);
+    return x.flags == y.flags && x.length == y.length &&
+           pool_view(x.from, x.size) == pool_view(y.from, y.size);
+  }
+  constexpr regex_text written(const cnode &n) const noexcept {
+    return n.kind == pk::rx ? regexes[n.a]
+                            : regex_text{n.a, n.b, n.flags, 0, false, 0};
+  }
+
+  /// The terminal for a pattern in a rule. That is the last one that is defined
+  /// as the same pattern, or else a new one.
+  constexpr int terminal_for(int node) noexcept {
+    int found = none;
+    for (int i = 0; i < sym_count; ++i) {
+      const int pattern = syms[i].pattern;
+      if (syms[i].terminal && pattern >= 0 &&
+          (found == none || pattern > syms[found].pattern) &&
+          is_same_pattern(unwrapped(pattern), node)) {
+        found = i;
+      }
+    }
+    if (found != none) {
+      return found;
+    }
+    const int pattern = add(pk::str);
+    nodes[pattern] = nodes[node];
+    return define(name_for(pattern), pattern);
+  }
+
+  constexpr int define(std::string_view name, int pattern) noexcept {
+    const int s = intern(name, true);
+    syms[s].defined = true;
+    syms[s].pattern = pattern;
+    syms[s].keyword = nodes[unwrapped(pattern)].kind == pk::str;
+    return s;
+  }
+
+  /// The name that lark gives to a pattern in a rule.
+  constexpr std::string_view name_for(int node) noexcept {
+    std::string_view name{};
+    if (nodes[node].kind == pk::str) {
+      const auto text = pool_view(nodes[node].a, nodes[node].b);
+      name = name_of_sign(text);
+      if (name.empty() && is_word(text)) {
+        name = upper(text);
+      }
+    }
+    if (!name.empty() && !is_taken(name)) {
+      return name;
+    }
+    const numbered_name other{"__ANON_", anon_count++};
+    return pool_view(pool_add(other.view()), static_cast<int>(other.size));
+  }
+
+  /// A word in upper case, in the pool.
+  constexpr std::string_view upper(std::string_view text) noexcept {
+    const int from = pool_add(text);
+    for (int i = from; i < pool_count; ++i) {
+      pool[i] =
+          is_lower(pool[i]) ? static_cast<char>(pool[i] - 'a' + 'A') : pool[i];
+    }
+    return pool_view(from, pool_count - from);
+  }
+
+  constexpr bool is_taken(std::string_view name) const noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (name_of(i) == name) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // --- checks
+
+  constexpr void validate() noexcept {
+    for (int i = 0; i < sym_count && ok; ++i) {
+      if (!syms[i].defined) {
+        fail(syms[i].terminal ? "ctlark: reference to an undefined terminal"
+                              : "ctlark: reference to an undefined rule",
+             name_of(i));
+      }
+    }
+    for (int i = 0; i < param_count && ok; ++i) {
+      if (is_taken(name_of_param(i))) {
+        fail("ctlark: a parameter has the name of a rule", name_of_param(i));
+      }
+    }
+    for (int i = 0; i < node_count && use_count > 0 && ok; ++i) {
+      if (nodes[i].kind == pk::use && nodes[i].b == none) {
+        check_arguments(nodes[i].a, i);
+      }
+    }
+  }
+
+  /// A rule has to get as many arguments as it has parameters.
+  constexpr void check_arguments(int rule, int use) noexcept {
+    int missing = syms[rule].is_template()
+                      ? templates[syms[rule].pattern].param_count
+                      : 0;
+    for (int c = nodes[use].child; c >= 0; c = nodes[c].sib) {
+      --missing;
+    }
+    if (missing != 0) {
+      fail("ctlark: wrong number of arguments for the rule", name_of(rule));
+    }
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
 #ifndef CTLARK__PROGRAM_MAKER__HPP
 #define CTLARK__PROGRAM_MAKER__HPP
 
@@ -4447,11 +4923,10 @@ constexpr piece one_of_two(piece one, const piece &other) noexcept {
   return one;
 }
 
-/// Tables is grammar_tables in compile.hpp.
-template <typename Tables> struct program_maker {
+struct program_maker {
   static constexpr int max_depth = 100;
 
-  Tables &g;
+  grammar_tables &g;
   int terminal = 0;
   int depth = 0;
   int loops = 0;            ///< those of the terminal without a limit
@@ -4461,14 +4936,36 @@ template <typename Tables> struct program_maker {
   int group_least[static_cast<std::size_t>(most_groups) + 1]{};
   int group_most[static_cast<std::size_t>(most_groups) + 1]{};
 
-  // The alternatives of all choices that are open.
-  int option_branch[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_least[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_most[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_value[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_count = 0;
+  /// Makes a program for each terminal that the rules or %ignore use.
+  constexpr void make() noexcept {
+    for (int i = 0; i < g.rhs_count && g.ok; ++i) {
+      if (g.rhs_pool[i] >= 0) {
+        make_once(g.rhs_pool[i]);
+      }
+    }
+    for (int i = 0; i < g.sym_count && g.ok; ++i) {
+      if (g.syms[i].ignored) {
+        make_once(i);
+        g.ignored[g.ignored_count++] = i;
+      }
+    }
+  }
 
-  constexpr void make(int symbol) noexcept {
+private:
+  constexpr void make_once(int symbol) noexcept {
+    csym &made = g.syms[symbol];
+    if (!made.terminal || made.program != none) {
+      return;
+    }
+    const cnode &all = g.nodes[g.unwrapped(made.pattern)];
+    if (all.kind == pk::str) {
+      made.lit_off = all.a;
+      made.lit_len = all.b;
+    }
+    make_program(symbol);
+  }
+
+  constexpr void make_program(int symbol) noexcept {
     terminal = symbol;
     loops = 0;
     groups = 0;
@@ -4482,12 +4979,11 @@ template <typename Tables> struct program_maker {
     g.syms[symbol].begins_beyond = all.begins_beyond;
   }
 
-private:
   // Parts
 
   constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
                          int modes = 0) noexcept {
-    if (g.code_count >= Tables::lim::code) {
+    if (g.code_count >= g.most.code_count) {
       g.fail("ctlark: the terminals are too large");
       return 0;
     }
@@ -4645,62 +5141,56 @@ private:
   /// has to be the longest, then the one with the longest regex.
   constexpr piece make_choice(int node, int modes) noexcept {
     const bool is_sorted = g.nodes[node].kind == pk::alt;
-    const int begin = option_count;
+    const int begin = g.option_count;
     piece all{};
     for (int child = g.nodes[node].child; child >= 0 && g.ok;
          child = g.nodes[child].sib) {
       const piece one = make_piece(child, modes);
-      all = option_count == begin ? one : one_of_two(all, one);
-      add_option(one, is_sorted ? begin : option_count);
+      all = g.option_count == begin ? one : one_of_two(all, one);
+      add_option(one, is_sorted ? begin : g.option_count);
     }
     const int self = add_part(op::either);
-    for (int i = begin; i < option_count; ++i) {
-      part &branch = g.code[option_branch[i]];
+    for (int i = begin; i < g.option_count; ++i) {
+      part &branch = g.code[g.options[i].branch];
       branch.a = self;
-      branch.next = i + 1 < option_count ? option_branch[i + 1] : ~self;
+      branch.next = i + 1 < g.option_count ? g.options[i + 1].branch : ~self;
     }
-    if (option_count > begin) {
-      g.code[self].first = option_branch[begin];
+    if (g.option_count > begin) {
+      g.code[self].first = g.options[begin].branch;
     }
     all.first = self;
     all.last = self;
-    all.regex += option_count - begin + 3; // for (?:|)
+    all.regex += g.option_count - begin + 3; // for (?:|)
     all.value = all.regex;
     all.flag_count = 0;
     all.is_open = false;
-    option_count = begin;
+    g.option_count = begin;
     return all;
   }
 
   /// Adds an alternative behind all from `begin` on that come before it.
   constexpr void add_option(const piece &one, int begin) noexcept {
     const int branch = enclose(one, op::branch);
-    if (option_count >= Tables::lim::alts) {
+    if (g.option_count >= g.most.option_count) {
       g.fail("ctlark: the terminals have too many alternatives");
       return;
     }
-    int at = option_count++;
-    for (; at > begin && comes_before(one, at - 1); --at) {
-      option_branch[at] = option_branch[at - 1];
-      option_least[at] = option_least[at - 1];
-      option_most[at] = option_most[at - 1];
-      option_value[at] = option_value[at - 1];
+    int at = g.option_count++;
+    for (; at > begin && comes_before(one, g.options[at - 1]); --at) {
+      g.options[at] = g.options[at - 1];
     }
-    option_branch[at] = branch;
-    option_least[at] = one.least;
-    option_most[at] = one.most;
-    option_value[at] = one.value;
+    g.options[at] = {branch, one.most, one.least, one.value};
   }
 
-  constexpr bool comes_before(const piece &one, int option) const noexcept {
-    if (one.most != option_most[option]) {
-      return one.most == none ||
-             (option_most[option] != none && one.most > option_most[option]);
+  static constexpr bool comes_before(const piece &one,
+                                     const coption &other) noexcept {
+    if (one.most != other.most) {
+      return one.most == none || (other.most != none && one.most > other.most);
     }
-    if (one.least != option_least[option]) {
-      return one.least > option_least[option];
+    if (one.least != other.least) {
+      return one.least > other.least;
     }
-    return one.value > option_value[option];
+    return one.value > other.value;
   }
 
   constexpr piece make_loop(int node, int modes) noexcept {
@@ -4832,7 +5322,7 @@ private:
   // Sets
 
   constexpr void begin_set() noexcept {
-    if (g.set_count >= Tables::lim::sets) {
+    if (g.set_count >= g.most.set_count) {
       g.fail("ctlark: the terminals have too many sets");
       g.set_count = 0;
     }
@@ -4840,7 +5330,7 @@ private:
   }
 
   constexpr void add_item(int low, int high) noexcept {
-    if (g.item_count >= Tables::lim::items) {
+    if (g.item_count >= g.most.item_count) {
       g.fail("ctlark: the sets of the terminals are too large");
       return;
     }
@@ -4898,13 +5388,21 @@ private:
 
   /// Four letters beyond ASCII are the same as some of ASCII but for the case.
   constexpr void fold_beyond_ascii(int self) noexcept {
-    for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
-      if (!g.view().names(self, letter, false)) {
-        continue;
+    for (int item = g.set_items[self]; item < g.item_count; ++item) {
+      for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
+        fold_if_in(self, item, letter);
       }
-      for (int i = next_case(letter); i != letter; i = next_case(i)) {
-        g.set_ascii[self].add(i, i);
-      }
+    }
+  }
+
+  /// A class has a low end below 0, and no other case.
+  constexpr void fold_if_in(int self, int item, int letter) noexcept {
+    const int low = g.item_low[item];
+    if (low < 0 || letter < low || letter > g.item_high[item]) {
+      return;
+    }
+    for (int i = next_case(letter); i != letter; i = next_case(i)) {
+      g.set_ascii[self].add(i, i);
     }
   }
 
@@ -5126,9 +5624,8 @@ struct counts {
   int high;
 };
 
-/// Builder makes the nodes.
-template <typename Builder> struct regex_reader : cursor {
-  Builder &b;
+struct regex_reader : cursor {
+  grammar_tables &g;
   bool spaced = false; ///< flag x: white space and comments mean nothing
   int groups = 0;      ///< how many there are so far
   bool asks = false;   ///< whether something asks for a group
@@ -5156,10 +5653,10 @@ private:
   static constexpr const char *nothing_to_repeat =
       "there is nothing to repeat here";
 
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0,
+  constexpr int wrap(pk kind, int child, int a = 0, int b = 0,
                      int flags = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it, flags);
-    b.link(self, none, child);
+    const int self = g.add(kind, a, b, flags);
+    g.link(self, none, child);
     return self;
   }
 
@@ -5168,20 +5665,20 @@ private:
     if (peek() != '|') {
       return last;
     }
-    const int all = b.add(pk::either);
-    b.link(all, none, last);
+    const int all = g.add(pk::either);
+    g.link(all, none, last);
     while (ok() && take('|')) {
-      last = b.link(all, last, read_sequence());
+      last = g.link(all, last, read_sequence());
     }
     return all;
   }
 
   constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
+    const int self = g.add(pk::seq);
     int last = none;
     skip_nothing();
     while (ok() && !ended() && peek() != '|' && peek() != ')') {
-      last = b.link(self, last, read_quantified(read_atom()));
+      last = g.link(self, last, read_quantified(read_atom()));
       skip_nothing();
     }
     return self;
@@ -5219,7 +5716,7 @@ private:
     if (!ok() || !many.found) {
       return node;
     }
-    if (b.nodes[node].kind == pk::place) {
+    if (g.nodes[node].kind == pk::place) {
       fail(nothing_to_repeat, at - from);
     }
     const int how = take('?') ? lazy : take('+') ? possessive : 0;
@@ -5273,7 +5770,7 @@ private:
     case '(':
       return read_group();
     case '.':
-      return b.add(pk::dot);
+      return g.add(pk::dot);
     case '^':
       return add_place(op::line_begin);
     case '$':
@@ -5294,11 +5791,11 @@ private:
     default:
       break;
     }
-    return b.add(pk::chr, c.code);
+    return g.add(pk::chr, c.code);
   }
 
   constexpr int add_place(op which, int flags = 0) noexcept {
-    return b.add(pk::place, static_cast<int>(which), 0, flags);
+    return g.add(pk::place, static_cast<int>(which), 0, flags);
   }
 
   /// The class that the letter of an escape names, or 0.
@@ -5326,7 +5823,7 @@ private:
       return none;
     }
     ++at;
-    return b.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
+    return g.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
   }
 
   /// Reads what is behind a backslash.
@@ -5354,7 +5851,7 @@ private:
       ++at;
       return add_place(op::word_edge, negative);
     default:
-      return b.add(pk::chr, read_escaped());
+      return g.add(pk::chr, read_escaped());
     }
   }
 
@@ -5403,7 +5900,7 @@ private:
   constexpr int read_reference() noexcept {
     const auto is_octal = [](char c) { return c >= '0' && c <= '7'; };
     if (is_octal(peek()) && is_octal(peek(1)) && is_octal(peek(2))) {
-      return b.add(pk::chr, read_octal());
+      return g.add(pk::chr, read_octal());
     }
     const int from = at - 1;
     int number = peek() - '0';
@@ -5424,20 +5921,20 @@ private:
       fail("this group has not ended yet", at - from);
     }
     asks = true;
-    return b.add(pk::again, number);
+    return g.add(pk::again, number);
   }
 
   // Sets
 
   constexpr int read_set() noexcept {
     const int from = at - 1;
-    const int self = b.add(pk::set, 0, 0, take('^') ? negative : 0);
+    const int self = g.add(pk::set, 0, 0, take('^') ? negative : 0);
     int last = none;
     while (ok() && (last == none || !take(']'))) {
       if (ended()) {
         fail("this is never closed", at - from);
       }
-      last = b.link(self, last, read_range());
+      last = g.link(self, last, read_range());
     }
     return self;
   }
@@ -5456,14 +5953,14 @@ private:
     if (!ok()) {
       return low;
     }
-    cnode &all = b.nodes[low];
-    if (all.kind != pk::chr || b.nodes[high].kind != pk::chr) {
+    cnode &all = g.nodes[low];
+    if (all.kind != pk::chr || g.nodes[high].kind != pk::chr) {
       fail("a class can't be the end of a range", at - from);
-    } else if (all.a > b.nodes[high].a) {
+    } else if (all.a > g.nodes[high].a) {
       fail("this range ends before it begins", at - from);
     }
     all.kind = pk::range;
-    all.b = b.nodes[high].a;
+    all.b = g.nodes[high].a;
     return low;
   }
 
@@ -5474,11 +5971,11 @@ private:
     const character c = read_character(text, at);
     at += c.size;
     if (c.code != '\\') {
-      return b.add(pk::chr, c.code);
+      return g.add(pk::chr, c.code);
     }
     const int found = read_class();
     return found != none ? found
-                         : b.add(pk::chr, take('b') ? '\b' : read_escaped());
+                         : g.add(pk::chr, take('b') ? '\b' : read_escaped());
   }
 
   // What begins with a parenthesis
@@ -5597,10 +6094,10 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int self = b.add(pk::test, number);
-    const int first = b.link(self, none, read_sequence());
+    const int self = g.add(pk::test, number);
+    const int first = g.link(self, none, read_sequence());
     if (take('|')) {
-      b.link(self, first, read_sequence());
+      g.link(self, first, read_sequence());
     }
     if (peek() == '|') {
       fail("a condition has only two branches");
@@ -5659,8 +6156,8 @@ private:
 #endif
 
 // Reads the text of a grammar: rules, terminals, %ignore and %import. An
-// ordinary recursive-descent parser that hands what it finds to a builder
-// (grammar_tables in compile.hpp).
+// ordinary recursive-descent parser that hands what it finds to the tables
+// (grammar_tables.hpp).
 //
 //   item         !?name{a, b}.priority: expansions | %ignore ... | %import ...
 //   expansions   sequence -> alias | sequence ...   (| may start a line)
@@ -5674,8 +6171,8 @@ private:
 
 namespace ctlark::detail {
 
-template <typename Builder> struct reader : cursor {
-  Builder &b;
+struct reader : cursor {
+  grammar_tables &g;
 
   struct name_type {
     std::string_view view{};
@@ -5752,14 +6249,14 @@ private:
 
   // Items
 
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it);
-    b.link(self, none, child);
+  constexpr int wrap(pk kind, int child, int a = 0, int b = 0) noexcept {
+    const int self = g.add(kind, a, b);
+    g.link(self, none, child);
     return self;
   }
 
   constexpr void read_item() noexcept {
-    b.forget_params();
+    g.forget_params();
     if (take('%')) {
       read_statement();
       return;
@@ -5785,9 +6282,9 @@ private:
       return;
     }
     if (defined.terminal) {
-      b.def_term(defined.view, priority, read_pattern());
+      g.def_term(defined.view, priority, read_pattern());
     } else {
-      read_rule(b.def_rule(defined.view, bang, cond, priority));
+      read_rule(g.def_rule(defined.view, bang, cond, priority));
     }
   }
 
@@ -5801,7 +6298,7 @@ private:
         fail("a parameter is written like a rule, in lower case",
              static_cast<int>(param.view.size()));
       }
-      b.add_param(param.view);
+      g.add_param(param.view);
       skip_spaces();
     } while (ok() && take(','));
     close('}', from);
@@ -5810,7 +6307,7 @@ private:
 
   constexpr void read_statement() noexcept {
     if (take("ignore")) {
-      b.add_ignore(read_pattern());
+      g.add_ignore(read_pattern());
     } else if (take("import")) {
       read_import();
     } else {
@@ -5862,19 +6359,19 @@ private:
       return;
     }
     if (!known || terminal.empty()) {
-      b.fail("ctlark: %import supports only common.<NAME>");
+      g.fail("ctlark: %import supports only common.<NAME>");
       return;
     }
     const common_terminal found = find_common(terminal);
     if (found.body.empty()) {
-      b.fail("ctlark: %import: not a supported common.* terminal", terminal);
+      g.fail("ctlark: %import: not a supported common.* terminal", terminal);
       return;
     }
-    reader imported{{found.body}, b};
+    reader imported{{found.body}, g};
     const int root = imported.read_sequence();
     if (ok()) {
-      b.regexes[b.nodes[b.unwrapped(root)].a].length = found.length;
-      b.def_import(alias, root);
+      g.regexes[g.nodes[g.unwrapped(root)].a].length = found.length;
+      g.def_import(alias, root);
     }
   }
 
@@ -5895,7 +6392,7 @@ private:
       const int root = read_sequence();
       const std::string_view alias = read_alias();
       if (ok()) {
-        b.add_alternative(symbol, root, alias);
+        g.add_alternative(symbol, root, alias);
       }
     } while (take_or(line_over));
     if (!line_over) {
@@ -5908,9 +6405,9 @@ private:
     bool line_over = false;
     int all = none;
     do {
-      all = b.add_way(all, read_sequence());
+      all = g.add_way(all, read_sequence());
       if (!read_alias().empty()) {
-        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
+        g.fail("ctlark: an alias (->) is only for the alternatives of a rule");
       }
     } while (take_or(line_over));
     if (!line_over) {
@@ -5943,11 +6440,11 @@ private:
   }
 
   constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
+    const int self = g.add(pk::seq);
     int last = none;
     skip_spaces();
     while (ok() && at_atom()) {
-      last = b.link(self, last, read_quantified(read_atom()));
+      last = g.link(self, last, read_quantified(read_atom()));
     }
     return self;
   }
@@ -5957,8 +6454,8 @@ private:
       return read_group(')');
     }
     if (take('[')) {
-      const int self = b.add(pk::rep, 0, 1, leaves_none);
-      b.link(self, none, read_group(']'));
+      const int self = g.add(pk::rep, 0, 1, leaves_none);
+      g.link(self, none, read_group(']'));
       return self;
     }
     return read_argument();
@@ -5977,7 +6474,7 @@ private:
     if (!used.terminal && take('{')) {
       return read_use(used.view);
     }
-    return ok() ? b.add_ref(used.view, used.terminal) : 0;
+    return ok() ? g.add_ref(used.view, used.terminal) : 0;
   }
 
   /// Reads the arguments of a template behind a {.
@@ -5986,7 +6483,7 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int self = b.add_use(name);
+    const int self = g.add_use(name);
     int last = none;
     do {
       skip_spaces();
@@ -5994,7 +6491,7 @@ private:
         fail("an argument is a name, a text or a regex");
         return 0;
       }
-      last = b.link(self, last, read_argument());
+      last = g.link(self, last, read_argument());
       skip_spaces();
     } while (ok() && take(','));
     close('}', from);
@@ -6043,12 +6540,12 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int all = b.add(pk::alt);
+    const int all = g.add(pk::alt);
     int last = none;
     int count = 0;
     bool line_over = false;
     do {
-      last = b.link(all, last, read_sequence());
+      last = g.link(all, last, read_sequence());
       ++count;
     } while (ok() && take_or(line_over));
     if (line_over || ended()) {
@@ -6070,7 +6567,7 @@ private:
 
   constexpr quoted read_quoted() noexcept {
     const int from = at;
-    quoted made{b.pool_count, 0, 0};
+    quoted made{g.pool_count, 0, 0};
     need('"', "a \" is missing here");
     while (ok() && !take('"')) {
       character c = next();
@@ -6082,7 +6579,7 @@ private:
         c = {peek(1), 2};
       }
       at += c.size;
-      b.pool_add_character(c.code);
+      g.pool_add_character(c.code);
       made.last = c.code;
       ++made.count;
     }
@@ -6096,10 +6593,10 @@ private:
   constexpr int read_literal() noexcept {
     const int from = at;
     const quoted low = read_quoted();
-    const int size = b.pool_count - low.from;
+    const int size = g.pool_count - low.from;
     const bool any_case = take('i');
     if (!take("..")) {
-      return b.add(pk::str, low.from, size, any_case ? folds : 0);
+      return g.add(pk::str, low.from, size, any_case ? folds : 0);
     }
     skip_spaces();
     const quoted high = read_quoted();
@@ -6111,46 +6608,46 @@ private:
 
   /// lark makes the regex [a-z] of "a".."z".
   constexpr int make_range(int low, int high) noexcept {
-    const int from = b.pool_count;
-    b.pool_push('[');
-    b.pool_add_character(low);
-    b.pool_push('-');
-    b.pool_add_character(high);
-    b.pool_push(']');
-    return wrap(pk::rx, b.add(pk::range, low, high),
-                b.add_regex({from, b.pool_count - from, 0, 0, false, 0}));
+    const int from = g.pool_count;
+    g.pool_push('[');
+    g.pool_add_character(low);
+    g.pool_push('-');
+    g.pool_add_character(high);
+    g.pool_push(']');
+    return wrap(pk::rx, g.add(pk::range, low, high),
+                g.add_regex({from, g.pool_count - from, 0, 0, false, 0}));
   }
 
   /// Reads a regex behind its first slash. It ends at the first slash that has
   /// no backslash before it.
   constexpr int read_regex() noexcept {
     const int from = at;
-    const int in_pool = b.pool_count;
+    const int in_pool = g.pool_count;
     bool has_lines = false;
     while (ok() && !ended() && peek() != '/') {
       has_lines = has_lines || peek() == '\n';
       copy_evaluated();
     }
     close('/', from - 1);
-    const int size = b.pool_count - in_pool;
+    const int size = g.pool_count - in_pool;
     const int flags = read_flags();
     if (has_lines && (flags & verbose) == 0) {
       fail("only a regex with the flag x can have more than one line",
            at - from + 1);
     }
-    regex_reader<Builder> inside{
-        {b.pool_view(in_pool, size)}, b, (flags & verbose) != 0};
+    regex_reader inside{
+        {g.pool_view(in_pool, size)}, g, (flags & verbose) != 0};
     const int all = ok() ? inside.read() : 0;
     if (!inside.ok()) {
       at = from;
-      while (b.pool_count - in_pool - size < inside.problem_at && b.ok) {
+      while (g.pool_count - in_pool - size < inside.problem_at && g.ok) {
         copy_evaluated(); // up to the same place
       }
       fail(inside.problem);
     }
     return wrap(
         pk::rx, all,
-        b.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
+        g.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
   }
 
   /// Reads a character of a regex, or an escape, and adds what lark makes of it
@@ -6160,13 +6657,13 @@ private:
     at += c.size;
     if (c.code == '\\' && c.size == 1) {
       if (peek() != '"') {
-        b.pool_push('\\');
+        g.pool_push('\\');
       }
       c = read_character(text, at);
       at += c.size;
     }
     if (c.size > 0) {
-      b.pool_add_character(c.code);
+      g.pool_add_character(c.code);
     }
   }
 
@@ -6188,9 +6685,6 @@ private:
 #ifndef CTLARK__RULE_MAKER__HPP
 #define CTLARK__RULE_MAKER__HPP
 
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#endif
 
 // Makes productions of the alternatives of each rule.
 //
@@ -6201,41 +6695,11 @@ private:
 
 namespace ctlark::detail {
 
-/// A symbol in a production.
-struct cpart {
-  int sym;
-  /// Whether its token is left out of the tree.
-  bool dropped;
-};
-
-/// A rule that a template made.
-struct cinstance {
-  int sym;
-  int of;        ///< the symbol of the template
-  int arguments; ///< a row of names, one for each parameter
-};
-
-/// Tables is grammar_tables in compile.hpp.
-template <typename Tables> struct rule_maker {
-  using lim = typename Tables::lim;
-
-  Tables &g;
+struct rule_maker {
+  grammar_tables &g;
   int current_rule = 0; ///< whose productions are being made
   int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
-
-  cinstance instances[static_cast<std::size_t>(lim::instances)]{};
-  int instance_count = 0;
-
-  // The symbols of these productions. Those of a group come after those of the
-  // rule around it. They are members, because Visual Studio takes a reference
-  // to a local variable of another call of lower() for the variable of the same
-  // name in this one.
-  cpart parts[static_cast<std::size_t>(lim::parts)]{};
-  int part_count = 0;
-
-  /// For each rule: 1 + its last production.
-  int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   constexpr void make() noexcept {
     for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
@@ -6244,10 +6708,10 @@ template <typename Tables> struct rule_maker {
       }
     }
     // While it reads them, they become more.
-    for (int i = 0; i < instance_count && g.ok; ++i) {
-      arguments = instances[i].arguments;
-      const int pattern = g.syms[instances[i].of].pattern;
-      make_rule(instances[i].sym, g.templates[pattern].first_alt);
+    for (int i = 0; i < g.instance_count && g.ok; ++i) {
+      arguments = g.instances[i].arguments;
+      const int pattern = g.syms[g.instances[i].of].pattern;
+      make_rule(g.instances[i].sym, g.templates[pattern].first_alt);
     }
   }
 
@@ -6269,7 +6733,7 @@ private:
       if (g.alts[i].alias_off >= 0 && g.syms[rule].inlined) {
         g.fail("ctlark: a rule with _ can't have an alias", g.name_of(rule));
       }
-      part_count = 0;
+      g.part_count = 0;
       lower(g.alts[i].root, 0);
       add_prod(rule, 0, g.alts[i].alias_off, g.alts[i].alias_len);
     }
@@ -6294,9 +6758,10 @@ private:
     if (param != none) {
       g.check_arguments(of, use);
     }
-    for (int i = 0; i < instance_count && g.ok; ++i) {
-      if (instances[i].of == of && has_arguments(instances[i].arguments, use)) {
-        return instances[i].sym;
+    for (int i = 0; i < g.instance_count && g.ok; ++i) {
+      if (g.instances[i].of == of &&
+          has_arguments(g.instances[i].arguments, use)) {
+        return g.instances[i].sym;
       }
     }
     return add_instance(of, use);
@@ -6333,7 +6798,8 @@ private:
       const cnode n = named(c);
       last = g.link(row, last, g.add(n.kind, n.a, 0, n.flags));
     }
-    if (g.sym_count >= lim::syms || instance_count >= lim::instances) {
+    if (g.sym_count >= g.most.sym_count ||
+        g.instance_count >= g.most.instance_count) {
       g.fail("ctlark: grammar too large (uses of templates)");
     }
     if (!g.ok) {
@@ -6342,42 +6808,43 @@ private:
     const int rule = g.sym_count++;
     g.syms[rule] = g.syms[of];
     g.syms[rule].pattern = none;
-    instances[instance_count++] = {rule, of, row};
+    g.instances[g.instance_count++] = {rule, of, row};
     return rule;
   }
 
   // Productions
 
   constexpr void add_part(cpart one) noexcept {
-    if (part_count >= lim::parts) {
+    if (g.part_count >= g.most.part_count) {
       g.fail("ctlark: rule alternative too long");
       return;
     }
-    parts[part_count++] = one;
+    g.parts[g.part_count++] = one;
   }
 
   /// Makes a production of the parts from `begin` on.
   constexpr void add_prod(int lhs, int begin, int alias_off = -1,
                           int alias_len = 0, int nones = 0) noexcept {
-    const int len = part_count - begin;
-    if (g.prod_count >= lim::prods || g.rhs_count + len >= lim::rhs) {
+    const int len = g.part_count - begin;
+    if (g.prod_count >= g.most.prod_count ||
+        g.rhs_count + len >= g.most.rhs_count) {
       g.fail("ctlark: grammar too large (productions)");
       return;
     }
     const int off = g.rhs_count;
-    for (int i = begin; i < part_count; ++i) {
-      g.rhs_pool[g.rhs_count] = parts[i].sym;
-      g.rhs_dropped[g.rhs_count++] = parts[i].dropped;
+    for (int i = begin; i < g.part_count; ++i) {
+      g.rhs_pool[g.rhs_count] = g.parts[i].sym;
+      g.rhs_dropped[g.rhs_count++] = g.parts[i].dropped;
     }
     g.rhs_pool[g.rhs_count++] = ~g.prod_count;
     g.prods[g.prod_count++] =
         cprod{lhs, off, len, alias_off, alias_len, nones, 0};
-    if (last_prod[lhs] == 0) {
+    if (g.last_prod[lhs] == 0) {
       g.syms[lhs].first_prod = g.prod_count;
     } else {
-      g.prods[last_prod[lhs] - 1].next = g.prod_count;
+      g.prods[g.last_prod[lhs] - 1].next = g.prod_count;
     }
-    last_prod[lhs] = g.prod_count;
+    g.last_prod[lhs] = g.prod_count;
   }
 
   constexpr int new_helper() noexcept {
@@ -6393,15 +6860,15 @@ private:
   /// ones, and there from the left to the right. So this lists them from the
   /// outside to the inside and from the right to the left, and then goes back.
   constexpr void name_patterns(int first, int end) noexcept {
-    part_count = 0;
+    g.part_count = 0;
     for (int i = end; i > first; --i) {
       add_part({g.alts[i - 1].root, g.alts[i - 1].alias_off >= 0});
     }
-    for (int i = 0; i < part_count && g.ok; ++i) {
-      list_inside(parts[i].sym, parts[i].dropped);
+    for (int i = 0; i < g.part_count && g.ok; ++i) {
+      list_inside(g.parts[i].sym, g.parts[i].dropped);
     }
-    for (int i = part_count; i > 0 && g.ok; --i) {
-      name_pattern(parts[i - 1].sym);
+    for (int i = g.part_count; i > 0 && g.ok; --i) {
+      name_pattern(g.parts[i - 1].sym);
     }
   }
 
@@ -6416,17 +6883,17 @@ private:
     if (n.kind == pk::str || n.kind == pk::rx) {
       return;
     }
-    int from = part_count;
+    int from = g.part_count;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
       const pk kind = g.nodes[c].kind;
       if (kind != pk::rref && kind != pk::tref && kind != pk::param) {
         add_part({c, n.kind != pk::alt});
       }
     }
-    for (int to = part_count - 1; from < to; ++from, --to) {
-      const cpart other = parts[from];
-      parts[from] = parts[to];
-      parts[to] = other;
+    for (int to = g.part_count - 1; from < to; ++from, --to) {
+      const cpart other = g.parts[from];
+      g.parts[from] = g.parts[to];
+      g.parts[to] = other;
     }
   }
 
@@ -6447,7 +6914,7 @@ private:
     if (!g.ok) {
       return;
     }
-    if (depth > lim::max_depth) {
+    if (depth > g.max_depth) {
       g.fail("ctlark: rule body too deeply nested");
       return;
     }
@@ -6493,7 +6960,7 @@ private:
     const bool can_be_empty =
         g.nodes[node].kind == pk::rep && g.nodes[node].a == 0;
     const int rule = new_helper();
-    const int begin = part_count;
+    const int begin = g.part_count;
     if (is_loop) {
       add_part({rule, false}); // read it once more
     }
@@ -6503,7 +6970,7 @@ private:
       if (is_loop && !can_be_empty) {
         add_prod(rule, begin + 1);
       }
-      part_count = begin;
+      g.part_count = begin;
     }
     if (can_be_empty) {
       const bool has_nones = (g.nodes[node].flags & leaves_none) != 0;
@@ -6546,19 +7013,19 @@ private:
   constexpr void lower_repeat(int node, int depth) noexcept {
     const int low = g.nodes[node].a;
     const int high = g.nodes[node].b;
-    const int begin = part_count;
+    const int begin = g.part_count;
     lower(g.nodes[node].child, depth + 1);
-    const int end = part_count;
+    const int end = g.part_count;
     int maybe = 0;
     if (high > low) {
       maybe = new_helper();
       add_prod(maybe, begin);
       add_prod(maybe, end);
     }
-    part_count = begin;
+    g.part_count = begin;
     for (int copy = 0; copy < low && g.ok; ++copy) {
       for (int i = begin; i < end; ++i) {
-        add_part(parts[i]);
+        add_part(g.parts[i]);
       }
     }
     for (int copy = low; copy < high && g.ok; ++copy) {
@@ -6572,540 +7039,113 @@ private:
 #endif
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
-#include <cstdint>
 #include <string_view>
 #endif
 
-// Lowering the nodes of a grammar (reader.hpp) into constexpr tables:
+// Makes the tables of a grammar (grammar.hpp) from its text. First come its
+// symbols and nodes (reader.hpp), then the productions of its rules
+// (rule_maker.hpp), and then a program for each terminal that they use
+// (program_maker.hpp).
 //
-//   * symbols (rules and terminals) interned by name; texts and regexes
-//     in rule bodies become terminals with the names that lark gives
-//     them, unless a terminal with the same pattern is there
-//   * quantifiers, groups and alternations inside rule bodies are
-//     desugared into synthetic helper rules marked splice, so the
-//     productions Earley sees are a plain CFG (rule_maker.hpp)
-//   * every terminal that the rules or %ignore use becomes a program for
-//     the machine in machine.hpp (program_maker.hpp)
-//
-// Everything is plain constexpr evaluation - by the time Earley runs
-// (earley.hpp) the grammar is data, not types. Errors set ok=false
-// and a static message; the entry points static_assert on ok.
+// Only the memory depends on the length of the text. So the compiler reads all
+// the rest once, however many grammars there are.
 
 namespace ctlark::detail {
 
-// capacities, derived from the grammar text length
-template <std::size_t N> struct climits {
-  static constexpr int nodes = static_cast<int>(4 * N + 320);
-  static constexpr int pool = static_cast<int>(4 * N + 512);
-  static constexpr int syms = static_cast<int>(N + 64);
-  static constexpr int ignored = syms;
-  static constexpr int alts = static_cast<int>(N + 32);
-  static constexpr int prods = static_cast<int>(4 * N + 64);
-  static constexpr int rhs = static_cast<int>(8 * N + 128);
-  static constexpr int code = static_cast<int>(2 * N + 512);
-  static constexpr int sets = static_cast<int>(N + 128);
-  static constexpr int items = static_cast<int>(2 * N + 256);
-  static constexpr int regexes = static_cast<int>(N / 3 + 64);
-  static constexpr int parts = static_cast<int>(2 * N + 256);
-  static constexpr int params = static_cast<int>(N / 2 + 1);    // all of a,
-  static constexpr int templates = static_cast<int>(N / 7 + 1); // and a{b}:b
-  static constexpr int instances = static_cast<int>(N + 32);
-  static constexpr int max_depth = 64;
+/// Room for all that a grammar of some length can have.
+constexpr work_counts most_counts(int length) noexcept {
+  work_counts most{};
+  most.pool_count = 4 * length + 512;
+  most.sym_count = length + 64;
+  most.prod_count = 4 * length + 64;
+  most.rhs_count = 8 * length + 128;
+  most.ignored_count = most.sym_count;
+  most.code_count = 2 * length + 512;
+  most.set_count = length + 128;
+  most.item_count = 2 * length + 256;
+  most.node_count = 4 * length + 320;
+  most.alt_count = length + 32;
+  most.regex_count = length / 3 + 64;
+  most.template_count = length / 7 + 1; // each is as long as a{b}:b
+  most.param_count = length / 2 + 1;    // and each of these as a,
+  most.instance_count = length + 32;
+  most.part_count = 2 * length + 256;
+  most.option_count = most.alt_count;
+  return most;
+}
+template <std::size_t Length> struct limits_for {
+  static constexpr work_counts most = most_counts(static_cast<int>(Length));
 };
 
-struct calt {
-  int sym;
-  int root;
-  int alias_off;
-  int alias_len;
-};
+/// The tables of a grammar, or what is wrong with it.
+template <typename Limits>
+struct made_grammar : grammar_arrays<Limits>, grammar_report {};
 
-/// A rule with parameters.
-struct ctemplate {
-  int first_alt;
-  int param_count;
-};
+/// The arrays that are needed only while the tables are made.
+template <typename Limits> struct work_arrays {
+  cnode nodes[Limits::most.node_count]{};
+  calt alts[Limits::most.alt_count]{};
+  regex_text regexes[Limits::most.regex_count]{};
+  ctemplate templates[Limits::most.template_count]{};
+  cparam params[Limits::most.param_count]{};
+  cinstance instances[Limits::most.instance_count]{};
+  cpart parts[Limits::most.part_count]{};
+  coption options[Limits::most.option_count]{};
+  int last_prod[Limits::most.sym_count]{};
 
-/// The name of a parameter, in the pool.
-struct cparam {
-  int name_off;
-  int name_len;
-};
-
-/// The tables while they are made.
-template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
-  using lim = climits<N>;
-  using base = grammar_arrays<lim>;
-  using base::ignored;
-  using base::ignored_count;
-  using base::pool;
-  using base::pool_count;
-  using base::prod_count;
-  using base::prods;
-  using base::rhs_count;
-  using base::rhs_dropped;
-  using base::rhs_pool;
-  using base::sym_count;
-  using base::syms;
-
-  bool ok = true;
-  char error[128]{};
-  bool text_ok = true;           // is the text a grammar at all?
-  std::size_t text_error_at = 0; // if not: where it stops being one,
-  const char *text_error = "";   // and why
-
-  cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
-  int node_count = 0;
-
-  calt alts[static_cast<std::size_t>(lim::alts)]{};
-  int alt_count = 0;
-
-  regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
-  int regex_count = 0;
-
-  ctemplate templates[static_cast<std::size_t>(lim::templates)]{};
-  int template_count = 0;
-  cparam params[static_cast<std::size_t>(lim::params)]{};
-  int param_count = 0;
-  int first_param = 0; ///< of the rule that is being read
-  int use_count = 0;   ///< of templates
-
-  int ignore_count = 0; // the %ignore statements
-  int anon_count = 0;
-
-  // --- error handling
-
-  constexpr void fail(std::string_view msg) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    for (; i < msg.size() && i + 1 < sizeof(error); ++i) {
-      error[i] = msg[i];
-    }
-    error[i] = '\0';
-  }
-  // the same, naming the offending symbol: "<msg> '<subject>'"
-  constexpr void fail(std::string_view msg, std::string_view subject) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    const auto append = [&](std::string_view s) {
-      for (std::size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) {
-        error[i++] = s[k];
-      }
-    };
-    append(msg);
-    append(" '");
-    append(subject);
-    append("'");
-    error[i] = '\0';
-  }
-  constexpr std::string_view error_view() const noexcept {
-    std::size_t n = 0;
-    while (n < sizeof(error) && error[n] != '\0') {
-      ++n;
-    }
-    return std::string_view{error, n};
-  }
-
-  // --- pools
-
-  constexpr int pool_add(std::string_view s) noexcept {
-    if (pool_count + static_cast<int>(s.size()) > lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return 0;
-    }
-    const int off = pool_count;
-    for (const char c : s) {
-      pool[static_cast<std::size_t>(pool_count++)] = c;
-    }
-    return off;
-  }
-  constexpr void pool_push(char c) noexcept {
-    if (pool_count >= lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return;
-    }
-    pool[pool_count++] = c;
-  }
-  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
-  constexpr void pool_add_character(int letter) noexcept {
-    if (letter >= 0xDC80 && letter <= 0xDCFF) {
-      pool_push(static_cast<char>(letter - 0xDC00));
-      return;
-    }
-    const int size = letter < 0x80      ? 1
-                     : letter < 0x800   ? 2
-                     : letter < 0x10000 ? 3
-                                        : 4;
-    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
-    int shift = 6 * (size - 1);
-    pool_push(static_cast<char>(marks[size] | letter >> shift));
-    while (shift > 0) {
-      shift -= 6;
-      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
-    }
-  }
-  constexpr std::string_view pool_view(int off, int len) const noexcept {
-    return std::string_view{pool + off, static_cast<std::size_t>(len)};
-  }
-  constexpr std::string_view name_of(int sym) const noexcept {
-    return pool_view(syms[sym].name_off, syms[sym].name_len);
-  }
-
-  // --- what the reader calls
-
-  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
-    if (node_count >= lim::nodes) {
-      fail("ctlark: grammar too large (node pool)");
-      return 0;
-    }
-    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
-    return node_count++;
-  }
-  constexpr int link(int parent, int last, int child) noexcept {
-    if (!ok) {
-      return child;
-    }
-    if (last < 0) {
-      nodes[parent].child = child;
-    } else {
-      nodes[last].sib = child;
-    }
-    return child;
-  }
-  constexpr int add_regex(const regex_text &one) noexcept {
-    if (regex_count >= lim::regexes) {
-      fail("ctlark: grammar too large (regexes)");
-      return 0;
-    }
-    regexes[regex_count] = one;
-    return regex_count++;
-  }
-  constexpr int intern(std::string_view name, bool terminal) noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (syms[i].terminal == terminal && name_of(i) == name) {
-        return i;
-      }
-    }
-    if (sym_count >= lim::syms) {
-      fail("ctlark: grammar too large (symbols)");
-      return 0;
-    }
-    csym s{};
-    s.name_off = pool_add(name);
-    s.name_len = static_cast<int>(name.size());
-    s.terminal = terminal;
-    s.lit_off = -1;
-    s.pattern = -1;
-    s.program = -1;
-    s.inlined = !terminal && !name.empty() && name[0] == '_';
-    syms[sym_count] = s;
-    return sym_count++;
-  }
-  constexpr int add_ref(std::string_view name, bool terminal) noexcept {
-    const int param = terminal ? none : find_param(name);
-    if (param != none) {
-      return add(pk::param, param);
-    }
-    return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
-  }
-  /// The arguments become its children.
-  constexpr int add_use(std::string_view name) noexcept {
-    ++use_count;
-    const int param = find_param(name);
-    return add(pk::use, param == none ? intern(name, false) : none, param);
-  }
-
-  constexpr void forget_params() noexcept { first_param = param_count; }
-  constexpr void add_param(std::string_view name) noexcept {
-    if (find_param(name) != none) {
-      fail("ctlark: two parameters have the same name", name);
-      return;
-    }
-    params[param_count++] = {pool_add(name), static_cast<int>(name.size())};
-  }
-  constexpr std::string_view name_of_param(int number) const noexcept {
-    return pool_view(params[number].name_off, params[number].name_len);
-  }
-  /// The number of a parameter of the rule that is being read.
-  constexpr int find_param(std::string_view name) const noexcept {
-    for (int i = first_param; i < param_count; ++i) {
-      if (name_of_param(i) == name) {
-        return i - first_param;
-      }
-    }
-    return none;
-  }
-
-  constexpr int def_rule(std::string_view name, bool bang, bool cond,
-                         int prio) noexcept {
-    const int s = intern(name, false);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate rule definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].bang = bang;
-    syms[s].cond = cond;
-    syms[s].prio = prio;
-    if (param_count > first_param && ok) {
-      syms[s].pattern = template_count;
-      templates[template_count++] = {alt_count, param_count - first_param};
-    }
-    return s;
-  }
-  constexpr void def_term(std::string_view name, int prio,
-                          int pattern) noexcept {
-    const int s = intern(name, true);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate terminal definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].prio = prio;
-    syms[s].pattern = pattern;
-  }
-  constexpr void add_alternative(int sym, int root,
-                                 std::string_view alias) noexcept {
-    if (alt_count >= lim::alts) {
-      fail("ctlark: grammar too large (alternatives)");
-      return;
-    }
-    const int aoff = alias.empty() ? -1 : pool_add(alias);
-    alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
-  }
-  /// Adds an alternative to the pattern of a terminal. Gives the new pattern.
-  constexpr int add_way(int pattern, int more) noexcept {
-    if (pattern == none || !ok) {
-      return more;
-    }
-    if (nodes[pattern].kind != pk::alt) {
-      const int all = add(pk::alt);
-      link(all, none, pattern);
-      nodes[all].b = pattern; // the last one
-      pattern = all;
-    }
-    nodes[pattern].b = link(pattern, nodes[pattern].b, more);
-    return pattern;
-  }
-
-  /// Ignores a terminal, or a pattern without a name.
-  constexpr void add_ignore(int pattern) noexcept {
-    const int number = ignore_count++;
-    const int first = nodes[pattern].child;
-    const bool is_name = nodes[pattern].kind == pk::seq && first >= 0 &&
-                         nodes[first].kind == pk::tref && nodes[first].sib < 0;
-    const int symbol =
-        is_name ? nodes[first].a
-                : define(numbered_name{"__IGNORE_", number}.view(), pattern);
-    syms[symbol].ignored = true;
-  }
-
-  /// Importing the same terminal twice is fine.
-  constexpr void def_import(std::string_view alias, int root) noexcept {
-    const int s = intern(alias, true);
-    if (syms[s].defined &&
-        !(syms[s].imported &&
-          is_same_pattern(unwrapped(syms[s].pattern), unwrapped(root)))) {
-      fail("ctlark: duplicate terminal definition (%import)", alias);
-      return;
-    }
-    syms[s].defined = true;
-    syms[s].imported = true;
-    syms[s].pattern = root;
-  }
-
-  // --- terminals for the patterns in rules
-
-  /// The pattern that a node stands for, without what is around it: a row of
-  /// one part, and the names of terminals.
-  constexpr int unwrapped(int node) const noexcept {
-    for (int steps = 0; steps < lim::max_depth; ++steps) {
-      const cnode &n = nodes[node];
-      if (n.kind == pk::seq && n.child >= 0 && nodes[n.child].sib < 0) {
-        node = n.child;
-      } else if (n.kind == pk::tref && syms[n.a].pattern >= 0) {
-        node = syms[n.a].pattern;
-      } else {
-        break;
-      }
-    }
-    return node;
-  }
-
-  /// Whether lark takes two patterns for the same one: two texts or two
-  /// regexes, with the same characters and flags.
-  constexpr bool is_same_pattern(int one, int other) const noexcept {
-    const cnode &a = nodes[one];
-    const cnode &b = nodes[other];
-    if (a.kind != b.kind || (a.kind != pk::str && a.kind != pk::rx)) {
-      return false;
-    }
-    const regex_text x = written(a);
-    const regex_text y = written(b);
-    return x.flags == y.flags && x.length == y.length &&
-           pool_view(x.from, x.size) == pool_view(y.from, y.size);
-  }
-  constexpr regex_text written(const cnode &n) const noexcept {
-    return n.kind == pk::rx ? regexes[n.a]
-                            : regex_text{n.a, n.b, n.flags, 0, false, 0};
-  }
-
-  /// The terminal for a pattern in a rule. That is the last one that is defined
-  /// as the same pattern, or else a new one.
-  constexpr int terminal_for(int node) noexcept {
-    int found = none;
-    for (int i = 0; i < sym_count; ++i) {
-      const int pattern = syms[i].pattern;
-      if (syms[i].terminal && pattern >= 0 &&
-          (found == none || pattern > syms[found].pattern) &&
-          is_same_pattern(unwrapped(pattern), node)) {
-        found = i;
-      }
-    }
-    if (found != none) {
-      return found;
-    }
-    const int pattern = add(pk::str);
-    nodes[pattern] = nodes[node];
-    return define(name_for(pattern), pattern);
-  }
-
-  constexpr int define(std::string_view name, int pattern) noexcept {
-    const int s = intern(name, true);
-    syms[s].defined = true;
-    syms[s].pattern = pattern;
-    syms[s].keyword = nodes[unwrapped(pattern)].kind == pk::str;
-    return s;
-  }
-
-  /// The name that lark gives to a pattern in a rule.
-  constexpr std::string_view name_for(int node) noexcept {
-    std::string_view name{};
-    if (nodes[node].kind == pk::str) {
-      const auto text = pool_view(nodes[node].a, nodes[node].b);
-      name = name_of_sign(text);
-      if (name.empty() && is_word(text)) {
-        name = upper(text);
-      }
-    }
-    if (!name.empty() && !is_taken(name)) {
-      return name;
-    }
-    const numbered_name other{"__ANON_", anon_count++};
-    return pool_view(pool_add(other.view()), static_cast<int>(other.size));
-  }
-
-  /// A word in upper case, in the pool.
-  constexpr std::string_view upper(std::string_view text) noexcept {
-    const int from = pool_add(text);
-    for (int i = from; i < pool_count; ++i) {
-      pool[i] =
-          is_lower(pool[i]) ? static_cast<char>(pool[i] - 'a' + 'A') : pool[i];
-    }
-    return pool_view(from, pool_count - from);
-  }
-
-  constexpr bool is_taken(std::string_view name) const noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (name_of(i) == name) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // --- programs of the terminals
-
-  constexpr void make_programs() noexcept {
-    bool used[static_cast<std::size_t>(lim::syms)]{};
-    for (int i = 0; i < rhs_count; ++i) {
-      if (rhs_pool[i] >= 0) {
-        used[rhs_pool[i]] = true;
-      }
-    }
-    program_maker<grammar_tables> maker{*this};
-    for (int s = 0; s < sym_count && ok; ++s) {
-      if (!syms[s].terminal || !(used[s] || syms[s].ignored)) {
-        continue;
-      }
-      const cnode &all = nodes[unwrapped(syms[s].pattern)];
-      if (all.kind == pk::str) {
-        syms[s].lit_off = all.a;
-        syms[s].lit_len = all.b;
-      }
-      maker.make(s);
-      if (syms[s].ignored) {
-        ignored[ignored_count++] = s;
-      }
-    }
-  }
-
-  // --- checks
-
-  constexpr void validate() noexcept {
-    for (int i = 0; i < sym_count && ok; ++i) {
-      if (!syms[i].defined) {
-        fail(syms[i].terminal ? "ctlark: reference to an undefined terminal"
-                              : "ctlark: reference to an undefined rule",
-             name_of(i));
-      }
-    }
-    for (int i = 0; i < param_count && ok; ++i) {
-      if (is_taken(name_of_param(i))) {
-        fail("ctlark: a parameter has the name of a rule", name_of_param(i));
-      }
-    }
-    for (int i = 0; i < node_count && use_count > 0 && ok; ++i) {
-      if (nodes[i].kind == pk::use && nodes[i].b == none) {
-        check_arguments(nodes[i].a, i);
-      }
-    }
-  }
-
-  /// A rule has to get as many arguments as it has parameters.
-  constexpr void check_arguments(int rule, int use) noexcept {
-    int missing = syms[rule].is_template()
-                      ? templates[syms[rule].pattern].param_count
-                      : 0;
-    for (int c = nodes[use].child; c >= 0; c = nodes[c].sib) {
-      --missing;
-    }
-    if (missing != 0) {
-      fail("ctlark: wrong number of arguments for the rule", name_of(rule));
-    }
-  }
-
-  // --- the driver
-
-  constexpr void finish() noexcept {
-    if (!ok) {
-      return;
-    }
-    validate();
-    rule_maker<grammar_tables> rules{*this};
-    rules.make();
-    make_programs();
+  constexpr grammar_room room(grammar_arrays<Limits> &made) noexcept {
+    return {made.pool,
+            made.syms,
+            made.prods,
+            made.rhs_pool,
+            made.rhs_dropped,
+            made.ignored,
+            made.code,
+            made.set_ascii,
+            made.set_negative,
+            made.set_items,
+            made.item_low,
+            made.item_high,
+            nodes,
+            alts,
+            regexes,
+            templates,
+            params,
+            instances,
+            parts,
+            options,
+            last_prod};
   }
 };
 
-// build the tables from the text of a grammar
-template <std::size_t N>
-constexpr auto compile_tables(std::string_view text) noexcept {
-  grammar_tables<N> g{};
-  reader<grammar_tables<N>> r{{text}, g};
-  if (r.read()) {
-    g.finish();
-  } else {
+/// Makes the tables of a grammar, or says what is wrong with it.
+constexpr void make_tables(grammar_tables &g, std::string_view text) noexcept {
+  reader from{{text}, g};
+  if (!from.read()) {
     g.fail("ctlark: the grammar text is not valid Lark");
     g.text_ok = false;
-    g.text_error_at = static_cast<std::size_t>(r.problem_at);
-    g.text_error = r.problem;
+    g.text_error_at = static_cast<std::size_t>(from.problem_at);
+    g.text_error = from.problem;
+    return;
   }
-  return g;
+  g.validate();
+  rule_maker rules{g};
+  rules.make();
+  program_maker programs{g};
+  programs.make();
+}
+
+/// Makes the tables of a text that is no longer than Length.
+template <std::size_t Length>
+constexpr auto compile_tables(std::string_view text) noexcept {
+  using limits = limits_for<Length>;
+  made_grammar<limits> made{};
+  work_arrays<limits> memory{};
+  grammar_tables g{memory.room(made), {}, {}, limits::most};
+  make_tables(g, text);
+  static_cast<table_counts &>(made) = g;
+  static_cast<grammar_report &>(made) = g;
+  return made;
 }
 
 } // namespace ctlark::detail

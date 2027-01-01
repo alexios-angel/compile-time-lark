@@ -1,548 +1,119 @@
 #ifndef CTLARK__COMPILE__HPP
 #define CTLARK__COMPILE__HPP
 
-#include "ast.hpp"
-#include "grammar.hpp"
-#include "names.hpp"
+#include "grammar_tables.hpp"
 #include "program_maker.hpp"
 #include "reader.hpp"
 #include "rule_maker.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
-#include <cstdint>
 #include <string_view>
 #endif
 
-// Lowering the nodes of a grammar (reader.hpp) into constexpr tables:
+// Makes the tables of a grammar (grammar.hpp) from its text. First come its
+// symbols and nodes (reader.hpp), then the productions of its rules
+// (rule_maker.hpp), and then a program for each terminal that they use
+// (program_maker.hpp).
 //
-//   * symbols (rules and terminals) interned by name; texts and regexes
-//     in rule bodies become terminals with the names that lark gives
-//     them, unless a terminal with the same pattern is there
-//   * quantifiers, groups and alternations inside rule bodies are
-//     desugared into synthetic helper rules marked splice, so the
-//     productions Earley sees are a plain CFG (rule_maker.hpp)
-//   * every terminal that the rules or %ignore use becomes a program for
-//     the machine in machine.hpp (program_maker.hpp)
-//
-// Everything is plain constexpr evaluation - by the time Earley runs
-// (earley.hpp) the grammar is data, not types. Errors set ok=false
-// and a static message; the entry points static_assert on ok.
+// Only the memory depends on the length of the text. So the compiler reads all
+// the rest once, however many grammars there are.
 
 namespace ctlark::detail {
 
-// capacities, derived from the grammar text length
-template <std::size_t N> struct climits {
-  static constexpr int nodes = static_cast<int>(4 * N + 320);
-  static constexpr int pool = static_cast<int>(4 * N + 512);
-  static constexpr int syms = static_cast<int>(N + 64);
-  static constexpr int ignored = syms;
-  static constexpr int alts = static_cast<int>(N + 32);
-  static constexpr int prods = static_cast<int>(4 * N + 64);
-  static constexpr int rhs = static_cast<int>(8 * N + 128);
-  static constexpr int code = static_cast<int>(2 * N + 512);
-  static constexpr int sets = static_cast<int>(N + 128);
-  static constexpr int items = static_cast<int>(2 * N + 256);
-  static constexpr int regexes = static_cast<int>(N / 3 + 64);
-  static constexpr int parts = static_cast<int>(2 * N + 256);
-  static constexpr int params = static_cast<int>(N / 2 + 1);    // all of a,
-  static constexpr int templates = static_cast<int>(N / 7 + 1); // and a{b}:b
-  static constexpr int instances = static_cast<int>(N + 32);
-  static constexpr int max_depth = 64;
+/// Room for all that a grammar of some length can have.
+constexpr work_counts most_counts(int length) noexcept {
+  work_counts most{};
+  most.pool_count = 4 * length + 512;
+  most.sym_count = length + 64;
+  most.prod_count = 4 * length + 64;
+  most.rhs_count = 8 * length + 128;
+  most.ignored_count = most.sym_count;
+  most.code_count = 2 * length + 512;
+  most.set_count = length + 128;
+  most.item_count = 2 * length + 256;
+  most.node_count = 4 * length + 320;
+  most.alt_count = length + 32;
+  most.regex_count = length / 3 + 64;
+  most.template_count = length / 7 + 1; // each is as long as a{b}:b
+  most.param_count = length / 2 + 1;    // and each of these as a,
+  most.instance_count = length + 32;
+  most.part_count = 2 * length + 256;
+  most.option_count = most.alt_count;
+  return most;
+}
+template <std::size_t Length> struct limits_for {
+  static constexpr work_counts most = most_counts(static_cast<int>(Length));
 };
 
-struct calt {
-  int sym;
-  int root;
-  int alias_off;
-  int alias_len;
-};
+/// The tables of a grammar, or what is wrong with it.
+template <typename Limits>
+struct made_grammar : grammar_arrays<Limits>, grammar_report {};
 
-/// A rule with parameters.
-struct ctemplate {
-  int first_alt;
-  int param_count;
-};
+/// The arrays that are needed only while the tables are made.
+template <typename Limits> struct work_arrays {
+  cnode nodes[Limits::most.node_count]{};
+  calt alts[Limits::most.alt_count]{};
+  regex_text regexes[Limits::most.regex_count]{};
+  ctemplate templates[Limits::most.template_count]{};
+  cparam params[Limits::most.param_count]{};
+  cinstance instances[Limits::most.instance_count]{};
+  cpart parts[Limits::most.part_count]{};
+  coption options[Limits::most.option_count]{};
+  int last_prod[Limits::most.sym_count]{};
 
-/// The name of a parameter, in the pool.
-struct cparam {
-  int name_off;
-  int name_len;
-};
-
-/// The tables while they are made.
-template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
-  using lim = climits<N>;
-  using base = grammar_arrays<lim>;
-  using base::ignored;
-  using base::ignored_count;
-  using base::pool;
-  using base::pool_count;
-  using base::prod_count;
-  using base::prods;
-  using base::rhs_count;
-  using base::rhs_dropped;
-  using base::rhs_pool;
-  using base::sym_count;
-  using base::syms;
-
-  bool ok = true;
-  char error[128]{};
-  bool text_ok = true;           // is the text a grammar at all?
-  std::size_t text_error_at = 0; // if not: where it stops being one,
-  const char *text_error = "";   // and why
-
-  cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
-  int node_count = 0;
-
-  calt alts[static_cast<std::size_t>(lim::alts)]{};
-  int alt_count = 0;
-
-  regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
-  int regex_count = 0;
-
-  ctemplate templates[static_cast<std::size_t>(lim::templates)]{};
-  int template_count = 0;
-  cparam params[static_cast<std::size_t>(lim::params)]{};
-  int param_count = 0;
-  int first_param = 0; ///< of the rule that is being read
-  int use_count = 0;   ///< of templates
-
-  int ignore_count = 0; // the %ignore statements
-  int anon_count = 0;
-
-  // --- error handling
-
-  constexpr void fail(std::string_view msg) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    for (; i < msg.size() && i + 1 < sizeof(error); ++i) {
-      error[i] = msg[i];
-    }
-    error[i] = '\0';
-  }
-  // the same, naming the offending symbol: "<msg> '<subject>'"
-  constexpr void fail(std::string_view msg, std::string_view subject) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    const auto append = [&](std::string_view s) {
-      for (std::size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) {
-        error[i++] = s[k];
-      }
-    };
-    append(msg);
-    append(" '");
-    append(subject);
-    append("'");
-    error[i] = '\0';
-  }
-  constexpr std::string_view error_view() const noexcept {
-    std::size_t n = 0;
-    while (n < sizeof(error) && error[n] != '\0') {
-      ++n;
-    }
-    return std::string_view{error, n};
-  }
-
-  // --- pools
-
-  constexpr int pool_add(std::string_view s) noexcept {
-    if (pool_count + static_cast<int>(s.size()) > lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return 0;
-    }
-    const int off = pool_count;
-    for (const char c : s) {
-      pool[static_cast<std::size_t>(pool_count++)] = c;
-    }
-    return off;
-  }
-  constexpr void pool_push(char c) noexcept {
-    if (pool_count >= lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return;
-    }
-    pool[pool_count++] = c;
-  }
-  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
-  constexpr void pool_add_character(int letter) noexcept {
-    if (letter >= 0xDC80 && letter <= 0xDCFF) {
-      pool_push(static_cast<char>(letter - 0xDC00));
-      return;
-    }
-    const int size = letter < 0x80      ? 1
-                     : letter < 0x800   ? 2
-                     : letter < 0x10000 ? 3
-                                        : 4;
-    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
-    int shift = 6 * (size - 1);
-    pool_push(static_cast<char>(marks[size] | letter >> shift));
-    while (shift > 0) {
-      shift -= 6;
-      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
-    }
-  }
-  constexpr std::string_view pool_view(int off, int len) const noexcept {
-    return std::string_view{pool + off, static_cast<std::size_t>(len)};
-  }
-  constexpr std::string_view name_of(int sym) const noexcept {
-    return pool_view(syms[sym].name_off, syms[sym].name_len);
-  }
-
-  // --- what the reader calls
-
-  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
-    if (node_count >= lim::nodes) {
-      fail("ctlark: grammar too large (node pool)");
-      return 0;
-    }
-    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
-    return node_count++;
-  }
-  constexpr int link(int parent, int last, int child) noexcept {
-    if (!ok) {
-      return child;
-    }
-    if (last < 0) {
-      nodes[parent].child = child;
-    } else {
-      nodes[last].sib = child;
-    }
-    return child;
-  }
-  constexpr int add_regex(const regex_text &one) noexcept {
-    if (regex_count >= lim::regexes) {
-      fail("ctlark: grammar too large (regexes)");
-      return 0;
-    }
-    regexes[regex_count] = one;
-    return regex_count++;
-  }
-  constexpr int intern(std::string_view name, bool terminal) noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (syms[i].terminal == terminal && name_of(i) == name) {
-        return i;
-      }
-    }
-    if (sym_count >= lim::syms) {
-      fail("ctlark: grammar too large (symbols)");
-      return 0;
-    }
-    csym s{};
-    s.name_off = pool_add(name);
-    s.name_len = static_cast<int>(name.size());
-    s.terminal = terminal;
-    s.lit_off = -1;
-    s.pattern = -1;
-    s.program = -1;
-    s.inlined = !terminal && !name.empty() && name[0] == '_';
-    syms[sym_count] = s;
-    return sym_count++;
-  }
-  constexpr int add_ref(std::string_view name, bool terminal) noexcept {
-    const int param = terminal ? none : find_param(name);
-    if (param != none) {
-      return add(pk::param, param);
-    }
-    return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
-  }
-  /// The arguments become its children.
-  constexpr int add_use(std::string_view name) noexcept {
-    ++use_count;
-    const int param = find_param(name);
-    return add(pk::use, param == none ? intern(name, false) : none, param);
-  }
-
-  constexpr void forget_params() noexcept { first_param = param_count; }
-  constexpr void add_param(std::string_view name) noexcept {
-    if (find_param(name) != none) {
-      fail("ctlark: two parameters have the same name", name);
-      return;
-    }
-    params[param_count++] = {pool_add(name), static_cast<int>(name.size())};
-  }
-  constexpr std::string_view name_of_param(int number) const noexcept {
-    return pool_view(params[number].name_off, params[number].name_len);
-  }
-  /// The number of a parameter of the rule that is being read.
-  constexpr int find_param(std::string_view name) const noexcept {
-    for (int i = first_param; i < param_count; ++i) {
-      if (name_of_param(i) == name) {
-        return i - first_param;
-      }
-    }
-    return none;
-  }
-
-  constexpr int def_rule(std::string_view name, bool bang, bool cond,
-                         int prio) noexcept {
-    const int s = intern(name, false);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate rule definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].bang = bang;
-    syms[s].cond = cond;
-    syms[s].prio = prio;
-    if (param_count > first_param && ok) {
-      syms[s].pattern = template_count;
-      templates[template_count++] = {alt_count, param_count - first_param};
-    }
-    return s;
-  }
-  constexpr void def_term(std::string_view name, int prio,
-                          int pattern) noexcept {
-    const int s = intern(name, true);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate terminal definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].prio = prio;
-    syms[s].pattern = pattern;
-  }
-  constexpr void add_alternative(int sym, int root,
-                                 std::string_view alias) noexcept {
-    if (alt_count >= lim::alts) {
-      fail("ctlark: grammar too large (alternatives)");
-      return;
-    }
-    const int aoff = alias.empty() ? -1 : pool_add(alias);
-    alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
-  }
-  /// Adds an alternative to the pattern of a terminal. Gives the new pattern.
-  constexpr int add_way(int pattern, int more) noexcept {
-    if (pattern == none || !ok) {
-      return more;
-    }
-    if (nodes[pattern].kind != pk::alt) {
-      const int all = add(pk::alt);
-      link(all, none, pattern);
-      nodes[all].b = pattern; // the last one
-      pattern = all;
-    }
-    nodes[pattern].b = link(pattern, nodes[pattern].b, more);
-    return pattern;
-  }
-
-  /// Ignores a terminal, or a pattern without a name.
-  constexpr void add_ignore(int pattern) noexcept {
-    const int number = ignore_count++;
-    const int first = nodes[pattern].child;
-    const bool is_name = nodes[pattern].kind == pk::seq && first >= 0 &&
-                         nodes[first].kind == pk::tref && nodes[first].sib < 0;
-    const int symbol =
-        is_name ? nodes[first].a
-                : define(numbered_name{"__IGNORE_", number}.view(), pattern);
-    syms[symbol].ignored = true;
-  }
-
-  /// Importing the same terminal twice is fine.
-  constexpr void def_import(std::string_view alias, int root) noexcept {
-    const int s = intern(alias, true);
-    if (syms[s].defined &&
-        !(syms[s].imported &&
-          is_same_pattern(unwrapped(syms[s].pattern), unwrapped(root)))) {
-      fail("ctlark: duplicate terminal definition (%import)", alias);
-      return;
-    }
-    syms[s].defined = true;
-    syms[s].imported = true;
-    syms[s].pattern = root;
-  }
-
-  // --- terminals for the patterns in rules
-
-  /// The pattern that a node stands for, without what is around it: a row of
-  /// one part, and the names of terminals.
-  constexpr int unwrapped(int node) const noexcept {
-    for (int steps = 0; steps < lim::max_depth; ++steps) {
-      const cnode &n = nodes[node];
-      if (n.kind == pk::seq && n.child >= 0 && nodes[n.child].sib < 0) {
-        node = n.child;
-      } else if (n.kind == pk::tref && syms[n.a].pattern >= 0) {
-        node = syms[n.a].pattern;
-      } else {
-        break;
-      }
-    }
-    return node;
-  }
-
-  /// Whether lark takes two patterns for the same one: two texts or two
-  /// regexes, with the same characters and flags.
-  constexpr bool is_same_pattern(int one, int other) const noexcept {
-    const cnode &a = nodes[one];
-    const cnode &b = nodes[other];
-    if (a.kind != b.kind || (a.kind != pk::str && a.kind != pk::rx)) {
-      return false;
-    }
-    const regex_text x = written(a);
-    const regex_text y = written(b);
-    return x.flags == y.flags && x.length == y.length &&
-           pool_view(x.from, x.size) == pool_view(y.from, y.size);
-  }
-  constexpr regex_text written(const cnode &n) const noexcept {
-    return n.kind == pk::rx ? regexes[n.a]
-                            : regex_text{n.a, n.b, n.flags, 0, false, 0};
-  }
-
-  /// The terminal for a pattern in a rule. That is the last one that is defined
-  /// as the same pattern, or else a new one.
-  constexpr int terminal_for(int node) noexcept {
-    int found = none;
-    for (int i = 0; i < sym_count; ++i) {
-      const int pattern = syms[i].pattern;
-      if (syms[i].terminal && pattern >= 0 &&
-          (found == none || pattern > syms[found].pattern) &&
-          is_same_pattern(unwrapped(pattern), node)) {
-        found = i;
-      }
-    }
-    if (found != none) {
-      return found;
-    }
-    const int pattern = add(pk::str);
-    nodes[pattern] = nodes[node];
-    return define(name_for(pattern), pattern);
-  }
-
-  constexpr int define(std::string_view name, int pattern) noexcept {
-    const int s = intern(name, true);
-    syms[s].defined = true;
-    syms[s].pattern = pattern;
-    syms[s].keyword = nodes[unwrapped(pattern)].kind == pk::str;
-    return s;
-  }
-
-  /// The name that lark gives to a pattern in a rule.
-  constexpr std::string_view name_for(int node) noexcept {
-    std::string_view name{};
-    if (nodes[node].kind == pk::str) {
-      const auto text = pool_view(nodes[node].a, nodes[node].b);
-      name = name_of_sign(text);
-      if (name.empty() && is_word(text)) {
-        name = upper(text);
-      }
-    }
-    if (!name.empty() && !is_taken(name)) {
-      return name;
-    }
-    const numbered_name other{"__ANON_", anon_count++};
-    return pool_view(pool_add(other.view()), static_cast<int>(other.size));
-  }
-
-  /// A word in upper case, in the pool.
-  constexpr std::string_view upper(std::string_view text) noexcept {
-    const int from = pool_add(text);
-    for (int i = from; i < pool_count; ++i) {
-      pool[i] =
-          is_lower(pool[i]) ? static_cast<char>(pool[i] - 'a' + 'A') : pool[i];
-    }
-    return pool_view(from, pool_count - from);
-  }
-
-  constexpr bool is_taken(std::string_view name) const noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (name_of(i) == name) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // --- programs of the terminals
-
-  constexpr void make_programs() noexcept {
-    bool used[static_cast<std::size_t>(lim::syms)]{};
-    for (int i = 0; i < rhs_count; ++i) {
-      if (rhs_pool[i] >= 0) {
-        used[rhs_pool[i]] = true;
-      }
-    }
-    program_maker<grammar_tables> maker{*this};
-    for (int s = 0; s < sym_count && ok; ++s) {
-      if (!syms[s].terminal || !(used[s] || syms[s].ignored)) {
-        continue;
-      }
-      const cnode &all = nodes[unwrapped(syms[s].pattern)];
-      if (all.kind == pk::str) {
-        syms[s].lit_off = all.a;
-        syms[s].lit_len = all.b;
-      }
-      maker.make(s);
-      if (syms[s].ignored) {
-        ignored[ignored_count++] = s;
-      }
-    }
-  }
-
-  // --- checks
-
-  constexpr void validate() noexcept {
-    for (int i = 0; i < sym_count && ok; ++i) {
-      if (!syms[i].defined) {
-        fail(syms[i].terminal ? "ctlark: reference to an undefined terminal"
-                              : "ctlark: reference to an undefined rule",
-             name_of(i));
-      }
-    }
-    for (int i = 0; i < param_count && ok; ++i) {
-      if (is_taken(name_of_param(i))) {
-        fail("ctlark: a parameter has the name of a rule", name_of_param(i));
-      }
-    }
-    for (int i = 0; i < node_count && use_count > 0 && ok; ++i) {
-      if (nodes[i].kind == pk::use && nodes[i].b == none) {
-        check_arguments(nodes[i].a, i);
-      }
-    }
-  }
-
-  /// A rule has to get as many arguments as it has parameters.
-  constexpr void check_arguments(int rule, int use) noexcept {
-    int missing = syms[rule].is_template()
-                      ? templates[syms[rule].pattern].param_count
-                      : 0;
-    for (int c = nodes[use].child; c >= 0; c = nodes[c].sib) {
-      --missing;
-    }
-    if (missing != 0) {
-      fail("ctlark: wrong number of arguments for the rule", name_of(rule));
-    }
-  }
-
-  // --- the driver
-
-  constexpr void finish() noexcept {
-    if (!ok) {
-      return;
-    }
-    validate();
-    rule_maker<grammar_tables> rules{*this};
-    rules.make();
-    make_programs();
+  constexpr grammar_room room(grammar_arrays<Limits> &made) noexcept {
+    return {made.pool,
+            made.syms,
+            made.prods,
+            made.rhs_pool,
+            made.rhs_dropped,
+            made.ignored,
+            made.code,
+            made.set_ascii,
+            made.set_negative,
+            made.set_items,
+            made.item_low,
+            made.item_high,
+            nodes,
+            alts,
+            regexes,
+            templates,
+            params,
+            instances,
+            parts,
+            options,
+            last_prod};
   }
 };
 
-// build the tables from the text of a grammar
-template <std::size_t N>
-constexpr auto compile_tables(std::string_view text) noexcept {
-  grammar_tables<N> g{};
-  reader<grammar_tables<N>> r{{text}, g};
-  if (r.read()) {
-    g.finish();
-  } else {
+/// Makes the tables of a grammar, or says what is wrong with it.
+constexpr void make_tables(grammar_tables &g, std::string_view text) noexcept {
+  reader from{{text}, g};
+  if (!from.read()) {
     g.fail("ctlark: the grammar text is not valid Lark");
     g.text_ok = false;
-    g.text_error_at = static_cast<std::size_t>(r.problem_at);
-    g.text_error = r.problem;
+    g.text_error_at = static_cast<std::size_t>(from.problem_at);
+    g.text_error = from.problem;
+    return;
   }
-  return g;
+  g.validate();
+  rule_maker rules{g};
+  rules.make();
+  program_maker programs{g};
+  programs.make();
+}
+
+/// Makes the tables of a text that is no longer than Length.
+template <std::size_t Length>
+constexpr auto compile_tables(std::string_view text) noexcept {
+  using limits = limits_for<Length>;
+  made_grammar<limits> made{};
+  work_arrays<limits> memory{};
+  grammar_tables g{memory.room(made), {}, {}, limits::most};
+  make_tables(g, text);
+  static_cast<table_counts &>(made) = g;
+  static_cast<grammar_report &>(made) = g;
+  return made;
 }
 
 } // namespace ctlark::detail

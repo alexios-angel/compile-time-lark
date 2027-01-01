@@ -1,12 +1,7 @@
 #ifndef CTLARK__RULE_MAKER__HPP
 #define CTLARK__RULE_MAKER__HPP
 
-#include "ast.hpp"
-#include "grammar.hpp"
-#include "names.hpp"
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#endif
+#include "grammar_tables.hpp"
 
 // Makes productions of the alternatives of each rule.
 //
@@ -17,41 +12,11 @@
 
 namespace ctlark::detail {
 
-/// A symbol in a production.
-struct cpart {
-  int sym;
-  /// Whether its token is left out of the tree.
-  bool dropped;
-};
-
-/// A rule that a template made.
-struct cinstance {
-  int sym;
-  int of;        ///< the symbol of the template
-  int arguments; ///< a row of names, one for each parameter
-};
-
-/// Tables is grammar_tables in compile.hpp.
-template <typename Tables> struct rule_maker {
-  using lim = typename Tables::lim;
-
-  Tables &g;
+struct rule_maker {
+  grammar_tables &g;
   int current_rule = 0; ///< whose productions are being made
   int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
-
-  cinstance instances[static_cast<std::size_t>(lim::instances)]{};
-  int instance_count = 0;
-
-  // The symbols of these productions. Those of a group come after those of the
-  // rule around it. They are members, because Visual Studio takes a reference
-  // to a local variable of another call of lower() for the variable of the same
-  // name in this one.
-  cpart parts[static_cast<std::size_t>(lim::parts)]{};
-  int part_count = 0;
-
-  /// For each rule: 1 + its last production.
-  int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   constexpr void make() noexcept {
     for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
@@ -60,10 +25,10 @@ template <typename Tables> struct rule_maker {
       }
     }
     // While it reads them, they become more.
-    for (int i = 0; i < instance_count && g.ok; ++i) {
-      arguments = instances[i].arguments;
-      const int pattern = g.syms[instances[i].of].pattern;
-      make_rule(instances[i].sym, g.templates[pattern].first_alt);
+    for (int i = 0; i < g.instance_count && g.ok; ++i) {
+      arguments = g.instances[i].arguments;
+      const int pattern = g.syms[g.instances[i].of].pattern;
+      make_rule(g.instances[i].sym, g.templates[pattern].first_alt);
     }
   }
 
@@ -85,7 +50,7 @@ private:
       if (g.alts[i].alias_off >= 0 && g.syms[rule].inlined) {
         g.fail("ctlark: a rule with _ can't have an alias", g.name_of(rule));
       }
-      part_count = 0;
+      g.part_count = 0;
       lower(g.alts[i].root, 0);
       add_prod(rule, 0, g.alts[i].alias_off, g.alts[i].alias_len);
     }
@@ -110,9 +75,10 @@ private:
     if (param != none) {
       g.check_arguments(of, use);
     }
-    for (int i = 0; i < instance_count && g.ok; ++i) {
-      if (instances[i].of == of && has_arguments(instances[i].arguments, use)) {
-        return instances[i].sym;
+    for (int i = 0; i < g.instance_count && g.ok; ++i) {
+      if (g.instances[i].of == of &&
+          has_arguments(g.instances[i].arguments, use)) {
+        return g.instances[i].sym;
       }
     }
     return add_instance(of, use);
@@ -149,7 +115,8 @@ private:
       const cnode n = named(c);
       last = g.link(row, last, g.add(n.kind, n.a, 0, n.flags));
     }
-    if (g.sym_count >= lim::syms || instance_count >= lim::instances) {
+    if (g.sym_count >= g.most.sym_count ||
+        g.instance_count >= g.most.instance_count) {
       g.fail("ctlark: grammar too large (uses of templates)");
     }
     if (!g.ok) {
@@ -158,42 +125,43 @@ private:
     const int rule = g.sym_count++;
     g.syms[rule] = g.syms[of];
     g.syms[rule].pattern = none;
-    instances[instance_count++] = {rule, of, row};
+    g.instances[g.instance_count++] = {rule, of, row};
     return rule;
   }
 
   // Productions
 
   constexpr void add_part(cpart one) noexcept {
-    if (part_count >= lim::parts) {
+    if (g.part_count >= g.most.part_count) {
       g.fail("ctlark: rule alternative too long");
       return;
     }
-    parts[part_count++] = one;
+    g.parts[g.part_count++] = one;
   }
 
   /// Makes a production of the parts from `begin` on.
   constexpr void add_prod(int lhs, int begin, int alias_off = -1,
                           int alias_len = 0, int nones = 0) noexcept {
-    const int len = part_count - begin;
-    if (g.prod_count >= lim::prods || g.rhs_count + len >= lim::rhs) {
+    const int len = g.part_count - begin;
+    if (g.prod_count >= g.most.prod_count ||
+        g.rhs_count + len >= g.most.rhs_count) {
       g.fail("ctlark: grammar too large (productions)");
       return;
     }
     const int off = g.rhs_count;
-    for (int i = begin; i < part_count; ++i) {
-      g.rhs_pool[g.rhs_count] = parts[i].sym;
-      g.rhs_dropped[g.rhs_count++] = parts[i].dropped;
+    for (int i = begin; i < g.part_count; ++i) {
+      g.rhs_pool[g.rhs_count] = g.parts[i].sym;
+      g.rhs_dropped[g.rhs_count++] = g.parts[i].dropped;
     }
     g.rhs_pool[g.rhs_count++] = ~g.prod_count;
     g.prods[g.prod_count++] =
         cprod{lhs, off, len, alias_off, alias_len, nones, 0};
-    if (last_prod[lhs] == 0) {
+    if (g.last_prod[lhs] == 0) {
       g.syms[lhs].first_prod = g.prod_count;
     } else {
-      g.prods[last_prod[lhs] - 1].next = g.prod_count;
+      g.prods[g.last_prod[lhs] - 1].next = g.prod_count;
     }
-    last_prod[lhs] = g.prod_count;
+    g.last_prod[lhs] = g.prod_count;
   }
 
   constexpr int new_helper() noexcept {
@@ -209,15 +177,15 @@ private:
   /// ones, and there from the left to the right. So this lists them from the
   /// outside to the inside and from the right to the left, and then goes back.
   constexpr void name_patterns(int first, int end) noexcept {
-    part_count = 0;
+    g.part_count = 0;
     for (int i = end; i > first; --i) {
       add_part({g.alts[i - 1].root, g.alts[i - 1].alias_off >= 0});
     }
-    for (int i = 0; i < part_count && g.ok; ++i) {
-      list_inside(parts[i].sym, parts[i].dropped);
+    for (int i = 0; i < g.part_count && g.ok; ++i) {
+      list_inside(g.parts[i].sym, g.parts[i].dropped);
     }
-    for (int i = part_count; i > 0 && g.ok; --i) {
-      name_pattern(parts[i - 1].sym);
+    for (int i = g.part_count; i > 0 && g.ok; --i) {
+      name_pattern(g.parts[i - 1].sym);
     }
   }
 
@@ -232,17 +200,17 @@ private:
     if (n.kind == pk::str || n.kind == pk::rx) {
       return;
     }
-    int from = part_count;
+    int from = g.part_count;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
       const pk kind = g.nodes[c].kind;
       if (kind != pk::rref && kind != pk::tref && kind != pk::param) {
         add_part({c, n.kind != pk::alt});
       }
     }
-    for (int to = part_count - 1; from < to; ++from, --to) {
-      const cpart other = parts[from];
-      parts[from] = parts[to];
-      parts[to] = other;
+    for (int to = g.part_count - 1; from < to; ++from, --to) {
+      const cpart other = g.parts[from];
+      g.parts[from] = g.parts[to];
+      g.parts[to] = other;
     }
   }
 
@@ -263,7 +231,7 @@ private:
     if (!g.ok) {
       return;
     }
-    if (depth > lim::max_depth) {
+    if (depth > g.max_depth) {
       g.fail("ctlark: rule body too deeply nested");
       return;
     }
@@ -309,7 +277,7 @@ private:
     const bool can_be_empty =
         g.nodes[node].kind == pk::rep && g.nodes[node].a == 0;
     const int rule = new_helper();
-    const int begin = part_count;
+    const int begin = g.part_count;
     if (is_loop) {
       add_part({rule, false}); // read it once more
     }
@@ -319,7 +287,7 @@ private:
       if (is_loop && !can_be_empty) {
         add_prod(rule, begin + 1);
       }
-      part_count = begin;
+      g.part_count = begin;
     }
     if (can_be_empty) {
       const bool has_nones = (g.nodes[node].flags & leaves_none) != 0;
@@ -362,19 +330,19 @@ private:
   constexpr void lower_repeat(int node, int depth) noexcept {
     const int low = g.nodes[node].a;
     const int high = g.nodes[node].b;
-    const int begin = part_count;
+    const int begin = g.part_count;
     lower(g.nodes[node].child, depth + 1);
-    const int end = part_count;
+    const int end = g.part_count;
     int maybe = 0;
     if (high > low) {
       maybe = new_helper();
       add_prod(maybe, begin);
       add_prod(maybe, end);
     }
-    part_count = begin;
+    g.part_count = begin;
     for (int copy = 0; copy < low && g.ok; ++copy) {
       for (int i = begin; i < end; ++i) {
-        add_part(parts[i]);
+        add_part(g.parts[i]);
       }
     }
     for (int copy = low; copy < high && g.ok; ++copy) {

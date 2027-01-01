@@ -1,8 +1,7 @@
 #ifndef CTLARK__PROGRAM_MAKER__HPP
 #define CTLARK__PROGRAM_MAKER__HPP
 
-#include "ast.hpp"
-#include "grammar.hpp"
+#include "grammar_tables.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
@@ -58,11 +57,10 @@ constexpr piece one_of_two(piece one, const piece &other) noexcept {
   return one;
 }
 
-/// Tables is grammar_tables in compile.hpp.
-template <typename Tables> struct program_maker {
+struct program_maker {
   static constexpr int max_depth = 100;
 
-  Tables &g;
+  grammar_tables &g;
   int terminal = 0;
   int depth = 0;
   int loops = 0;            ///< those of the terminal without a limit
@@ -72,14 +70,36 @@ template <typename Tables> struct program_maker {
   int group_least[static_cast<std::size_t>(most_groups) + 1]{};
   int group_most[static_cast<std::size_t>(most_groups) + 1]{};
 
-  // The alternatives of all choices that are open.
-  int option_branch[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_least[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_most[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_value[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_count = 0;
+  /// Makes a program for each terminal that the rules or %ignore use.
+  constexpr void make() noexcept {
+    for (int i = 0; i < g.rhs_count && g.ok; ++i) {
+      if (g.rhs_pool[i] >= 0) {
+        make_once(g.rhs_pool[i]);
+      }
+    }
+    for (int i = 0; i < g.sym_count && g.ok; ++i) {
+      if (g.syms[i].ignored) {
+        make_once(i);
+        g.ignored[g.ignored_count++] = i;
+      }
+    }
+  }
 
-  constexpr void make(int symbol) noexcept {
+private:
+  constexpr void make_once(int symbol) noexcept {
+    csym &made = g.syms[symbol];
+    if (!made.terminal || made.program != none) {
+      return;
+    }
+    const cnode &all = g.nodes[g.unwrapped(made.pattern)];
+    if (all.kind == pk::str) {
+      made.lit_off = all.a;
+      made.lit_len = all.b;
+    }
+    make_program(symbol);
+  }
+
+  constexpr void make_program(int symbol) noexcept {
     terminal = symbol;
     loops = 0;
     groups = 0;
@@ -93,12 +113,11 @@ template <typename Tables> struct program_maker {
     g.syms[symbol].begins_beyond = all.begins_beyond;
   }
 
-private:
   // Parts
 
   constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
                          int modes = 0) noexcept {
-    if (g.code_count >= Tables::lim::code) {
+    if (g.code_count >= g.most.code_count) {
       g.fail("ctlark: the terminals are too large");
       return 0;
     }
@@ -256,62 +275,56 @@ private:
   /// has to be the longest, then the one with the longest regex.
   constexpr piece make_choice(int node, int modes) noexcept {
     const bool is_sorted = g.nodes[node].kind == pk::alt;
-    const int begin = option_count;
+    const int begin = g.option_count;
     piece all{};
     for (int child = g.nodes[node].child; child >= 0 && g.ok;
          child = g.nodes[child].sib) {
       const piece one = make_piece(child, modes);
-      all = option_count == begin ? one : one_of_two(all, one);
-      add_option(one, is_sorted ? begin : option_count);
+      all = g.option_count == begin ? one : one_of_two(all, one);
+      add_option(one, is_sorted ? begin : g.option_count);
     }
     const int self = add_part(op::either);
-    for (int i = begin; i < option_count; ++i) {
-      part &branch = g.code[option_branch[i]];
+    for (int i = begin; i < g.option_count; ++i) {
+      part &branch = g.code[g.options[i].branch];
       branch.a = self;
-      branch.next = i + 1 < option_count ? option_branch[i + 1] : ~self;
+      branch.next = i + 1 < g.option_count ? g.options[i + 1].branch : ~self;
     }
-    if (option_count > begin) {
-      g.code[self].first = option_branch[begin];
+    if (g.option_count > begin) {
+      g.code[self].first = g.options[begin].branch;
     }
     all.first = self;
     all.last = self;
-    all.regex += option_count - begin + 3; // for (?:|)
+    all.regex += g.option_count - begin + 3; // for (?:|)
     all.value = all.regex;
     all.flag_count = 0;
     all.is_open = false;
-    option_count = begin;
+    g.option_count = begin;
     return all;
   }
 
   /// Adds an alternative behind all from `begin` on that come before it.
   constexpr void add_option(const piece &one, int begin) noexcept {
     const int branch = enclose(one, op::branch);
-    if (option_count >= Tables::lim::alts) {
+    if (g.option_count >= g.most.option_count) {
       g.fail("ctlark: the terminals have too many alternatives");
       return;
     }
-    int at = option_count++;
-    for (; at > begin && comes_before(one, at - 1); --at) {
-      option_branch[at] = option_branch[at - 1];
-      option_least[at] = option_least[at - 1];
-      option_most[at] = option_most[at - 1];
-      option_value[at] = option_value[at - 1];
+    int at = g.option_count++;
+    for (; at > begin && comes_before(one, g.options[at - 1]); --at) {
+      g.options[at] = g.options[at - 1];
     }
-    option_branch[at] = branch;
-    option_least[at] = one.least;
-    option_most[at] = one.most;
-    option_value[at] = one.value;
+    g.options[at] = {branch, one.most, one.least, one.value};
   }
 
-  constexpr bool comes_before(const piece &one, int option) const noexcept {
-    if (one.most != option_most[option]) {
-      return one.most == none ||
-             (option_most[option] != none && one.most > option_most[option]);
+  static constexpr bool comes_before(const piece &one,
+                                     const coption &other) noexcept {
+    if (one.most != other.most) {
+      return one.most == none || (other.most != none && one.most > other.most);
     }
-    if (one.least != option_least[option]) {
-      return one.least > option_least[option];
+    if (one.least != other.least) {
+      return one.least > other.least;
     }
-    return one.value > option_value[option];
+    return one.value > other.value;
   }
 
   constexpr piece make_loop(int node, int modes) noexcept {
@@ -443,7 +456,7 @@ private:
   // Sets
 
   constexpr void begin_set() noexcept {
-    if (g.set_count >= Tables::lim::sets) {
+    if (g.set_count >= g.most.set_count) {
       g.fail("ctlark: the terminals have too many sets");
       g.set_count = 0;
     }
@@ -451,7 +464,7 @@ private:
   }
 
   constexpr void add_item(int low, int high) noexcept {
-    if (g.item_count >= Tables::lim::items) {
+    if (g.item_count >= g.most.item_count) {
       g.fail("ctlark: the sets of the terminals are too large");
       return;
     }
@@ -509,13 +522,21 @@ private:
 
   /// Four letters beyond ASCII are the same as some of ASCII but for the case.
   constexpr void fold_beyond_ascii(int self) noexcept {
-    for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
-      if (!g.view().names(self, letter, false)) {
-        continue;
+    for (int item = g.set_items[self]; item < g.item_count; ++item) {
+      for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
+        fold_if_in(self, item, letter);
       }
-      for (int i = next_case(letter); i != letter; i = next_case(i)) {
-        g.set_ascii[self].add(i, i);
-      }
+    }
+  }
+
+  /// A class has a low end below 0, and no other case.
+  constexpr void fold_if_in(int self, int item, int letter) noexcept {
+    const int low = g.item_low[item];
+    if (low < 0 || letter < low || letter > g.item_high[item]) {
+      return;
+    }
+    for (int i = next_case(letter); i != letter; i = next_case(i)) {
+      g.set_ascii[self].add(i, i);
     }
   }
 

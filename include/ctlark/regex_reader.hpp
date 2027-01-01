@@ -3,6 +3,7 @@
 
 #include "ast.hpp"
 #include "cursor.hpp"
+#include "grammar_tables.hpp"
 #include "program.hpp"
 
 // Reads a regex of a grammar into the nodes of ast.hpp. The syntax is that of
@@ -24,9 +25,8 @@ struct counts {
   int high;
 };
 
-/// Builder makes the nodes.
-template <typename Builder> struct regex_reader : cursor {
-  Builder &b;
+struct regex_reader : cursor {
+  grammar_tables &g;
   bool spaced = false; ///< flag x: white space and comments mean nothing
   int groups = 0;      ///< how many there are so far
   bool asks = false;   ///< whether something asks for a group
@@ -54,10 +54,10 @@ private:
   static constexpr const char *nothing_to_repeat =
       "there is nothing to repeat here";
 
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0,
+  constexpr int wrap(pk kind, int child, int a = 0, int b = 0,
                      int flags = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it, flags);
-    b.link(self, none, child);
+    const int self = g.add(kind, a, b, flags);
+    g.link(self, none, child);
     return self;
   }
 
@@ -66,20 +66,20 @@ private:
     if (peek() != '|') {
       return last;
     }
-    const int all = b.add(pk::either);
-    b.link(all, none, last);
+    const int all = g.add(pk::either);
+    g.link(all, none, last);
     while (ok() && take('|')) {
-      last = b.link(all, last, read_sequence());
+      last = g.link(all, last, read_sequence());
     }
     return all;
   }
 
   constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
+    const int self = g.add(pk::seq);
     int last = none;
     skip_nothing();
     while (ok() && !ended() && peek() != '|' && peek() != ')') {
-      last = b.link(self, last, read_quantified(read_atom()));
+      last = g.link(self, last, read_quantified(read_atom()));
       skip_nothing();
     }
     return self;
@@ -117,7 +117,7 @@ private:
     if (!ok() || !many.found) {
       return node;
     }
-    if (b.nodes[node].kind == pk::place) {
+    if (g.nodes[node].kind == pk::place) {
       fail(nothing_to_repeat, at - from);
     }
     const int how = take('?') ? lazy : take('+') ? possessive : 0;
@@ -171,7 +171,7 @@ private:
     case '(':
       return read_group();
     case '.':
-      return b.add(pk::dot);
+      return g.add(pk::dot);
     case '^':
       return add_place(op::line_begin);
     case '$':
@@ -192,11 +192,11 @@ private:
     default:
       break;
     }
-    return b.add(pk::chr, c.code);
+    return g.add(pk::chr, c.code);
   }
 
   constexpr int add_place(op which, int flags = 0) noexcept {
-    return b.add(pk::place, static_cast<int>(which), 0, flags);
+    return g.add(pk::place, static_cast<int>(which), 0, flags);
   }
 
   /// The class that the letter of an escape names, or 0.
@@ -224,7 +224,7 @@ private:
       return none;
     }
     ++at;
-    return b.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
+    return g.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
   }
 
   /// Reads what is behind a backslash.
@@ -252,7 +252,7 @@ private:
       ++at;
       return add_place(op::word_edge, negative);
     default:
-      return b.add(pk::chr, read_escaped());
+      return g.add(pk::chr, read_escaped());
     }
   }
 
@@ -301,7 +301,7 @@ private:
   constexpr int read_reference() noexcept {
     const auto is_octal = [](char c) { return c >= '0' && c <= '7'; };
     if (is_octal(peek()) && is_octal(peek(1)) && is_octal(peek(2))) {
-      return b.add(pk::chr, read_octal());
+      return g.add(pk::chr, read_octal());
     }
     const int from = at - 1;
     int number = peek() - '0';
@@ -322,20 +322,20 @@ private:
       fail("this group has not ended yet", at - from);
     }
     asks = true;
-    return b.add(pk::again, number);
+    return g.add(pk::again, number);
   }
 
   // Sets
 
   constexpr int read_set() noexcept {
     const int from = at - 1;
-    const int self = b.add(pk::set, 0, 0, take('^') ? negative : 0);
+    const int self = g.add(pk::set, 0, 0, take('^') ? negative : 0);
     int last = none;
     while (ok() && (last == none || !take(']'))) {
       if (ended()) {
         fail("this is never closed", at - from);
       }
-      last = b.link(self, last, read_range());
+      last = g.link(self, last, read_range());
     }
     return self;
   }
@@ -354,14 +354,14 @@ private:
     if (!ok()) {
       return low;
     }
-    cnode &all = b.nodes[low];
-    if (all.kind != pk::chr || b.nodes[high].kind != pk::chr) {
+    cnode &all = g.nodes[low];
+    if (all.kind != pk::chr || g.nodes[high].kind != pk::chr) {
       fail("a class can't be the end of a range", at - from);
-    } else if (all.a > b.nodes[high].a) {
+    } else if (all.a > g.nodes[high].a) {
       fail("this range ends before it begins", at - from);
     }
     all.kind = pk::range;
-    all.b = b.nodes[high].a;
+    all.b = g.nodes[high].a;
     return low;
   }
 
@@ -372,11 +372,11 @@ private:
     const character c = read_character(text, at);
     at += c.size;
     if (c.code != '\\') {
-      return b.add(pk::chr, c.code);
+      return g.add(pk::chr, c.code);
     }
     const int found = read_class();
     return found != none ? found
-                         : b.add(pk::chr, take('b') ? '\b' : read_escaped());
+                         : g.add(pk::chr, take('b') ? '\b' : read_escaped());
   }
 
   // What begins with a parenthesis
@@ -495,10 +495,10 @@ private:
     if (!enter()) {
       return 0;
     }
-    const int self = b.add(pk::test, number);
-    const int first = b.link(self, none, read_sequence());
+    const int self = g.add(pk::test, number);
+    const int first = g.link(self, none, read_sequence());
     if (take('|')) {
-      b.link(self, first, read_sequence());
+      g.link(self, first, read_sequence());
     }
     if (peek() == '|') {
       fail("a condition has only two branches");

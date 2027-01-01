@@ -149,37 +149,39 @@ struct grammar_view {
   }
 };
 
-/// The tables themselves, with as much room as Limits says.
-template <typename Limits> struct grammar_arrays {
-  using lim = Limits;
-
-  char pool[static_cast<std::size_t>(lim::pool)]{};
+/// How many elements the arrays of some tables have.
+struct table_counts {
   int pool_count = 0;
-  csym syms[static_cast<std::size_t>(lim::syms)]{};
   int sym_count = 0;
-  cprod prods[static_cast<std::size_t>(lim::prods)]{};
   int prod_count = 0;
-  // The symbols of each production, and ~production after the last one.
-  int rhs_pool[static_cast<std::size_t>(lim::rhs)]{};
-  bool rhs_dropped[static_cast<std::size_t>(lim::rhs)]{};
   int rhs_count = 0;
-  int ignored[static_cast<std::size_t>(lim::ignored)]{};
   int ignored_count = 0;
-
-  part code[static_cast<std::size_t>(lim::code)]{};
   int code_count = 0;
+  int set_count = 0;
+  int item_count = 0;
+};
+
+/// The tables themselves, with room for one element more than Limits::most
+/// says, because no array can be empty.
+template <typename Limits> struct grammar_arrays : table_counts {
+  char pool[Limits::most.pool_count + 1]{};
+  csym syms[Limits::most.sym_count + 1]{};
+  cprod prods[Limits::most.prod_count + 1]{};
+  // The symbols of each production, and ~production after the last one.
+  int rhs_pool[Limits::most.rhs_count + 1]{};
+  bool rhs_dropped[Limits::most.rhs_count + 1]{};
+  int ignored[Limits::most.ignored_count + 1]{};
+
+  part code[Limits::most.code_count + 1]{};
   // The characters of ASCII in each set, for which nothing else counts, and its
   // items for all the others.
-  ascii_set set_ascii[static_cast<std::size_t>(lim::sets)]{};
-  bool set_negative[static_cast<std::size_t>(lim::sets)]{};
-  int set_items[static_cast<std::size_t>(lim::sets) +
-                1]{}; ///< where they begin
-  int set_count = 0;
+  ascii_set set_ascii[Limits::most.set_count + 1]{};
+  bool set_negative[Limits::most.set_count + 1]{};
+  int set_items[Limits::most.set_count + 1]{}; ///< where they begin
   // An item has all characters from its low to its high one. When low is
   // negative, it is the class -low, and high says how.
-  int item_low[static_cast<std::size_t>(lim::items)]{};
-  int item_high[static_cast<std::size_t>(lim::items)]{};
-  int item_count = 0;
+  int item_low[Limits::most.item_count + 1]{};
+  int item_high[Limits::most.item_count + 1]{};
 
   constexpr grammar_view view() const noexcept {
     return {pool,     syms,        sym_count, prods,        prod_count,
@@ -189,16 +191,9 @@ template <typename Limits> struct grammar_arrays {
   }
 };
 
-/// As much room as the tables of a constant use. No array can be empty.
+/// As much room as the tables of a constant use.
 template <const auto &Made> struct exact_limits {
-  static constexpr int pool = Made.pool_count + 1;
-  static constexpr int syms = Made.sym_count + 1;
-  static constexpr int prods = Made.prod_count + 1;
-  static constexpr int rhs = Made.rhs_count + 1;
-  static constexpr int ignored = Made.ignored_count + 1;
-  static constexpr int code = Made.code_count + 1;
-  static constexpr int sets = Made.set_count + 1;
-  static constexpr int items = Made.item_count + 1;
+  static constexpr table_counts most = Made;
 };
 
 template <typename T>
@@ -213,17 +208,18 @@ constexpr int copy_all(const T *from, int count, T *to) noexcept {
 template <const auto &Made> constexpr auto exact_tables() noexcept {
   const auto from = Made; // GCC 9 would copy it for each element
   grammar_arrays<exact_limits<Made>> to{};
-  to.pool_count = copy_all(from.pool, from.pool_count, to.pool);
-  to.sym_count = copy_all(from.syms, from.sym_count, to.syms);
-  to.prod_count = copy_all(from.prods, from.prod_count, to.prods);
-  to.rhs_count = copy_all(from.rhs_pool, from.rhs_count, to.rhs_pool);
+  static_cast<table_counts &>(to) = from;
+  copy_all(from.pool, from.pool_count, to.pool);
+  copy_all(from.syms, from.sym_count, to.syms);
+  copy_all(from.prods, from.prod_count, to.prods);
+  copy_all(from.rhs_pool, from.rhs_count, to.rhs_pool);
   copy_all(from.rhs_dropped, from.rhs_count, to.rhs_dropped);
-  to.ignored_count = copy_all(from.ignored, from.ignored_count, to.ignored);
-  to.code_count = copy_all(from.code, from.code_count, to.code);
-  to.set_count = copy_all(from.set_ascii, from.set_count, to.set_ascii);
+  copy_all(from.ignored, from.ignored_count, to.ignored);
+  copy_all(from.code, from.code_count, to.code);
+  copy_all(from.set_ascii, from.set_count, to.set_ascii);
   copy_all(from.set_negative, from.set_count, to.set_negative);
   copy_all(from.set_items, from.set_count + 1, to.set_items);
-  to.item_count = copy_all(from.item_low, from.item_count, to.item_low);
+  copy_all(from.item_low, from.item_count, to.item_low);
   copy_all(from.item_high, from.item_count, to.item_high);
   return to;
 }
