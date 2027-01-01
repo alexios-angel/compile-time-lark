@@ -58,23 +58,35 @@ struct char_classes {
     bool any_case = false;
     for (int i = 0; i < g.code_count; ++i) {
       const part &me = g.code[i];
-      if (me.kind == op::text) {
-        split_by_text(me);
-      } else if (me.kind == op::one_of) {
+      if (me.kind == op::one_of) {
         split(g.set_ascii[me.a]);
         any_case = any_case || me.has(folds);
         beyond(me.a, me.has(folds));
+      } else if (me.kind == op::text && me.has(folds)) {
+        split_by_text(me);
       }
     }
     for (int letter = 'a'; any_case && letter <= 'z'; ++letter) {
       name_relatives(letter);
     }
-    number_them();
+    number_ascii();
+    for (int i = 0; i < g.code_count && !overflow; ++i) {
+      if (g.code[i].kind == op::text && !g.code[i].has(folds)) {
+        take_out_letters(g.code[i]);
+      }
+    }
+    wide.first_named = count;
+    count += wide.named_count + (1 << wide.set_count);
+    overflow = overflow || count > most_classes;
   }
 
   /// The classes of a character in a text.
   constexpr class_set of_letter(int code, const part &me) const noexcept {
     class_set found{};
+    if (code < 0x80 && !me.has(folds)) {
+      found.add(of_ascii[code]);
+      return found;
+    }
     int other = code;
     do {
       if (!is_apart(me, code, other)) {
@@ -87,8 +99,9 @@ struct char_classes {
 
   constexpr class_set of_set(int set, bool any_case) noexcept {
     class_set found{};
+    const ascii_set &all = g.set_ascii[set];
     for (int i = 1; i < wide.first_named; ++i) {
-      if (g.set_ascii[set].has(ascii[i].first())) {
+      if (((ascii[i].low & all.low) | (ascii[i].high & all.high)) != 0) {
         found.add(i);
       }
     }
@@ -114,14 +127,52 @@ private:
   /// all of them.
   constexpr void split(const ascii_set &by) noexcept {
     for (int i = count - 1; i > 0 && !overflow; --i) {
-      ascii_set inside = ascii[i];
-      inside.keep(by);
-      ascii_set outside = ascii[i];
-      outside.remove(by);
-      if (!inside.is_empty() && !outside.is_empty()) {
-        overflow = count == most_classes;
-        ascii[i] = outside;
-        ascii[overflow ? i : count++] = inside;
+      const ascii_set &all = ascii[i];
+      const ascii_set inside{all.low & by.low, all.high & by.high};
+      if ((inside.low | inside.high) != 0 &&
+          (inside.low != all.low || inside.high != all.high)) {
+        take_out(inside, i);
+      }
+    }
+  }
+  /// Gives some characters of a class one of their own.
+  constexpr void take_out(const ascii_set &some, int from) noexcept {
+    if (count == most_classes) {
+      overflow = true;
+      return;
+    }
+    ascii[from].remove(some);
+    ascii[count++] = some;
+  }
+
+  constexpr void number_ascii() noexcept {
+    for (int i = 1; i < count; ++i) {
+      number(ascii[i].low, 0, i);
+      number(ascii[i].high, 64, i);
+    }
+  }
+  constexpr void number(std::uint64_t bits, int first, int as) noexcept {
+    for (; bits != 0; bits &= bits - 1) {
+      of_ascii[first + lowest_bit(bits)] = static_cast<unsigned char>(as);
+    }
+  }
+
+  /// Gives each letter of a text a class of its own.
+  constexpr void take_out_letters(const part &me) noexcept {
+    const std::string_view text = g.pool_view(me.a, me.b);
+    for (int at = 0; at < me.b;) {
+      const character one = read_character(text, at);
+      at += one.size;
+      if (one.code >= 0x80) {
+        name(one.code);
+        continue;
+      }
+      ascii_set alone{};
+      alone.add(one.code);
+      const int from = of_ascii[one.code];
+      if (!ascii[from].is_same(alone)) {
+        of_ascii[one.code] = static_cast<unsigned char>(count);
+        take_out(alone, from);
       }
     }
   }
@@ -172,19 +223,6 @@ private:
          other = next_case(other)) {
       if (other >= 0x80) {
         name(other);
-      }
-    }
-  }
-
-  constexpr void number_them() noexcept {
-    wide.first_named = count;
-    count += wide.named_count + (1 << wide.set_count);
-    overflow = overflow || count > most_classes;
-    for (int i = 1; i < wide.first_named; ++i) {
-      for (ascii_set left = ascii[i]; !left.is_empty();) {
-        const int code = left.first();
-        of_ascii[code] = static_cast<unsigned char>(i);
-        left.take(code);
       }
     }
   }
