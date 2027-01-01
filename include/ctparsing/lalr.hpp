@@ -2,6 +2,7 @@
 #define CTPARSING__LALR__HPP
 
 #include "lr_rules.hpp"
+#include "run_once.hpp"
 #include "unique_rows.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstdint>
@@ -21,6 +22,7 @@
 // need none of that. In some grammars a state can't tell from the next token
 // what to do. That choice then stays open.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// Reads a symbol, and goes from a state to another one.
@@ -479,5 +481,6 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

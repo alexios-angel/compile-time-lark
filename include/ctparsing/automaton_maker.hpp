@@ -5,6 +5,7 @@
 #include "dfa.hpp"
 #include "lalr.hpp"
 #include "lr_rules.hpp"
+#include "run_once.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 // Makes the tables of the fast parser (automaton.hpp) for a start rule of a
 // grammar. Some grammars have none, because a terminal needs more than states.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// How many elements the arrays of these tables have.
@@ -325,5 +327,6 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

@@ -4521,10 +4521,35 @@ struct numbered_name {
 #ifndef CTPARSING__UNIQUE_ROWS__HPP
 #define CTPARSING__UNIQUE_ROWS__HPP
 
+#ifndef CTPARSING__RUN_ONCE__HPP
+#define CTPARSING__RUN_ONCE__HPP
+
+// For functions that run once in a program, or only while it compiles. The
+// makers of the fast parser's tables take about a millisecond. To make them
+// faster, compilers took half a second, in each file that reads a text.
+
+#if defined(__clang__)
+#define CTPARSING_RUN_ONCE_BEGIN _Pragma("clang optimize off")
+#define CTPARSING_RUN_ONCE_END _Pragma("clang optimize on")
+#elif defined(__GNUC__)
+#define CTPARSING_RUN_ONCE_BEGIN                                               \
+  _Pragma("GCC push_options") _Pragma("GCC optimize(\"O0\")")
+#define CTPARSING_RUN_ONCE_END _Pragma("GCC pop_options")
+#elif defined(_MSC_VER)
+#define CTPARSING_RUN_ONCE_BEGIN __pragma(optimize("", off))
+#define CTPARSING_RUN_ONCE_END __pragma(optimize("", on))
+#else
+#define CTPARSING_RUN_ONCE_BEGIN
+#define CTPARSING_RUN_ONCE_END
+#endif
+
+#endif
+
 // Rows of numbers, each of which is there only once. The states of the parser
 // and of the lexer are made with it: a state is all that can go on after the
 // same symbols, and two with the same row are the same state.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// The memory of the rows, which belongs to somebody else.
@@ -4605,6 +4630,7 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING_IN_A_MODULE
@@ -9705,6 +9731,7 @@ struct wide_classes {
   }
 };
 
+CTPARSING_RUN_ONCE_BEGIN
 struct char_classes {
   const grammar_view &g;
   int count = 2;
@@ -9941,6 +9968,7 @@ private:
            g.set_negative[one] == g.set_negative[other];
   }
 };
+CTPARSING_RUN_ONCE_END
 
 } // namespace ctparsing::detail
 
@@ -9957,6 +9985,7 @@ private:
 // productions of the rule around it, one of them without the optional part, as
 // in lark. Only loops stay rules of their own, and read at least one round.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// A production of these rules. Its symbols lie side by side, and behind the
@@ -10241,6 +10270,7 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING_IN_A_MODULE
@@ -10343,6 +10373,7 @@ struct automaton_view {
 // Some programs ask for more than a state can know, for instance what comes
 // next or what a group has taken. Those terminals stay with the machine.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// Where a program takes a character.
@@ -10976,6 +11007,7 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING__LALR__HPP
@@ -10999,6 +11031,7 @@ private:
 // need none of that. In some grammars a state can't tell from the next token
 // what to do. That choice then stays open.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// Reads a symbol, and goes from a state to another one.
@@ -11457,6 +11490,7 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING_IN_A_MODULE
@@ -11467,6 +11501,7 @@ private:
 // Makes the tables of the fast parser (automaton.hpp) for a start rule of a
 // grammar. Some grammars have none, because a terminal needs more than states.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// How many elements the arrays of these tables have.
@@ -11779,6 +11814,7 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING_IN_A_MODULE
@@ -11792,6 +11828,7 @@ private:
 // would. So the first try gets what is usual, and the next one four times as
 // much.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// The sizes of the memory for making tables.
@@ -12096,6 +12133,7 @@ template <typename Grammar, int Start> struct automaton_def {
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif
 #ifndef CTPARSING_IN_A_MODULE
@@ -12128,6 +12166,7 @@ template <typename Grammar, int Start> constexpr bool is_late() noexcept {
   }
 }
 
+CTPARSING_RUN_ONCE_BEGIN
 /// The tables of a grammar on the heap.
 class heap_automaton {
 public:
@@ -12194,6 +12233,7 @@ const automaton_view *make_late_tables() {
   }
   return nullptr;
 }
+CTPARSING_RUN_ONCE_END
 
 /// The tables of a grammar for its usual start rule, or nullptr.
 template <typename Grammar, int Start> const automaton_view *find_tables() {

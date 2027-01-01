@@ -1,10 +1,13 @@
 #ifndef CTPARSING__UNIQUE_ROWS__HPP
 #define CTPARSING__UNIQUE_ROWS__HPP
 
+#include "run_once.hpp"
+
 // Rows of numbers, each of which is there only once. The states of the parser
 // and of the lexer are made with it: a state is all that can go on after the
 // same symbols, and two with the same row are the same state.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// The memory of the rows, which belongs to somebody else.
@@ -85,5 +88,6 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

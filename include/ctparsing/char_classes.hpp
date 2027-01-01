@@ -2,6 +2,7 @@
 #define CTPARSING__CHAR_CLASSES__HPP
 
 #include "grammar.hpp"
+#include "run_once.hpp"
 
 // The states of the lexer (dfa.hpp) know no characters, but only classes: all
 // characters that no terminal tells apart are the same to them.
@@ -46,6 +47,7 @@ struct wide_classes {
   }
 };
 
+CTPARSING_RUN_ONCE_BEGIN
 struct char_classes {
   const grammar_view &g;
   int count = 2;
@@ -282,6 +284,7 @@ private:
            g.set_negative[one] == g.set_negative[other];
   }
 };
+CTPARSING_RUN_ONCE_END
 
 } // namespace ctparsing::detail
 

@@ -2,6 +2,7 @@
 #define CTPARSING__LR_RULES__HPP
 
 #include "grammar.hpp"
+#include "run_once.hpp"
 
 // The rules of a grammar for a parser that looks only one token ahead.
 //
@@ -11,6 +12,7 @@
 // productions of the rule around it, one of them without the optional part, as
 // in lark. Only loops stay rules of their own, and read at least one round.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// A production of these rules. Its symbols lie side by side, and behind the
@@ -295,5 +297,6 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

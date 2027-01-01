@@ -2,6 +2,7 @@
 #define CTPARSING__DFA__HPP
 
 #include "automaton.hpp"
+#include "run_once.hpp"
 #include "unique_rows.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstdint>
@@ -20,6 +21,7 @@
 // Some programs ask for more than a state can know, for instance what comes
 // next or what a group has taken. Those terminals stay with the machine.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// Where a program takes a character.
@@ -653,5 +655,6 @@ private:
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

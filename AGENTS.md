@@ -44,7 +44,8 @@
   makes the states of a parser from them, and `dfa.hpp` those of a lexer, which knows characters only
   as the classes of `char_classes.hpp`. `automaton_memory.hpp` has the memory for all of it, and
   `late_automaton.hpp` decides who makes the tables: the compiler for a small grammar, and the program
-  for a large one.
+  for a large one. In the program they are made once, so `run_once.hpp` keeps compilers from making
+  that faster, which would take them longer than it ever takes.
 - `include/ctparsing/shift_reduce.hpp` is the fast parser that reads a text with these tables, if the
   program runs. Where it makes a tree, that is the one of Earley's parser. `tests/automaton.cpp`
   compares both, and with `--gtest_random_seed=1` and so on it makes up other grammars.

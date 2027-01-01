@@ -2,6 +2,7 @@
 #define CTPARSING__AUTOMATON_MEMORY__HPP
 
 #include "automaton_maker.hpp"
+#include "run_once.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 // would. So the first try gets what is usual, and the next one four times as
 // much.
 
+CTPARSING_RUN_ONCE_BEGIN
 namespace ctparsing::detail {
 
 /// The sizes of the memory for making tables.
@@ -317,5 +319,6 @@ template <typename Grammar, int Start> struct automaton_def {
 };
 
 } // namespace ctparsing::detail
+CTPARSING_RUN_ONCE_END
 
 #endif

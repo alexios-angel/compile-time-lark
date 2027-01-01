@@ -3,6 +3,7 @@
 
 #include "automaton_memory.hpp"
 #include "heap_array.hpp"
+#include "run_once.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,7 @@ template <typename Grammar, int Start> constexpr bool is_late() noexcept {
   }
 }
 
+CTPARSING_RUN_ONCE_BEGIN
 /// The tables of a grammar on the heap.
 class heap_automaton {
 public:
@@ -99,6 +101,7 @@ const automaton_view *make_late_tables() {
   }
   return nullptr;
 }
+CTPARSING_RUN_ONCE_END
 
 /// The tables of a grammar for its usual start rule, or nullptr.
 template <typename Grammar, int Start> const automaton_view *find_tables() {
