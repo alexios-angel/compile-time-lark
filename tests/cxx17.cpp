@@ -58,6 +58,28 @@ static constexpr auto lex_input = ctll::fixed_string{"Hello, W0rld?"};
 constexpr auto lex_err = ctlark::error_info<hello_grammar, lex_input>();
 CHECK(lex_err.kind == ctlark::error_kind::lex);
 CHECK(lex_err.position == 12 && lex_err.line == 1 && lex_err.column == 13);
+
+// A column is a character, however many bytes that has, and the caret is below
+// the right one.
+static constexpr ctll::fixed_string accents =
+    "start: /\\w+/ \",\"\n%ignore \" \"";
+static constexpr ctll::fixed_string crepes = " cr\303\252pes?";
+constexpr auto crepes_err = ctlark::error_info<accents, crepes>();
+CHECK(crepes_err.position == 8 && crepes_err.column == 8);
+CHECK(ctlark::error_message<accents, crepes>() ==
+      std::string_view{"ctlark: lexical error at line 1, column 8: no expected "
+                       "terminal matches\n"
+                       "   cr\303\252pes?\n"
+                       "         ^\n"
+                       "expected: ','"});
+// A long line is cut between two characters.
+static constexpr ctll::fixed_string long_line =
+    "\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251"
+    "\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251"
+    "\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251"
+    "\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251a?";
+constexpr auto cut = ctlark::error_message<accents, long_line>();
+CHECK(cut.find("\n  \303\251") == 72 && cut.find("^") - cut.find("?") == 34);
 CHECK(lex_err.expected_count == 1 &&
       lex_err.expected[0] == std::string_view{"!"});
 CHECK(ctlark::error_message<hello_grammar, lex_input>() ==

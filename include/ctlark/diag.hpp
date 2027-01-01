@@ -4,6 +4,7 @@
 #include "../ctll/utilities.hpp"
 #include "earley.hpp"
 #include "output.hpp"
+#include "position.hpp"
 #include "tree.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -56,31 +57,6 @@ CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
   return "unknown";
 }
 
-// a byte offset resolved to 1-based line and column
-CTLL_EXPORT struct source_position {
-  std::size_t offset = 0;
-  std::size_t line = 1;
-  std::size_t column = 1;
-};
-
-CTLL_EXPORT constexpr source_position locate(std::string_view text,
-                                             std::size_t offset) noexcept {
-  source_position p{};
-  if (offset > text.size()) {
-    offset = text.size();
-  }
-  p.offset = offset;
-  for (std::size_t i = 0; i < offset; ++i) {
-    if (text[i] == '\n') {
-      ++p.line;
-      p.column = 1;
-    } else {
-      ++p.column;
-    }
-  }
-  return p;
-}
-
 // everything a failed parse knows, as one value. For bad_grammar_text
 // the position refers to the GRAMMAR text; for input failures (lex,
 // parse, overflow) it refers to the input. expected[] holds the
@@ -131,13 +107,22 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   while (le < text.size() && text[le] != '\n') {
     ++le;
   }
+  const auto is_inside = [text](std::size_t at) noexcept { // a character
+    return at < text.size() && !begins_character(text[at]);
+  };
   std::size_t ws = ls;
   if (pos - ws > snippet_caret_max) {
     ws = pos - snippet_caret_max;
+    while (ws < pos && is_inside(ws)) {
+      ++ws;
+    }
   }
   std::size_t we = le;
   if (we - ws > snippet_width) {
     we = ws + snippet_width;
+    while (is_inside(we)) {
+      ++we;
+    }
   }
   s.put("\n  ");
   for (std::size_t i = ws; i < we; ++i) {
@@ -146,7 +131,7 @@ constexpr void render_snippet(Sink &s, std::string_view text,
   }
   s.put("\n  ");
   for (std::size_t i = ws; i < pos; ++i) {
-    s.put(" ");
+    s.put(is_inside(i) ? "" : " ");
   }
   s.put("^");
 }
