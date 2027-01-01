@@ -2,6 +2,7 @@
 """Writes ctlark.hpp, and all that it includes, into one file of single-header/.
 
 With --check it writes nothing, and fails if a file there isn't what it would write."""
+
 import argparse
 import re
 import sys

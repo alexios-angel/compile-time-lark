@@ -1,4 +1,5 @@
 # Written by others, or by a program.
 include/ctll/*
 single-header/*
-tests/lark.cpp
+tests/terminals.cpp
+include/ctlark/unicode_tables.hpp

@@ -101,13 +101,15 @@ struct parse_def {
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr bool grammar_valid = detail::grammar_def<grammar>::tables.ok;
 
-// a static description of what is wrong with the grammar ("" when ok)
+/// What is wrong with a grammar and, when its text can't be read, where. Empty
+/// when nothing is.
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
 constexpr std::string_view grammar_error() noexcept {
   if constexpr (detail::grammar_def<grammar>::tables.ok) {
     return std::string_view{};
-  } else {
-    return detail::grammar_def<grammar>::tables.error_view();
+  } else { // so nothing gets parsed here
+    return detail::message_storage<detail::parse_def<
+        grammar, default_start_rule, default_start_rule>>::view;
   }
 }
 

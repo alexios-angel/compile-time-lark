@@ -23,6 +23,18 @@ repos:
         entry: uvx clang-format@23.1.8 --dry-run --Werror
         language: system
         types: [c++]
+      - id: lark
+        name: answers of Python's lark up to date
+        entry: tools/ask_lark.py --check
+        language: system
+        files: ^(tests/(lark|terminals)\.|tools/ask_lark)
+        pass_filenames: false
+      - id: unicode
+        name: tables of Unicode up to date
+        entry: tools/unicode_tables.py --check
+        language: system
+        files: unicode
+        pass_filenames: false
       - id: single-header
         name: single header up to date
         entry: tools/single_header.py --check

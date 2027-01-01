@@ -626,10 +626,11 @@ CHECK(ctlark::error_message<other_start_g, "x">() ==
       "ctlark: the start rule 'start' is not defined in the grammar");
 
 // grammar_error_info gives the line and column IN THE GRAMMAR TEXT for
-// Lark syntax errors (bad_string is `start: "a` with no closing quote)
+// Lark syntax errors (bad_string is `start: "a`, whose quotation mark is
+// never closed)
 constexpr auto gtxt_err = ctlark::grammar_error_info<bad_string>();
 CHECK(gtxt_err.kind == ctlark::error_kind::bad_grammar_text);
-CHECK(gtxt_err.position == 9 && gtxt_err.line == 1 && gtxt_err.column == 10);
+CHECK(gtxt_err.position == 7 && gtxt_err.line == 1 && gtxt_err.column == 8);
 CHECK(ctlark::grammar_error_info<bad_undefined>().kind ==
       ctlark::error_kind::bad_grammar);
 CHECK(ctlark::grammar_error_info<hello_grammar>().ok());

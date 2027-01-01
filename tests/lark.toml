@@ -1,0 +1,176 @@
+# Questions for Python's lark. tools/ask_lark.py asks them, and writes the answers to tests/terminals.cpp.
+
+# How much of each text does each terminal match? "at" is where the match begins, or else it is the begin of the text.
+
+[[terminals]]
+about = "letters and escapes"
+define = [
+  '''/abc/''', '''/a\.b/''', '''/a.b/''', '''/\x61\u0062\U00000063/''', '''/a\/b/''', '''/a\"b/''', '''/a"b/''', '''/a\\b/''', '''/a\nb/''', '''/a\x5cnb/''',
+  '''/a\tb/''', '''/a\-\_\%b/''', '''/a\101/''', '''/a\07/''', '''/a\v\a/''', '''/a#b/''', '''/é€😀/''', '''/a(?#nothing)b/''']
+texts = ["", "abc", "abcabc", "a.b", "axb", "a/b", "a\"b", "a\\b", "a\nb", "a\tb", "a-_%b", "aA", "a\u0007", "a\u000B\u0007", "a#b", "é€😀", "aéb", "a😀b", "ab"]
+
+[[terminals]]
+about = "sets of characters"
+define = [
+  '''/[abc]/''', '''/[^abc]/''', '''/[a-c]/''', '''/[^a-c]/''', '''/[]a]/''', '''/[^]a]/''', '''/[a-]/''', '''/[-a]/''', '''/[\w-]/''', '''/[\]\\]/''', '''/[\b]/''',
+  '''/[\d\s]/''', '''/[^\W]/''', '''/[^\d\W]/''', '''/[à-ü]/''', '''/[\x5ea]/''', '''/[\x5e-a]/''', '''/[a^]/''', '''/[+*?.(){}|$]/''', '''/[a-cx-z1]/''', '''/[\n\t]/''', '''/[😀-😂]/''']
+texts = ["", "a", "b", "z", "A", "]", "-", "^", "\\", "\b", "5", " ", "_", "é", "Z", "\n", "😁", "x", "+", "$", "|"]
+
+[[terminals]]
+about = "classes of characters"
+define = [
+  '''/\w/''', '''/\W/''', '''/\d/''', '''/\D/''', '''/\s/''', '''/\S/''', '''/./''', '''/./s''', '''/(?a:\w)/''', '''/(?a:\W)/''', '''/(?a:\d)/''', '''/(?a:\s)/''', '''/(?a:\S)/''',
+  '''/(?a:[^\w])/''', '''/(?a:(?u:\w))/''', '''/(?s:.)/''', '''/(?-s:.)/s''']
+texts = ["", "a", "_", "5", " ", "\n", "\r", "\u000B", "\u001C", "\u0085", "\u00A0", "\u2003", "é", "ß", "Σ", "٣", "²", "漢", "€", "😀", "\u0301"]
+
+[[terminals]]
+about = "loops take as much as they can, or as little as they can, or give nothing back"
+define = [
+  '''/xa*/''', '''/xa*?/''', '''/xa*+/''', '''/xa*a/''', '''/xa*?a/''', '''/xa*+a/''', '''/xa+b/''', '''/xa+?b/''', '''/xa++b/''', '''/xa?a/''', '''/xa??a/''', '''/xa?+a/''',
+  '''/x.*a/''', '''/x.*?a/''', '''/x.*+a/''', '''/x(?:ab)*/''', '''/x(?:ab)*?a/''', '''/x(?:a|b)*+b/''', '''/x(?:a*)*b/''', '''/x(?:a*?)*?b/''', '''/x(?:a?b?)*/''']
+texts = ["", "x", "xa", "xaa", "xaaab", "xab", "xabab", "xababa", "xb", "xba", "xcab", "xcacaa", "xa\na", "ax"]
+
+[[terminals]]
+about = "loops with a number of rounds, and braces that are only text"
+define = [
+  '''/a{2}/''', '''/a{2,}/''', '''/a{,2}b/''', '''/a{2,3}/''', '''/a{2,3}?/''', '''/a{2,3}+a/''', '''/a{2}?/''', '''/(?:ab){2}/''', '''/(?:ab?){2,3}?a/''', '''/a{,}b/''', '''/a{}/''',
+  '''/a{b}/''', '''/a{2/''', '''/a{2,3/''', '''/a{0}b/''', '''/a{1}/x''', '''/(?:a{2}){2}/''', '''/[ab]{3}/''', '''/(?:a{0,2}b){2}/''', '''/a{2,}aab/''', '''/a{2,3}?ab/''']
+texts = ["", "a", "aa", "aaa", "aaaa", "aaaaa", "b", "ab", "aab", "aaab", "abab", "ababab", "abaab", "a{}", "a{b}", "a{2", "a{2,3", "bb", "bbb"]
+
+[[terminals]]
+about = "loops in loops: where one has failed, it may match another time"
+define = [
+  '''/(?:(?:aaa|a)b*){3,}c/''', '''/(?:(?:a|b|ab)d*){1,2}c/''', '''/(?:(?=(?:(?:|b)a*)*c)a)+/''', '''/(?:(?<=(?:\b|)*a)b|a)+/''', '''/(?:x|[ab]*c|bba{1,2}aab)/''']
+texts = ["bbaaab", "aaac", "aac", "aaabc", "abac", "aabc", "abab"]
+
+[[terminals]]
+about = "a round that takes nothing is the last one, once there are enough"
+define = [
+  '''/(?:(?(1)b|()))*c/''', '''/(?:(?(1)b|())){0,3}c/''', '''/(?:(?(1)b|())){0,3}?c/''', '''/(?:(?(1)b|())){2,3}c/''', '''/(?:(?(1)b|())){2,3}?c/''', '''/(?:(?(1)b|())){2}c/''', '''/(?:(?(1)b|(?(2)()|()))){2,3}c/''', '''/(?:(?(1)b|(?(2)()|()))){2,3}?c/''', '''/(?:(?(1)b|(?(2)()|()))){2,}c/''',
+  '''/(?:(?(1)b|()))*+c/''', '''/(?:(?(1)b|())){0,3}+c/''', '''/(?:(?(1)b|())){2,3}+c/''', '''/(?:(?(1)b|(?(2)()|()))){2,3}+c/''', '''/(?:a|){3}b/''', '''/(?:|a){3}b/''', '''/(?:|a)*b/''', '''/(?:|a)*?b/''']
+texts = ["c", "bc", "bbc", "bbbc", "b", "ab", "aab", "aaab", "aaaab"]
+
+[[terminals]]
+about = "the first alternative that leads to a match counts"
+define = [
+  '''/a|ab/''', '''/ab|a/''', '''/(?:a|ab)(?:c|bcd)/''', '''/(?:a|b)*c/''', '''/(?:a|)b/''', '''/(?:|a)b/''', '''/a(?:b||c)d?/''', '''/a(?:b|c|)d/''', '''/(?:a|ab|abc)$/''', '''/(?:aa|a)a/''',
+  '''/(?:(?:a|b)(?:c|d)|ae)f?/''', '''/a(?:b(?:c(?:d|e)|f)|g)/''']
+texts = ["a", "ab", "abc", "abcd", "ac", "b", "aab", "abab", "ababc", "d", "ad", "acd", "aa", "aaa", "bcf", "ae", "aef", "bd", "abce", "abf", "ag", "abg"]
+
+[[terminals]]
+about = "groups, and what asks for them"
+define = [
+  '''/(a|b)\1/''', '''/(?P<q>['"]).*?(?P=q)/''', '''/(a)?(?(1)b|c)/''', '''/(a)?(?(1)b)c/''', '''/(?P<n>a)?(?(n)b|c)/''', '''/(?:(a)|b)\1/''', '''/(a*)b\1/''', '''/(a+?)\1b/''', '''/(?:(a|b)\1)+/''',
+  '''/((a)(b))\3\2\1/''', '''/(a)\1/i''', '''/(ab|a)(b?)\1/''', '''/(?:(a)|b)*\1/''', '''/(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)\11/''', '''/(a)(?=(b))\2\1/''',
+  '''/(?:(?>(?P<q>[ab]))(?!$))+(?P=q)/''', '''/(?:b(?!(?P<r>.)c)|b)(?(r)x|d)/''', '''/(?:(?P<a>a)|b)+(?(a)c|d)/''']
+texts = ["bdc", "bbd", "bac", "aa", "ab", "bb", "c", "b", "ac", "bc", "abc", "aab", "aabaa", "aabab", "'x'y'", "'x\"'", "\"\"", "aabb", "aabbc", "abbaab", "aA", "Aa", "aba", "ababa", "abab", "ba", "aba", "abcdefghijkk", "abcdefghijkl", "aaaab"]
+
+[[terminals]]
+about = "begins and ends of texts, lines and words"
+define = [
+  '''/^a/''', '''/\Aa/''', '''/a$/''', '''/a\Z/''', '''/a$/m''', '''/a\b/''', '''/a\B/''', '''/\ba/''', '''/\Ba/''', '''/a$\n/''', '''/a$\nb/m''', '''/a\n^b/''', '''/a\n^b/m''', '''/(?a:é\b)/''', '''/é\b/''', '''/a\b\b\b/''']
+texts = ["a", "a\n", "a\n\n", "a\nb", "ab", "a b", "a_", "a.", "aé", "é", "éa", "é1", "a\r"]
+
+[[terminals]]
+about = "begins of texts, lines and words, seen from the middle"
+at = 1
+define = ['''/^b/''', '''/\Ab/''', '''/^b/m''', '''/\bb/''', '''/\Bb/''', '''/(?<=a)b/''', '''/(?<!a)b/''', '''/(?<=^a)b/''', '''/(?<=\Ba)b/''', '''/(?<=aa)b/''', '''/(?<!aa)b/''', '''/(?<=[^a])b/''', '''/(?<!.)b/''', '''/(?<=a|b)b/''']
+texts = ["ab", "\nb", " b", "bb", ".b", "ac", "a"]
+
+[[terminals]]
+about = "looks at what comes before and behind"
+define = [
+  '''/a(?=b)/''', '''/a(?!b)/''', '''/a(?=b)b/''', '''/a(?=b)c/''', '''/(?=ab)a/''', '''/(?!ab)a/''', '''/a(?=b(?!c))/''', '''/a(?!b(?!c))/''', '''/(?:a(?=.*c)|a.)/''', '''/ab(?<=b)/''', '''/ab(?<=ab)/''',
+  '''/ab(?<!b)/''', '''/ab(?<!a)/''', '''/.(?<=é)/''', '''/..(?<=é.)/''', '''/a(?=(b))\1/''', '''/(?:a(?!b)|b)+/''', '''/"(?:(?!").)*"/''', '''/a(?=)/''', '''/a(?!)/''']
+texts = ["a", "ab", "abc", "abd", "ac", "acb", "é", "éa", "ba", "bab", "\"x\"y\"", "\"\"", "bba", "b"]
+
+[[terminals]]
+about = "parts that match only in the first way that they can"
+define = ['''/(?>a+)a/''', '''/(?>a+)b/''', '''/(?>a|ab)c/''', '''/(?:a|ab)c/''', '''/(?>ab|a)c/''', '''/(?>(?:a|ab)(?:c|bc))d/''', '''/(?>a*?)b/''', '''/(?:(?>a+)b)+/''', '''/(?>a(?=(b))).\1?/''']
+texts = ["a", "aa", "aab", "ab", "ac", "abc", "acd", "abcd", "aabab", "b", "abb"]
+
+[[terminals]]
+about = "upper and lower case"
+define = [
+  '''/k/i''', '''/\u212A/i''', '''/[a-z]+/i''', '''/[^k]/i''', '''/ß/i''', '''/σ/i''', '''/[α-ω]+/i''', '''/İ/i''', '''/i/i''', '''/ſ/i''', '''/[r-t]/i''', '''/(?i:a)b/''', '''/a(?-i:b)/i''', '''/ÀÉ/i''', '''/[À-É]/i''',
+  '''/(?i:[k])(?i:\w)/''', '''/(?a:\w)/i''', '''/𐐀/i''', '''/\w/i''', '''/[\wι]/i''', '''/[^\wι]/i''', '''/[ſ]/i''', '''/[\u212A]/i''', '''/[ı-ĳ]/i''', '''/[^\u212Aſ]/i''']
+texts = ["\u0345", "ι", "\u1FBE", "k", "K", "\u212A", "s", "S", "ſ", "ß", "ẞ", "σ", "ς", "Σ", "ΑΒΓ", "i", "I", "İ", "ı", "ab", "Ab", "aB", "AB", "àé", "ÀÉ", "é", "kK", "𐐨", "𐐀", "T"]
+
+[[terminals]]
+about = "upper and lower case of ASCII only"
+define = [
+  '''/(?a:k)/i''', '''/(?ai:é)/''', '''/(?a:[k])/i''', '''/(?ai:[a-z]+)/''', '''/(?a:[^k])/i''', '''/(?a:[é])/i''', '''/(?a:(?i:s))/''', '''/(?a:[\Wk])/i''', '''/[^\Wk]/i''',
+  '''/[\Wk]/i''', '''/[^\wk]/i''', '''/(?ai:\W)/''']
+texts = ["k", "K", "\u212A", "s", "S", "ſ", "i", "I", "İ", "ı", "é", "É", "Σ", "abC"]
+
+[[terminals]]
+about = "the same letters again in upper or lower case"
+define = [
+  '''/(?P<q>.)(?P=q)/i''', '''/(?a:(?P<q>.)(?P=q))/i''', '''/(?P<q>.)(?P=q)/''', '''/(?P<q>\w+)-(?P=q)/i''']
+texts = ["kk", "kK", "k\u212A", "ss", "sS", "sſ", "iI", "iİ", "iı", "σΣ", "σς", "éÉ", "ab-AB", "ab-Ac", "ß-ẞ"]
+
+[[terminals]]
+about = "white space and comments that mean nothing"
+define = [
+  '''/a b/x''', '''/a\ b/x''', '''/a[ ]b/x''', '''/a  # a comment
+  b/x''', '''/(?x: a b )c d/''', '''/a (?-x: b)/x''', '''/a\#b/x''', '''/a + b/x''', '''/a {2}/x''', '''/(?: a | b ) c/x''', '''/a b/xi''']
+texts = ["ab", "a b", "a#b", "abc d", "aab", "aa", "ac", "bc", "AB", "abcd"]
+
+[[terminals]]
+about = "terminals that are made of parts: the longest alternatives come first"
+define = [
+  '''"a" | "ab"''', '''"ab" | "a"''', '''("a" | "ab") "c"''', '''"a" | /a+/''', '''/a+/ | "aab"''', '''/a?b/ | "ab" | "aab"''', '''"ab"i''', '''"ab"i "c"''', '''"a".."c"''', '''"\x61".."\u0063"''', '''"à".."ü"''',
+  '''"a"~2''', '''"a"~1..3''', '''"a" ~ 2..3 "b"''', '''["x"] "ab"''', '''("a" | "b")+''', '''("a" "b"?)*  "c"''', '''"+" | "++" | "+="''', '''"\\"''', '''"\"" "a" "\""''', '''"\n"''', '''"." "*"''', '''"é"''', '''/a|b/i "c"''']
+texts = ["a", "ab", "abc", "aab", "aaa", "ac", "Ab", "ABc", "b", "c", "é", "xab", "aba", "abac", "+", "++", "+=", "\\", "\"a\"", "\n", ".*", "aaab", "xabx", "bc"]
+
+[[terminals]]
+about = "of alternatives with the same widths, the one with the longer regex comes first, and else the one that was there first"
+define = [
+  '''/ab?/ | /(?:a|ab)/''', '''/ab??/ | /ab?+/''', '''/ab?+/ | /ab??/''', '''("a" | "ab") | /ab??/''', '''"a"~1..2 | /aa??/''', '''("a"i | "aa"i) | /(?:a|aa|aa)/''', '''(/a/i | /aa/i) | /(?:a|aa|aa)/''',
+  '''("." | "..") | /(?:\.|\..)/''', '''("é" | "éé") | /(?:.|..|.)/''', '''/(?P<q>ab?)(?P=q)/ | /abc?/''',
+  '''/aab??/ | /a(?:a)?b?/''', '''("a"i~1..2 "b"?) | /(?:a|aa|aa|aa|aa|aa|aab)/''', '''/(?:éé|é)/ | /(?:.|..|.)/''']
+texts = ["a", "aa", "ab", "aab", "abc", "abab", "..", "éé"]
+
+[[terminals]]
+about = "terminals that are made of others"
+define = ['''"a".."c"''', '''T0+''', '''T0 T1''', '''T1 "x" T1''', '''(T0 | "ab") "d"''', '''"b" | T5A''', '''T1 | T3''', '''/(?P<q>a|b)(?P=q)/ T0''', '''T7 T7A''', '''"a" T9A "c"''', '''/(?P<a>[ab])(?P=a)/ /(?:(?P<b>c)|b)(?(b)x|d)/''']
+more = '''
+T9A: "b"
+T5A: "bb" | T0 "x"
+T7A: /(?P<p>c)(?P=p)/
+'''
+texts = ["aabd", "aabx", "aacx", "a", "abc", "ax", "abxc", "abx", "abd", "ad", "bb", "bbc", "aab", "aabcc", "b", "cx", "x", "axbx"]
+
+[[terminals]]
+about = "terminals of common.lark: numbers"
+define = ["common.DIGIT", "common.HEXDIGIT", "common.INT", "common.SIGNED_INT", "common.DECIMAL", "common._EXP", "common.FLOAT", "common.SIGNED_FLOAT", "common.NUMBER", "common.SIGNED_NUMBER"]
+texts = ["1", "12", "-12", "+12", "- 1", "1.5", "1.", ".5", ".", "-.5", "1e5", "1e", "1.5e+10", "-1.e-3x", "e5", "E-5", "f", "G", "12.3.4", "", "٣"]
+
+[[terminals]]
+about = "terminals of common.lark: texts, names, white space and comments"
+define = [
+  '''"<" common._STRING_INNER ">"''', '''"<" common._STRING_ESC_INNER ">"''', "common.ESCAPED_STRING", "common.LCASE_LETTER", "common.UCASE_LETTER", "common.LETTER", "common.WORD", "common.CNAME", "common.WS_INLINE", "common.WS",
+  "common.CR", "common.LF", "common.NEWLINE", "common.SH_COMMENT", "common.CPP_COMMENT", "common.C_COMMENT", "common.SQL_COMMENT"]
+texts = ["<a>b>", "<a\\>b>", "<a\\\\>b>", "\"a\"b\"", "\"a\\\"b\"", "\"a\\\\\"b\"", "\"a\nb\"", "\"", "\"\"", "abc", "Abc_1", "_a1-", "1a", "é", " \t\n", "\r\n\n\r", "\r", "\n", "# a\nb", "// a\nb", "/* a\n*/ */", "/**/", "/*/", "-- a\n", "-"]
+
+# lark refuses these.
+
+[[refused]]
+about = "nothing to repeat"
+define = ['''/*a/''', '''/+/''', '''/?a/''', '''/{2}/''', '''/a**/''', '''/a{2}{3}/''', '''/a{1} {2}/x''', '''/a+*/''', '''/a???/''', '''/a|*/''', '''/(*a)/''', '''/^*a/''', '''/\b+a/''', '''/a{2,1}/''']
+
+[[refused]]
+about = "something is missing"
+define = ['''/(a/''', '''/a)/''', '''/[a/''', '''/[]/''', '''/[^]/''', '''/(?:a/''', '''/(?=a/''', '''/(?#a/''', '''/(?P<a>x/''', '''/(a)(?(1)b/''', '''/(?i-:a)/''', '''/(?-:a)/''', '''/(?:a)(?/''']
+
+[[refused]]
+about = "escapes that don't exist"
+define = ['''/\q/''', '''/\p{L}/''', '''/\8/''', '''/[\8]/''', '''/\1/''', '''/(a)\2/''', '''/(a\1)/''', '''/\400/''', '''/\x1/''', '''/\u12/''', '''/\Uffffffff/''', '''"\x1"''', '''"\ud"''']
+
+[[refused]]
+about = "groups and flags that don't exist"
+define = ['''/(?P<a>x)(?P<a>y)/''', '''/(?P<1>x)/''', '''/(?P<>x)/''', '''/(?P=a)/''', '''/(?P<a>x)(?P=b)/''', '''/(?<a>x)/''', '''/(?z:a)/''', '''/(?L:a)/''', '''/(?-a:a)/''', '''/(?au:a)/''', '''/(?i-i:a)/''', '''/a(?i)b/''', '''/(?i)a/''', '''/a/l''', '''/(?(1)a|b)/''', '''/(a)?(?(1)a|b|c)/''', '''/(?|a|b)/''']
+
+[[refused]]
+about = "ranges and looks that can't be"
+define = ['''/[b-a]/''', '''/[\w-a]/''', '''/[a-\w]/''', '''"b".."a"''', '''"ab".."c"''', '''"a"i.."c"''', '''/(?<=a+)b/''', '''/(?<=ab|c)b/''', '''/(?<!a?)b/''', '''"a"~3..2''', '''""''', '''//''']

@@ -2,6 +2,8 @@
 # Everything that CI checks with one compiler. To mend the format, run the same command with -i.
 export CXX="${CXX:-clang++}"
 uvx clang-format@23.1.8 --dry-run --Werror $(git ls-files '*.cpp' '*.cppm' '*.hpp')
+tools/ask_lark.py --check
+tools/unicode_tables.py --check
 tools/single_header.py --check
 $CXX -std=c++20 -fsyntax-only -I single-header examples/hello.cpp
 cmake --workflow --preset debug

@@ -199,6 +199,37 @@ constexpr void render_expected(Sink &s, const GT &g,
   }
 }
 
+/// What has gone wrong with a text that could not be read.
+constexpr std::string_view name_of_error(error_kind kind) noexcept {
+  switch (kind) {
+  case error_kind::bad_grammar_text:
+    return "the grammar text is not valid Lark";
+  case error_kind::lex:
+    return "lexical error";
+  case error_kind::parse:
+    return "syntax error";
+  default:
+    return "capacity overflow";
+  }
+}
+
+template <typename GT>
+constexpr std::string_view reason_of_error(const GT &g, error_kind kind,
+                                           bool is_at_end) noexcept {
+  switch (kind) {
+  case error_kind::bad_grammar_text:
+    return g.text_error;
+  case error_kind::lex:
+    return "no expected terminal matches";
+  case error_kind::parse:
+    return is_at_end ? "unexpected end of input"
+                     : "the input does not match the grammar here";
+  default:
+    return "an internal pool was exhausted (the input is too large for the "
+           "compiled limits)";
+  }
+}
+
 // render the whole diagnostic; runs twice (a size pass with
 // count_sink, then a fill pass with repr_sink into static storage)
 template <typename GT, typename Sink>
@@ -222,43 +253,13 @@ constexpr void render_error(Sink &s, const GT &g, error_kind kind,
 
   const source_position at = locate(text, pos);
   s.put("ctlark: ");
-  switch (kind) {
-  case error_kind::bad_grammar_text:
-    s.put("the grammar text is not valid Lark");
-    break;
-  case error_kind::lex:
-    s.put("lexical error");
-    break;
-  case error_kind::parse:
-    s.put("syntax error");
-    break;
-  case error_kind::overflow:
-    s.put("capacity overflow");
-    break;
-  default:
-    break;
-  }
+  s.put(name_of_error(kind));
   s.put(" at line ");
   put_uint(s, at.line);
   s.put(", column ");
   put_uint(s, at.column);
-  switch (kind) {
-  case error_kind::bad_grammar_text:
-    break;
-  case error_kind::lex:
-    s.put(": no expected terminal matches");
-    break;
-  case error_kind::parse:
-    s.put(pos >= text.size() ? ": unexpected end of input"
-                             : ": the input does not match the grammar here");
-    break;
-  case error_kind::overflow:
-    s.put(": an internal pool was exhausted (the input is too large for the "
-          "compiled limits)");
-    break;
-  default:
-    break;
-  }
+  s.put(": ");
+  s.put(reason_of_error(g, kind, pos >= text.size()));
   render_snippet(s, text, pos);
   render_expected(s, g, failure);
 }
@@ -315,7 +316,7 @@ template <typename PD> struct start_text {
 
 constexpr error_kind kind_of(perr failure) noexcept {
   switch (failure) {
-  case perr::none:
+  case perr::nothing:
     return error_kind::none;
   case perr::lex:
     return error_kind::lex;

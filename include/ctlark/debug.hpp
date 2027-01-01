@@ -258,7 +258,7 @@ template <typename PD> struct tokens_storage {
       put_uint(s, offset + size);
       s.put("\n");
     }
-    if (p.failure.kind != perr::none) {
+    if (p.failure.kind != perr::nothing) {
       s.put("! ");
       s.put(to_string(kind_of(p.failure.kind)));
       s.put(" at offset ");

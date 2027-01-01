@@ -3,6 +3,8 @@
 
 #include "assert.hpp"
 #include "node.hpp"
+#include "program.hpp"
+#include "program_maker.hpp"
 #include "reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -19,9 +21,8 @@
 //   * quantifiers, groups and alternations inside rule bodies are
 //     desugared into synthetic helper rules marked splice, so the
 //     productions Earley sees are a plain CFG
-//   * every terminal pattern is compiled to a Thompson NFA over bytes
-//     (edges carry 256-bit masks), with terminal-in-terminal
-//     references inlined and case-insensitivity/dotall propagated
+//   * every terminal that the rules or %ignore use becomes a program for
+//     the machine in machine.hpp (program_maker.hpp)
 //
 // Everything is plain constexpr evaluation - by the time Earley runs
 // (earley.hpp) the grammar is data, not types. Errors set ok=false
@@ -37,8 +38,10 @@ template <std::size_t N> struct climits {
   static constexpr int alts = static_cast<int>(N + 32);
   static constexpr int prods = static_cast<int>(4 * N + 64);
   static constexpr int rhs = static_cast<int>(8 * N + 128);
-  static constexpr int states = static_cast<int>(16 * N + 1024);
-  static constexpr int edges = static_cast<int>(16 * N + 1024);
+  static constexpr int code = static_cast<int>(2 * N + 512);
+  static constexpr int sets = static_cast<int>(N + 128);
+  static constexpr int items = static_cast<int>(2 * N + 256);
+  static constexpr int regexes = static_cast<int>(N / 3 + 64);
   static constexpr int ignores = 64;
   static constexpr int parts = static_cast<int>(N + 256);
   static constexpr int max_depth = 64;
@@ -56,12 +59,19 @@ struct csym {
   int lit_off;  // keyword content, for merging (-1 otherwise)
   int lit_len;
   int prio;
-  int pattern;  // terminals: root node id (-1 = not defined)
-  bool bang;    // rules: ! keep all tokens
-  bool cond;    // rules: ? inline when a single child
-  bool inlined; // rules: name starts with _
-  bool splice;  // rules: synthetic helper, always splice children
-  int nfa_start;
+  int pattern;        // terminals: root node id (-1 = not defined)
+  bool bang;          // rules: ! keep all tokens
+  bool cond;          // rules: ? inline when a single child
+  bool inlined;       // rules: name starts with _
+  bool splice;        // rules: synthetic helper, always splice children
+  int program;        // terminals in use: the root of the program
+  ascii_set begins;   // terminals in use: what a match can begin with
+  bool begins_beyond; // the same for characters beyond ASCII
+
+  /// Whether a match of this terminal can begin with a byte.
+  constexpr bool can_begin(int byte) const noexcept {
+    return byte < 0x80 ? begins.has(byte) : begins_beyond;
+  }
 };
 
 struct calt {
@@ -78,88 +88,6 @@ struct cprod {
   int alias_off;
   int alias_len;
   int next; // 1 + the next production of the same rule, 0 for the last
-};
-
-// a 256-bit byte set
-struct mask256 {
-  std::uint64_t w[4]{};
-  constexpr void set(int c) noexcept {
-    w[(c & 0xFF) >> 6] |= (std::uint64_t{1} << (c & 63));
-  }
-  constexpr bool get(int c) const noexcept {
-    return (w[(c & 0xFF) >> 6] >> (c & 63)) & 1;
-  }
-  constexpr void set_range(int lo, int hi) noexcept {
-    for (int c = lo; c <= hi && c <= 0xFF; ++c) {
-      set(c);
-    }
-  }
-  constexpr void invert() noexcept {
-    for (auto &x : w) {
-      x = ~x;
-    }
-  }
-  constexpr void merge(const mask256 &o) noexcept {
-    for (int i = 0; i < 4; ++i) {
-      w[i] |= o.w[i];
-    }
-  }
-  // close under ASCII case flipping
-  constexpr void ci_close() noexcept {
-    for (int c = 'a'; c <= 'z'; ++c) {
-      if (get(c)) {
-        set(c - 32);
-      }
-    }
-    for (int c = 'A'; c <= 'Z'; ++c) {
-      if (get(c)) {
-        set(c + 32);
-      }
-    }
-  }
-};
-
-constexpr mask256 mask_digit() noexcept {
-  mask256 m{};
-  m.set_range('0', '9');
-  return m;
-}
-constexpr mask256 mask_word() noexcept {
-  mask256 m = mask_digit();
-  m.set_range('a', 'z');
-  m.set_range('A', 'Z');
-  m.set('_');
-  return m;
-}
-constexpr mask256 mask_space() noexcept {
-  mask256 m{};
-  m.set(' ');
-  m.set_range(0x09, 0x0D); // \t \n \v \f \r
-  return m;
-}
-constexpr mask256 mask_not(mask256 m) noexcept {
-  m.invert();
-  return m;
-}
-
-struct cedge {
-  int to;
-  bool eps;
-  mask256 mask;
-  int next; // next edge of the same state
-  // zero-width lookahead assertion (0 = none, 1 = positive, 2 =
-  // negative): an eps edge crossable only when the sub-NFA rooted at
-  // assert_start [.. assert_accept] matches (pos) / fails (neg) at the
-  // current input offset. The sub-NFA states live in the same pool but
-  // are reachable ONLY through this evaluation, never via real edges.
-  int assert_kind = 0;
-  int assert_start = -1;
-  int assert_accept = -1;
-};
-
-struct nfa_frag {
-  int in;
-  int out;
 };
 
 // punctuation names for anonymous keyword terminals (lark-style)
@@ -232,13 +160,16 @@ constexpr std::string_view punct_name(char c) noexcept {
   }
 }
 
-template <std::size_t N> struct grammar_tables {
+template <std::size_t N>
+struct grammar_tables
+    : programs<climits<N>::code, climits<N>::sets, climits<N>::items> {
   using lim = climits<N>;
 
   bool ok = true;
   char error[128]{};
   bool text_ok = true;           // is the text a grammar at all?
-  std::size_t text_error_at = 0; // if not: where it stops being one
+  std::size_t text_error_at = 0; // if not: where it stops being one,
+  const char *text_error = "";   // and why
 
   cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
   int node_count = 0;
@@ -264,12 +195,8 @@ template <std::size_t N> struct grammar_tables {
   int first_prod[static_cast<std::size_t>(lim::syms)]{};
   int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
-  int state_first_edge[static_cast<std::size_t>(lim::states)]{};
-  int state_count = 0;
-  cedge edges[static_cast<std::size_t>(lim::edges)]{};
-  int edge_count = 0;
-  // For each state: 1 + the terminal that it accepts, or 0.
-  int accepts[static_cast<std::size_t>(lim::states)]{};
+  regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
+  int regex_count = 0;
 
   int ignored[static_cast<std::size_t>(lim::syms)]{};
   int ignored_count = 0;
@@ -335,6 +262,24 @@ template <std::size_t N> struct grammar_tables {
     }
     pool[pool_count++] = c;
   }
+  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
+  constexpr void pool_add_character(int letter) noexcept {
+    if (letter >= 0xDC80 && letter <= 0xDCFF) {
+      pool_push(static_cast<char>(letter - 0xDC00));
+      return;
+    }
+    const int size = letter < 0x80      ? 1
+                     : letter < 0x800   ? 2
+                     : letter < 0x10000 ? 3
+                                        : 4;
+    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
+    int shift = 6 * (size - 1);
+    pool_push(static_cast<char>(marks[size] | letter >> shift));
+    while (shift > 0) {
+      shift -= 6;
+      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
+    }
+  }
   constexpr std::string_view pool_view(int off, int len) const noexcept {
     return std::string_view{pool + off, static_cast<std::size_t>(len)};
   }
@@ -344,12 +289,12 @@ template <std::size_t N> struct grammar_tables {
 
   // --- what the reader calls
 
-  constexpr int add(pk kind, int a = 0, int b = 0) noexcept {
+  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
     if (node_count >= lim::nodes) {
       fail("ctlark: grammar too large (node pool)");
       return 0;
     }
-    nodes[node_count] = cnode{kind, a, b, -1, -1};
+    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
     return node_count++;
   }
   constexpr int link(int parent, int last, int child) noexcept {
@@ -362,6 +307,14 @@ template <std::size_t N> struct grammar_tables {
       nodes[last].sib = child;
     }
     return child;
+  }
+  constexpr int add_regex(const regex_text &one) noexcept {
+    if (regex_count >= lim::regexes) {
+      fail("ctlark: grammar too large (regexes)");
+      return 0;
+    }
+    regexes[regex_count] = one;
+    return regex_count++;
   }
   constexpr int intern(std::string_view name, bool terminal) noexcept {
     for (int i = 0; i < sym_count; ++i) {
@@ -380,7 +333,7 @@ template <std::size_t N> struct grammar_tables {
     s.lit_off = -1;
     s.lit_len = 0;
     s.pattern = -1;
-    s.nfa_start = -1;
+    s.program = -1;
     s.inlined = !terminal && !name.empty() && name[0] == '_';
     syms[sym_count] = s;
     return sym_count++;
@@ -544,7 +497,8 @@ template <std::size_t N> struct grammar_tables {
   // a keyword terminal for a string literal in a rule body; merged
   // with an existing identical keyword, or with a defined terminal
   // whose whole pattern is the same literal
-  constexpr int keyword_sym(int str_node, bool ci) noexcept {
+  constexpr int keyword_sym(int str_node) noexcept {
+    const bool ci = nodes[str_node].flags != 0;
     const int off = nodes[str_node].a;
     const int len = nodes[str_node].b;
     const std::string_view content = pool_view(off, len);
@@ -559,22 +513,11 @@ template <std::size_t N> struct grammar_tables {
       // a user terminal defined as exactly this literal
       if (syms[i].defined && !syms[i].keyword && syms[i].pattern >= 0) {
         int p = syms[i].pattern;
-        bool pci = false;
-        if (nodes[p].kind == pk::ci && nodes[p].child >= 0 &&
-            nodes[nodes[p].child].sib < 0) {
-          pci = true;
-          p = nodes[p].child;
-        }
-        // terminal bodies are seq-rooted; unwrap single-child seqs
         while (nodes[p].kind == pk::seq && nodes[p].child >= 0 &&
                nodes[nodes[p].child].sib < 0) {
           p = nodes[p].child;
-          if (nodes[p].kind == pk::ci && nodes[p].child >= 0) {
-            pci = true;
-            p = nodes[p].child;
-          }
         }
-        if (nodes[p].kind == pk::str && pci == ci &&
+        if (nodes[p].kind == pk::str && (nodes[p].flags != 0) == ci &&
             pool_view(nodes[p].a, nodes[p].b) == content) {
           return i;
         }
@@ -628,16 +571,8 @@ template <std::size_t N> struct grammar_tables {
     const int s =
         intern(std::string_view{name, static_cast<std::size_t>(nlen)}, true);
     syms[s].defined = true;
-    syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
+    syms[s].pattern = str_node;
     return finish_keyword(s, str_node, ci);
-  }
-
-  constexpr int wrap_ci(int node) noexcept {
-    const int w = add(pk::ci);
-    if (ok) {
-      nodes[w].child = node;
-    }
-    return w;
   }
 
   constexpr int finish_keyword(int s, int str_node, bool ci) noexcept {
@@ -645,9 +580,6 @@ template <std::size_t N> struct grammar_tables {
     syms[s].ci = ci;
     syms[s].lit_off = nodes[str_node].a;
     syms[s].lit_len = nodes[str_node].b;
-    if (syms[s].anon) {
-      syms[s].pattern = ci ? wrap_ci(str_node) : str_node;
-    }
     return s;
   }
 
@@ -687,19 +619,12 @@ template <std::size_t N> struct grammar_tables {
     case pk::tref:
       return add_part(n.a);
     case pk::str:
-      return add_part(keyword_sym(node, false));
+      return add_part(keyword_sym(node));
     case pk::alt:
-    case pk::star:
-    case pk::plus:
-    case pk::opt:
       return lower_group(node, depth);
     case pk::rep:
-      return lower_repeat(node, depth);
-    case pk::ci:
-      if (n.child >= 0 && nodes[n.child].kind == pk::str) {
-        return add_part(keyword_sym(n.child, true));
-      }
-      return add_part(new_anon_pattern(node));
+      return n.b == none || (n.a == 0 && n.b == 1) ? lower_group(node, depth)
+                                                   : lower_repeat(node, depth);
     default:
       return add_part(new_anon_pattern(node));
     }
@@ -707,21 +632,22 @@ template <std::size_t N> struct grammar_tables {
 
   /// A group is a rule of its own, whose children go to the rule around it.
   constexpr void lower_group(int node, int depth) noexcept {
-    const pk kind = nodes[node].kind;
+    const bool is_loop = nodes[node].kind == pk::rep && nodes[node].b == none;
+    const bool can_be_empty = nodes[node].kind == pk::rep && nodes[node].a == 0;
     const int rule = new_helper();
     const int begin = part_count;
-    if (kind == pk::star || kind == pk::plus) {
+    if (is_loop) {
       add_part(rule); // read it once more
     }
     for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
       lower(c, depth + 1);
       add_prod(rule, begin);
-      if (kind == pk::plus) {
+      if (is_loop && !can_be_empty) {
         add_prod(rule, begin + 1);
       }
       part_count = begin;
     }
-    if (kind == pk::star || kind == pk::opt) {
+    if (can_be_empty) {
       add_prod(rule, begin);
     }
     add_part(rule);
@@ -770,282 +696,31 @@ template <std::size_t N> struct grammar_tables {
         return;
       }
       if (nodes[root].kind == pk::str) {
-        syms[keyword_sym(root, false)].ignored = true;
-      } else if (nodes[root].kind == pk::ci && nodes[root].child >= 0 &&
-                 nodes[nodes[root].child].kind == pk::str) {
-        syms[keyword_sym(nodes[root].child, true)].ignored = true;
+        syms[keyword_sym(root)].ignored = true;
       } else {
         syms[new_anon_pattern(root)].ignored = true;
       }
     }
   }
 
-  // --- NFA construction
+  // --- programs of the terminals
 
-  constexpr int new_state() noexcept {
-    if (state_count >= lim::states) {
-      fail("ctlark: terminal patterns too large (states)");
-      return 0;
-    }
-    state_first_edge[state_count] = -1;
-    return state_count++;
-  }
-  constexpr void add_edge(int from, int to, bool eps,
-                          mask256 mask = {}) noexcept {
-    if (edge_count >= lim::edges) {
-      fail("ctlark: terminal patterns too large (edges)");
-      return;
-    }
-    edges[edge_count] = cedge{to, eps, mask, state_first_edge[from]};
-    state_first_edge[from] = edge_count++;
-  }
-  // a zero-width assertion edge (kind 1 = positive, 2 = negative)
-  constexpr void add_assert_edge(int from, int to, int kind, int a_start,
-                                 int a_accept) noexcept {
-    if (edge_count >= lim::edges) {
-      fail("ctlark: terminal patterns too large (edges)");
-      return;
-    }
-    cedge e{to, true, mask256{}, state_first_edge[from]};
-    e.assert_kind = kind;
-    e.assert_start = a_start;
-    accepts[a_accept] = sym_count + 1; // no terminal
-    e.assert_accept = a_accept;
-    edges[edge_count] = e;
-    state_first_edge[from] = edge_count++;
-  }
-
-  constexpr mask256 member_mask(int node, bool ci) const noexcept {
-    mask256 m{};
-    const cnode &n = nodes[node];
-    switch (n.kind) {
-    case pk::chr:
-      m.set(n.a);
-      break;
-    case pk::range:
-      m.set_range(n.a, n.b);
-      break;
-    case pk::cw:
-      m = mask_word();
-      break;
-    case pk::cd:
-      m = mask_digit();
-      break;
-    case pk::cs:
-      m = mask_space();
-      break;
-    case pk::cnw:
-      m = mask_not(mask_word());
-      break;
-    case pk::cnd:
-      m = mask_not(mask_digit());
-      break;
-    case pk::cns:
-      m = mask_not(mask_space());
-      break;
-    default:
-      break;
-    }
-    if (ci) {
-      m.ci_close();
-    }
-    return m;
-  }
-
-  constexpr nfa_frag char_frag(mask256 m) noexcept {
-    const int in = new_state();
-    const int out = new_state();
-    add_edge(in, out, false, m);
-    return nfa_frag{in, out};
-  }
-
-  constexpr nfa_frag emit_nfa(int node, bool ci, bool dot, int depth) noexcept {
-    if (!ok) {
-      return nfa_frag{0, 0};
-    }
-    if (depth > lim::max_depth) {
-      fail("ctlark: terminal pattern too deep (recursive terminals are not "
-           "supported)");
-      return nfa_frag{0, 0};
-    }
-    const cnode &n = nodes[node];
-    switch (n.kind) {
-    case pk::seq: {
-      nfa_frag f{new_state(), -1};
-      f.out = f.in;
-      for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
-        add_edge(f.out, g.in, true);
-        f.out = g.out;
+  constexpr void make_programs() noexcept {
+    bool used[static_cast<std::size_t>(lim::syms)]{};
+    for (int i = 0; i < rhs_count; ++i) {
+      if (rhs_pool[i] >= 0) {
+        used[rhs_pool[i]] = true;
       }
-      return f;
     }
-    case pk::alt: {
-      const int in = new_state();
-      const int out = new_state();
-      for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        const nfa_frag g = emit_nfa(c, ci, dot, depth + 1);
-        add_edge(in, g.in, true);
-        add_edge(g.out, out, true);
+    program_maker<grammar_tables> maker{*this};
+    for (int s = 0; s < sym_count && ok; ++s) {
+      if (!syms[s].terminal || !(used[s] || syms[s].ignored)) {
+        continue;
       }
-      return nfa_frag{in, out};
-    }
-    case pk::star: {
-      const int in = new_state();
-      const int out = new_state();
-      const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-      add_edge(in, g.in, true);
-      add_edge(in, out, true);
-      add_edge(g.out, g.in, true);
-      add_edge(g.out, out, true);
-      return nfa_frag{in, out};
-    }
-    case pk::plus: {
-      const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-      add_edge(g.out, g.in, true);
-      return g;
-    }
-    case pk::opt: {
-      const int in = new_state();
-      const int out = new_state();
-      const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-      add_edge(in, g.in, true);
-      add_edge(in, out, true);
-      add_edge(g.out, out, true);
-      return nfa_frag{in, out};
-    }
-    case pk::rep: {
-      const int lo = n.a;
-      const int hi = n.b;
-      nfa_frag f{new_state(), -1};
-      f.out = f.in;
-      for (int k = 0; k < lo; ++k) {
-        const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-        add_edge(f.out, g.in, true);
-        f.out = g.out;
+      maker.make(s);
+      if (syms[s].ignored) {
+        ignored[ignored_count++] = s;
       }
-      if (hi < 0) {
-        const int in2 = new_state();
-        const int out2 = new_state();
-        const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-        add_edge(f.out, in2, true);
-        add_edge(in2, g.in, true);
-        add_edge(in2, out2, true);
-        add_edge(g.out, g.in, true);
-        add_edge(g.out, out2, true);
-        f.out = out2;
-      } else {
-        for (int k = lo; k < hi; ++k) {
-          const int in2 = new_state();
-          const int out2 = new_state();
-          const nfa_frag g = emit_nfa(n.child, ci, dot, depth + 1);
-          add_edge(f.out, in2, true);
-          add_edge(in2, g.in, true);
-          add_edge(in2, out2, true);
-          add_edge(g.out, out2, true);
-          f.out = out2;
-        }
-      }
-      return f;
-    }
-    case pk::chr:
-    case pk::range:
-    case pk::cw:
-    case pk::cd:
-    case pk::cs:
-    case pk::cnw:
-    case pk::cnd:
-    case pk::cns:
-      return char_frag(member_mask(node, ci));
-    case pk::any: {
-      mask256 m{};
-      m.invert();
-      if (!dot) {
-        mask256 nl{};
-        nl.set(0x0A);
-        nl.invert();
-        for (int i = 0; i < 4; ++i) {
-          m.w[i] &= nl.w[i];
-        }
-      }
-      return char_frag(m);
-    }
-    case pk::str: {
-      nfa_frag f{new_state(), -1};
-      f.out = f.in;
-      const std::string_view s = pool_view(n.a, n.b);
-      for (const char c : s) {
-        mask256 m{};
-        m.set(static_cast<unsigned char>(c));
-        if (ci) {
-          m.ci_close();
-        }
-        const int to = new_state();
-        add_edge(f.out, to, false, m);
-        f.out = to;
-      }
-      return f;
-    }
-    case pk::cls: {
-      mask256 m{};
-      for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        m.merge(member_mask(c, false));
-      }
-      // case closure applies to the MEMBERS, then negation
-      // complements the closed set: [^a]i excludes both a
-      // and A (closing after inverting would instead ADD the
-      // flipped cases to the matches)
-      if (ci) {
-        m.ci_close();
-      }
-      if (n.a) {
-        m.invert();
-      }
-      return char_frag(m);
-    }
-    case pk::ci:
-      return emit_nfa(n.child, true, dot, depth + 1);
-    case pk::dotall:
-      return emit_nfa(n.child, ci, true, depth + 1);
-    case pk::rx:
-      return emit_nfa(n.child, ci, dot, depth + 1);
-    case pk::plook:
-    case pk::nlook: {
-      // build the inner sub-NFA (its states join the pool but
-      // are entered only by the lexer's assertion probe), then a
-      // zero-width edge gated on that probe
-      const nfa_frag inner = emit_nfa(n.child, ci, dot, depth + 1);
-      const int in = new_state();
-      const int out = new_state();
-      add_assert_edge(in, out, n.kind == pk::plook ? 1 : 2, inner.in,
-                      inner.out);
-      return nfa_frag{in, out};
-    }
-    case pk::tref: {
-      const int t = n.a;
-      if (syms[t].pattern < 0) {
-        fail("ctlark: reference to an undefined terminal", name_of(t));
-        return nfa_frag{0, 0};
-      }
-      return emit_nfa(syms[t].pattern, ci, dot, depth + 1);
-    }
-    case pk::rref:
-      fail("ctlark: rule reference inside a terminal");
-      return nfa_frag{0, 0};
-    }
-    fail("ctlark: unexpected node in a terminal pattern");
-    return nfa_frag{0, 0};
-  }
-
-  constexpr void build_term_nfa(int s) noexcept {
-    if (!ok || syms[s].pattern < 0) {
-      return;
-    }
-    const nfa_frag f = emit_nfa(syms[s].pattern, false, false, 0);
-    syms[s].nfa_start = f.in;
-    accepts[f.out] = s + 1;
-    if (syms[s].ignored) {
-      ignored[ignored_count++] = s;
     }
   }
 
@@ -1087,12 +762,8 @@ template <std::size_t N> struct grammar_tables {
       lower(alts[i].root, 0);
       add_prod(alts[i].sym, 0, alts[i].alias_off, alts[i].alias_len);
     }
-    for (int s = 0; s < sym_count && ok; ++s) {
-      if (syms[s].terminal) {
-        build_term_nfa(s);
-      }
-    }
     validate();
+    make_programs();
   }
 
   // should this terminal's tokens be dropped from trees by default?
@@ -1106,14 +777,14 @@ template <std::size_t N> struct grammar_tables {
 template <std::size_t N>
 constexpr auto compile_tables(std::string_view text) noexcept {
   grammar_tables<N> g{};
-  reader<grammar_tables<N>> r{text, g};
-  if (r.file()) {
+  reader<grammar_tables<N>> r{{text}, g};
+  if (r.read()) {
     g.finish();
   } else {
     g.fail("ctlark: the grammar text is not valid Lark");
-    g.ok = false;
     g.text_ok = false;
-    g.text_error_at = r.error_at;
+    g.text_error_at = static_cast<std::size_t>(r.problem_at);
+    g.text_error = r.problem;
   }
   return g;
 }

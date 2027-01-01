@@ -11,7 +11,9 @@ This library is a derivative work built on several projects:
    compile-time strings from it; the parser itself is kept for the
    projects that use it from here. CTRE and CTLL are
    licensed under the Apache License 2.0 with LLVM Exceptions; Hana
-   Dusikova retains authorship of that code.
+   Dusikova retains authorship of that code. The machine that matches
+   terminals (include/ctlark/program.hpp and machine.hpp) comes from
+   notre, too, under the same license.
 
 2. The grammar language ctlark accepts is the Lark grammar language,
    designed by Erez Shinan and the lark-parser project
@@ -23,8 +25,14 @@ This library is a derivative work built on several projects:
    shaping rules (?/_/! modifiers, anonymous token filtering, ->
    aliases) and the repr()/pretty() output formats follow lark's
    documented behaviour. No lark source code is included.
+   tests/terminals.cpp has answers that lark gave to questions about its
+   terminals.
 
-3. The constexpr Earley layer (compile.hpp, earley.hpp) is original to
+3. include/ctlark/unicode_tables.hpp is made of the data of the Unicode
+   Character Database as Python has it. It is under the Unicode License
+   V3, whose text is in that file and in tools/unicode_license.txt.
+
+4. The constexpr Earley layer (compile.hpp, earley.hpp) is original to
    this project.
 
 compile-time-lark is distributed under the Apache License 2.0 with

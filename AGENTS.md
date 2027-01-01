@@ -3,8 +3,8 @@
 - Run `./check` before you say that something works. CI runs the same script.
 - A wrong tree is the worst fault that ctlark can have. Mend it before anything else, and keep the
   grammar and the text as a test. Right is what Python's lark says: add the case to `tests/lark.toml`
-  and run `tools/ask_lark.py`, which writes lark's answers to `tests/lark.cpp`. Where ctlark differs
-  on purpose, the README says so.
+  and run `tools/ask_lark.py`, which writes lark's answers to `tests/terminals.cpp`. Where ctlark
+  differs on purpose, the README says so.
 - The work has to grow with the length of a grammar and of a text, never with a power of it. No
   grammar may take all of a computer's time or memory while it compiles.
 - The headers have to compile as C++17 with GCC 9 and later, clang 14 and later, and Visual Studio
@@ -22,8 +22,12 @@
 
 - `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
 - `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `node.hpp`, and
-  `common.hpp` has the terminals that `%import common.NAME` brings.
-- `include/ctlark/compile.hpp` makes tables of these nodes, and `earley.hpp` parses with them.
+  `regex_reader.hpp` its regexes. `common.hpp` has the terminals that `%import common.NAME` brings.
+- `include/ctlark/compile.hpp` makes tables of these nodes, and `program_maker.hpp` a program
+  (`program.hpp`) of each terminal. `machine.hpp` matches with it, `lexer.hpp` finds the next token
+  with that, and `earley.hpp` parses.
+- `include/ctlark/characters.hpp` knows UTF-8, letters and classes, with the tables that
+  `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctlark/lift.hpp` turns a parsed text into the types of `tree.hpp` and `text.hpp`.
 - `include/ctlark/diag.hpp` words the errors, and `debug.hpp` shows what the parser does.
 - compile-time-json, -json5, -xml, -yaml and -python have this repository as a submodule at

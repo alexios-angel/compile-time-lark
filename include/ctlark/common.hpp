@@ -5,9 +5,9 @@
 #include <string_view>
 #endif
 
-// The terminals of lark's common.lark that %import can name. Each one is
-// written in the grammar language and read by the same reader as the
-// user's grammar.
+// The terminals of lark's common.lark that %import can name. The reader of the
+// grammar reads these regexes, too. They match what lark's own definitions
+// match, but have fewer ways to go back.
 
 namespace ctlark::detail {
 
@@ -17,21 +17,24 @@ struct common_terminal {
 };
 
 inline constexpr common_terminal common_terminals[]{
-    {"DIGIT", R"("0".."9")"},
+    {"DIGIT", R"(/[0-9]/)"},
     {"HEXDIGIT", R"(/[0-9a-fA-F]/)"},
     {"INT", R"(/[0-9]+/)"},
     {"SIGNED_INT", R"(/[+-]?[0-9]+/)"},
-    {"DECIMAL", R"(/[0-9]+\.[0-9]*|\.[0-9]+/)"},
+    {"DECIMAL", R"(/(?:[0-9]+\.[0-9]*|\.[0-9]+)/)"},
+    {"_EXP", R"(/[eE][+-]?[0-9]+/)"},
     {"FLOAT",
-     R"(/[0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?/)"},
+     R"(/(?:[0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)"},
     {"SIGNED_FLOAT",
      R"(/[+-]?([0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)"},
     {"NUMBER", R"(/([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)"},
     {"SIGNED_NUMBER",
      R"(/[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)"},
-    {"ESCAPED_STRING", R"x(/"(\\.|[^"\\\n])*"/)x"},
-    {"LCASE_LETTER", R"("a".."z")"},
-    {"UCASE_LETTER", R"("A".."Z")"},
+    {"_STRING_INNER", R"(/.*?/)"},
+    {"_STRING_ESC_INNER", R"(/.*?(?<!\\)(\\\\)*?/)"},
+    {"ESCAPED_STRING", R"x(/"[^"\\\n]*(\\.[^"\\\n]*)*"/)x"},
+    {"LCASE_LETTER", R"(/[a-z]/)"},
+    {"UCASE_LETTER", R"(/[A-Z]/)"},
     {"LETTER", R"(/[a-zA-Z]/)"},
     {"WORD", R"(/[a-zA-Z]+/)"},
     {"CNAME", R"(/[_a-zA-Z][_a-zA-Z0-9]*/)"},
@@ -39,10 +42,10 @@ inline constexpr common_terminal common_terminals[]{
     {"WS", R"(/[ \t\f\r\n]+/)"},
     {"CR", R"(/\r/)"},
     {"LF", R"(/\n/)"},
-    {"NEWLINE", R"x(/(\r?\n)+/)x"},
+    {"NEWLINE", R"(/(\r?\n)+/)"},
     {"SH_COMMENT", R"(/#[^\n]*/)"},
     {"CPP_COMMENT", R"(/\/\/[^\n]*/)"},
-    {"C_COMMENT", R"x(/\/\*([^*]|\*+[^*\/])*\*+\//)x"},
+    {"C_COMMENT", R"x(/\/\*(?s:.*?)\*\//)x"},
     {"SQL_COMMENT", R"(/--[^\n]*/)"},
 };
 

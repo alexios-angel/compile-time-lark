@@ -2,15 +2,17 @@
 #define CTLARK__READER__HPP
 
 #include "common.hpp"
+#include "cursor.hpp"
 #include "node.hpp"
+#include "regex_reader.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
 #endif
 
-// Reads the text of a grammar: rules, terminals, %ignore and %import, and
-// the regexes in them. An ordinary recursive-descent parser that hands
-// what it finds to a builder (grammar_tables in compile.hpp).
+// Reads the text of a grammar: rules, terminals, %ignore and %import. An
+// ordinary recursive-descent parser that hands what it finds to a builder
+// (grammar_tables in compile.hpp).
 //
 //   item         !?name.priority: expansions | %ignore ... | %import ...
 //   expansions   sequence -> alias | sequence ...   (| may start a line)
@@ -18,26 +20,12 @@
 //   atom         name  NAME  "text"i  "a".."z"  /regex/flags  (...)  [...]
 //
 // Comments start with // or #. Not read, so an error: %declare, %override,
-// %extend, templates name{...}; in a regex: anchors, lazy and possessive
-// quantifiers, back-references, lookbehind and the flag x.
+// %extend and templates name{...}.
 
 namespace ctlark::detail {
 
-constexpr bool is_digit(char c) noexcept { return c >= '0' && c <= '9'; }
-constexpr bool is_lower(char c) noexcept { return c >= 'a' && c <= 'z'; }
-constexpr bool is_upper(char c) noexcept { return c >= 'A' && c <= 'Z'; }
-constexpr int byte_of(char c) noexcept { return static_cast<unsigned char>(c); }
-
-template <typename Builder> struct reader {
-  static constexpr int max_depth = 64;
-  static constexpr int max_number = 1000000;
-
-  std::string_view text;
+template <typename Builder> struct reader : cursor {
   Builder &b;
-  std::size_t at = 0;
-  bool ok = true;
-  std::size_t error_at = 0; // the first character that fits nowhere
-  int depth = 0;
 
   struct name_type {
     std::string_view view{};
@@ -46,35 +34,17 @@ template <typename Builder> struct reader {
 
   enum class defines { rule, terminal, ignore };
 
-  // --- characters
+  /// Says whether the text is a grammar.
+  constexpr bool read() noexcept {
+    skip_blank();
+    while (ok() && !ended()) {
+      read_item();
+    }
+    return ok();
+  }
 
-  constexpr bool fail() noexcept {
-    if (ok) {
-      ok = false;
-      error_at = at;
-    }
-    return false;
-  }
-  constexpr char peek(std::size_t ahead = 0) const noexcept {
-    return at + ahead < text.size() ? text[at + ahead] : '\0';
-  }
-  constexpr bool take(char c) noexcept {
-    if (at == text.size() || text[at] != c) {
-      return false;
-    }
-    ++at;
-    return true;
-  }
-  constexpr bool take(std::string_view word) noexcept {
-    if (text.substr(at, word.size()) != word) {
-      return false;
-    }
-    at += word.size();
-    return true;
-  }
-  constexpr bool expect(char c) noexcept { return take(c) || fail(); }
-
-  // --- blanks
+private:
+  // Blanks
 
   constexpr void skip_spaces() noexcept {
     while (peek() == ' ' || peek() == '\t' || peek() == '\r') {
@@ -85,165 +55,142 @@ template <typename Builder> struct reader {
     return peek() == '#' || (peek() == '/' && peek(1) == '/');
   }
   constexpr bool at_line_end() const noexcept {
-    return at == text.size() || peek() == '\n' || at_comment();
+    return ended() || peek() == '\n' || at_comment();
   }
-  // spaces, line ends and comments
+
+  /// Goes behind spaces, line ends and comments.
   constexpr void skip_blank() noexcept {
-    while (true) {
+    do {
       skip_spaces();
-      if (at_comment()) {
-        while (at < text.size() && text[at] != '\n') {
-          ++at;
-        }
+      const bool is_comment = at_comment();
+      while (is_comment && !ended() && peek() != '\n') {
+        ++at;
       }
-      if (!take('\n')) {
-        return;
-      }
-    }
+    } while (take('\n'));
   }
 
-  // --- names and numbers
+  // Names and numbers
 
-  constexpr name_type name() noexcept {
-    const std::size_t from = at;
-    while (take('_')) {
-    }
+  constexpr name_type read_name() noexcept {
+    const int from = at;
+    take('_');
     const bool terminal = is_upper(peek());
     if (!terminal && !is_lower(peek())) {
-      fail();
+      fail(peek() == '_' ? "names that begin with __ are reserved"
+                         : "a name is missing here",
+           at - from);
       return {};
     }
-    while (peek() == '_' || is_digit(peek()) ||
-           (terminal ? is_upper(peek()) : is_lower(peek()))) {
+    while (is_name(peek()) &&
+           !(terminal ? is_lower(peek()) : is_upper(peek()))) {
       ++at;
     }
-    return name_type{text.substr(from, at - from), terminal};
-  }
-  constexpr int digits() noexcept {
-    if (!is_digit(peek())) {
-      fail();
-    }
-    int value = 0;
-    while (ok && is_digit(peek())) {
-      value = value * 10 + (text[at] - '0');
-      if (value > max_number) {
-        fail();
-      }
-      ++at;
-    }
-    return value;
-  }
-  constexpr int number() noexcept {
-    if (take('-')) {
-      return -digits();
-    }
-    take('+');
-    return digits();
+    return {text.substr(static_cast<std::size_t>(from),
+                        static_cast<std::size_t>(at - from)),
+            terminal};
   }
 
-  // --- nodes
+  constexpr int need_number() noexcept {
+    const bool is_below = take('-');
+    if (!is_below) {
+      take('+');
+    }
+    const int value = read_number();
+    if (value == none) {
+      fail("a number is missing here");
+    }
+    return is_below ? -value : value;
+  }
 
-  constexpr int wrap(pk kind, int child, int first = 0,
-                     int second = 0) noexcept {
-    const int self = b.add(kind, first, second);
-    b.link(self, -1, child);
+  // Items
+
+  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0) noexcept {
+    const int self = b.add(kind, a, b_of_it);
+    b.link(self, none, child);
     return self;
   }
-  constexpr bool enter() noexcept { return ++depth <= max_depth || fail(); }
 
-  // --- the file
-
-  // Returns false when the text is not a grammar.
-  constexpr bool file() noexcept {
-    skip_blank();
-    while (ok && at < text.size()) {
-      item();
-    }
-    return ok;
-  }
-
-  constexpr void item() noexcept {
+  constexpr void read_item() noexcept {
     if (take('%')) {
-      statement();
+      read_statement();
       return;
     }
+    const int from = at;
     bool bang = take('!');
     const bool cond = take('?');
-    if (cond && !bang) {
-      bang = take('!');
-    }
-    const name_type defined = name();
+    bang = bang || (cond && take('!'));
+    const name_type defined = read_name();
     if (defined.terminal && (bang || cond)) {
-      fail();
+      fail("only a rule can have ! or ?", at - from);
     }
     skip_spaces();
     int priority = 0;
     if (take('.')) {
-      priority = number();
+      priority = need_number();
       skip_spaces();
     }
-    if (!ok || !expect(':')) {
+    if (!need(':', "a : is missing here")) {
       return;
     }
     if (defined.terminal) {
-      expansions(defines::terminal, b.def_term(defined.view, priority));
+      read_expansions(defines::terminal, b.def_term(defined.view, priority));
     } else {
-      expansions(defines::rule, b.def_rule(defined.view, bang, cond, priority));
+      read_expansions(defines::rule,
+                      b.def_rule(defined.view, bang, cond, priority));
     }
   }
 
-  constexpr void statement() noexcept {
+  constexpr void read_statement() noexcept {
     if (take("ignore")) {
-      expansions(defines::ignore, -1);
+      read_expansions(defines::ignore, none);
     } else if (take("import")) {
-      import();
+      read_import();
     } else {
-      fail();
+      fail("only %ignore and %import are supported", 1);
     }
   }
 
-  // --- %import
+  // %import
 
-  constexpr void import() noexcept {
+  constexpr void read_import() noexcept {
     if (peek() != ' ' && peek() != '\t') {
-      fail();
+      fail("a space is missing behind %import");
     }
     skip_spaces();
-    std::string_view library = name().view;
+    std::string_view library = read_name().view;
     std::string_view last{};
     bool known = library == "common";
-    while (ok && take('.')) {
-      if (!last.empty()) {
-        known = false;
-      }
-      last = name().view;
+    while (ok() && take('.')) {
+      known = known && last.empty();
+      last = read_name().view;
     }
     skip_spaces();
+    const int from = at;
     if (take('(')) {
       known = known && last.empty();
       do {
         skip_spaces();
-        last = name().view;
+        last = read_name().view;
         import_one(known, last, last);
         skip_spaces();
-      } while (ok && take(','));
-      expect(')');
+      } while (ok() && take(','));
+      close(')', from);
     } else if (take("->")) {
       skip_spaces();
-      import_one(known, last, name().view);
+      import_one(known, last, read_name().view);
     } else {
       import_one(known, last, last);
     }
     skip_spaces();
     if (!at_line_end()) {
-      fail();
+      fail("the line has to end here");
     }
     skip_blank();
   }
 
   constexpr void import_one(bool known, std::string_view terminal,
                             std::string_view alias) noexcept {
-    if (!ok) {
+    if (!ok()) {
       return;
     }
     if (!known || terminal.empty()) {
@@ -255,14 +202,14 @@ template <typename Builder> struct reader {
       b.fail("ctlark: %import: not a supported common.* terminal", terminal);
       return;
     }
-    reader imported{body, b};
-    b.def_import(alias, imported.sequence());
+    reader imported{{body}, b};
+    b.def_import(alias, imported.read_sequence());
   }
 
-  // --- expansions
+  // Expansions
 
-  // after an alternative: does another one follow?
-  constexpr bool another(bool &line_over) noexcept {
+  /// Whether another alternative follows, maybe in the next line.
+  constexpr bool take_or(bool &line_over) noexcept {
     line_over = at_line_end();
     if (line_over) {
       skip_blank();
@@ -270,21 +217,12 @@ template <typename Builder> struct reader {
     return take('|');
   }
 
-  constexpr void expansions(defines what, int symbol) noexcept {
+  constexpr void read_expansions(defines what, int symbol) noexcept {
     bool line_over = false;
     do {
-      const int root = sequence();
-      std::string_view alias{};
-      if (take("->")) {
-        skip_spaces();
-        const name_type renamed = name();
-        if (renamed.terminal) {
-          fail();
-        }
-        alias = renamed.view;
-        skip_spaces();
-      }
-      if (!ok) {
+      const int root = read_sequence();
+      const std::string_view alias = read_alias();
+      if (!ok()) {
         return;
       }
       if (what == defines::rule) {
@@ -296,10 +234,24 @@ template <typename Builder> struct reader {
       } else {
         b.add_ignore(root);
       }
-    } while (another(line_over));
+    } while (take_or(line_over));
     if (!line_over) {
-      fail();
+      fail("this fits nowhere");
     }
+  }
+
+  constexpr std::string_view read_alias() noexcept {
+    if (!take("->")) {
+      return {};
+    }
+    skip_spaces();
+    const name_type alias = read_name();
+    if (alias.terminal) {
+      fail("an alias is written like a rule, in lower case",
+           static_cast<int>(alias.view.size()));
+    }
+    skip_spaces();
+    return alias.view;
   }
 
   constexpr bool at_atom() const noexcept {
@@ -307,331 +259,199 @@ template <typename Builder> struct reader {
     return c == '"' || c == '(' || c == '[' || c == '_' || is_lower(c) ||
            is_upper(c) || (c == '/' && !at_comment());
   }
-  constexpr int sequence() noexcept {
+
+  constexpr int read_sequence() noexcept {
     const int self = b.add(pk::seq);
-    int last = -1;
+    int last = none;
     skip_spaces();
-    while (ok && at_atom()) {
-      last = b.link(self, last, quantified(atom()));
+    while (ok() && at_atom()) {
+      last = b.link(self, last, read_quantified(read_atom()));
     }
     return self;
   }
 
-  constexpr int atom() noexcept {
+  constexpr int read_atom() noexcept {
     if (peek() == '"') {
-      return literal();
+      return read_literal();
     }
     if (take('/')) {
-      return regex();
+      return read_regex();
     }
     if (take('(')) {
-      return group(')');
+      return read_group(')');
     }
     if (take('[')) {
-      return wrap(pk::opt, group(']'));
+      return wrap(pk::rep, read_group(']'), 0, 1);
     }
-    const name_type used = name();
-    return ok ? b.add_ref(used.view, used.terminal) : 0;
+    const name_type used = read_name();
+    return ok() ? b.add_ref(used.view, used.terminal) : 0;
   }
 
-  // what follows an atom, and the spaces up to the next one
-  constexpr int quantified(int node) noexcept {
-    while (ok) {
-      skip_spaces();
-      if (take('*')) {
-        node = wrap(pk::star, node);
-      } else if (take('+')) {
-        node = wrap(pk::plus, node);
-      } else if (take('?')) {
-        node = wrap(pk::opt, node);
-      } else if (take('~')) {
-        skip_spaces();
-        const int low = number();
-        int high = low;
-        if (take("..")) {
-          skip_spaces();
-          high = number();
-        }
-        if (low < 0 || high < low) {
-          fail();
-        }
-        node = wrap(pk::rep, node, low, high);
-      } else {
-        break;
+  /// Reads what follows an atom, and the spaces up to the next one.
+  constexpr int read_quantified(int node) noexcept {
+    skip_spaces();
+    if (take('*')) {
+      node = wrap(pk::rep, node, 0, none);
+    } else if (take('+')) {
+      node = wrap(pk::rep, node, 1, none);
+    } else if (take('?')) {
+      if (is_lower(peek())) { // lark takes this for the begin of a rule
+        fail("a space is missing behind this ?", 1);
       }
+      node = wrap(pk::rep, node, 0, 1);
+    } else if (take('~')) {
+      node = read_counted(node);
     }
+    skip_spaces();
     return node;
   }
 
-  constexpr int group(char close) noexcept {
+  /// Reads n or n..m behind a ~.
+  constexpr int read_counted(int node) noexcept {
+    skip_spaces();
+    const int from = at;
+    const int low = need_number();
+    int high = low;
+    if (take("..")) {
+      skip_spaces();
+      high = need_number();
+    }
+    if (low < 0 || high < low) {
+      fail("this is no range from a lower to a higher number", at - from);
+    }
+    return wrap(pk::rep, node, low, high);
+  }
+
+  /// Reads the alternatives behind a ( or a [.
+  constexpr int read_group(char last_of_it) noexcept {
+    const int from = at - 1;
     if (!enter()) {
       return 0;
     }
     const int all = b.add(pk::alt);
-    int last = -1;
+    int last = none;
     int count = 0;
     bool line_over = false;
     do {
-      last = b.link(all, last, sequence());
+      last = b.link(all, last, read_sequence());
       ++count;
-    } while (ok && another(line_over));
-    expect(close);
+    } while (ok() && take_or(line_over));
+    if (line_over || ended()) {
+      fail("this is never closed", at - from);
+    }
+    need(last_of_it, "this fits nowhere");
     --depth;
     return count == 1 ? last : all;
   }
 
-  // --- "text", "text"i and "a".."z"
+  // Texts and regexes
 
-  struct span {
-    int off = 0;
-    int len = 0;
+  /// The characters between two quotation marks. They go to the pool.
+  struct quoted {
+    int from;
+    int count;
+    int last; ///< the last character
   };
 
-  constexpr span quoted() noexcept {
-    expect('"');
-    const int from = b.pool_count;
-    while (ok && !take('"')) {
-      if (at == text.size() || text[at] == '\n') {
-        fail();
-      } else if (take('\\')) {
-        b.pool_push(static_cast<char>(escaped()));
-      } else {
-        b.pool_push(text[at++]);
+  constexpr quoted read_quoted() noexcept {
+    const int from = at;
+    quoted made{b.pool_count, 0, 0};
+    need('"', "a \" is missing here");
+    while (ok() && !take('"')) {
+      character c = next();
+      if (ended() || peek() == '\n') {
+        fail("this is never closed", at - from);
       }
-    }
-    return span{from, b.pool_count - from};
-  }
-
-  constexpr int literal() noexcept {
-    const span low = quoted();
-    const bool ci = take('i');
-    if (take("..")) {
-      skip_spaces();
-      const span high = quoted();
-      if (ci || low.len != 1 || high.len != 1 ||
-          byte_of(b.pool[low.off]) > byte_of(b.pool[high.off])) {
-        fail();
-        return 0;
+      if (c.code == '\\' && c.size == 1 &&
+          (peek(1) == '\\' || peek(1) == '"')) {
+        c = {peek(1), 2};
       }
-      return b.add(pk::range, byte_of(b.pool[low.off]),
-                   byte_of(b.pool[high.off]));
+      at += c.size;
+      b.pool_add_character(c.code);
+      made.last = c.code;
+      ++made.count;
     }
-    const int node = b.add(pk::str, low.off, low.len);
-    return ci ? wrap(pk::ci, node) : node;
+    if (made.count == 0) {
+      fail("a text can't be empty", 2);
+    }
+    return made;
   }
 
-  constexpr int hex_digit() noexcept {
-    const char c = peek();
-    ++at;
-    if (is_digit(c)) {
-      return c - '0';
+  /// Reads "text", "text"i or "a".."z".
+  constexpr int read_literal() noexcept {
+    const int from = at;
+    const quoted low = read_quoted();
+    const int size = b.pool_count - low.from;
+    const bool any_case = take('i');
+    if (!take("..")) {
+      return b.add(pk::str, low.from, size, any_case ? folds : 0);
     }
-    if (c >= 'a' && c <= 'f') {
-      return c - 'a' + 10;
+    skip_spaces();
+    const quoted high = read_quoted();
+    if (any_case || low.count != 1 || high.count != 1 || low.last > high.last) {
+      fail("this is no range from a lower to a higher character", at - from);
     }
-    if (c >= 'A' && c <= 'F') {
-      return c - 'A' + 10;
-    }
-    --at;
-    fail();
-    return 0;
-  }
-  // the character that an escape stands for, after the backslash
-  constexpr int escaped() noexcept {
-    const char c = peek();
-    if (c == '\n' || at == text.size()) {
-      fail();
-      return 0;
-    }
-    ++at;
-    switch (c) {
-    case 'n':
-      return 0x0A;
-    case 't':
-      return 0x09;
-    case 'r':
-      return 0x0D;
-    case 'f':
-      return 0x0C;
-    case 'v':
-      return 0x0B;
-    case 'x': {
-      const int high = hex_digit();
-      return high * 16 + hex_digit();
-    }
-    default:
-      break;
-    }
-    if (is_digit(c) || is_lower(c) || is_upper(c)) {
-      --at;
-      fail();
-    }
-    return byte_of(c);
+    return b.add(pk::range, low.last, high.last);
   }
 
-  // --- /regex/flags
-
-  constexpr int regex() noexcept {
-    int node = wrap(pk::rx, regex_alternatives());
-    expect('/');
-    while (true) {
-      if (take('i')) {
-        node = wrap(pk::ci, node);
-      } else if (take('s')) {
-        node = wrap(pk::dotall, node);
-      } else if (!take('m') && !take('l') &&
-                 !take('u')) { // no effect without anchors
-        break;
+  /// Reads a regex behind its first slash. It ends at the first slash that has
+  /// no backslash before it.
+  constexpr int read_regex() noexcept {
+    const int from = at;
+    const int in_pool = b.pool_count;
+    bool has_lines = false;
+    while (ok() && !ended() && peek() != '/') {
+      has_lines = has_lines || peek() == '\n';
+      copy_evaluated();
+    }
+    close('/', from - 1);
+    const int size = b.pool_count - in_pool;
+    const int flags = read_flags();
+    if (has_lines && (flags & verbose) == 0) {
+      fail("only a regex with the flag x can have more than one line",
+           at - from + 1);
+    }
+    regex_reader<Builder> inside{
+        {b.pool_view(in_pool, size)}, b, (flags & verbose) != 0};
+    const int all = ok() ? inside.read() : 0;
+    if (!inside.ok()) {
+      at = from;
+      while (b.pool_count - in_pool - size < inside.problem_at && b.ok) {
+        copy_evaluated(); // up to the same place
       }
+      fail(inside.problem);
     }
-    if (peek() == 'x') {
-      fail();
-    }
-    return node;
+    return wrap(
+        pk::rx, all,
+        b.add_regex({in_pool, size, flags, inside.groups, inside.asks}));
   }
 
-  constexpr int regex_alternatives() noexcept {
-    if (!enter()) {
-      return 0;
-    }
-    const int all = b.add(pk::alt);
-    int last = -1;
-    int count = 0;
-    do {
-      last = b.link(all, last, regex_sequence());
-      ++count;
-    } while (ok && take('|'));
-    --depth;
-    return count == 1 ? last : all;
-  }
-
-  constexpr int regex_sequence() noexcept {
-    const int self = b.add(pk::seq);
-    int last = -1;
-    while (ok && at < text.size() && peek() != '/' && peek() != '|' &&
-           peek() != ')') {
-      last = b.link(self, last, regex_quantified(regex_atom()));
-    }
-    return self;
-  }
-
-  constexpr int regex_atom() noexcept {
-    if (take('(')) {
-      return regex_group();
-    }
-    if (take('[')) {
-      return regex_class();
-    }
-    if (take('.')) {
-      return b.add(pk::any);
-    }
-    switch (peek()) {
-    case '*':
-    case '+':
-    case '?':
-    case '{':
-    case '^':
-    case '$':
-      fail();
-      return 0;
-    default:
-      return regex_character();
-    }
-  }
-
-  constexpr int regex_group() noexcept {
-    pk look = pk::seq;
-    if (take('?')) {
-      if (take('=')) {
-        look = pk::plook;
-      } else if (take('!')) {
-        look = pk::nlook;
-      } else {
-        expect(':');
+  /// Reads a character of a regex, or an escape, and adds what lark makes of it
+  /// to the pool.
+  constexpr void copy_evaluated() noexcept {
+    character c = next();
+    at += c.size;
+    if (c.code == '\\' && c.size == 1) {
+      if (peek() != '"') {
+        b.pool_push('\\');
       }
+      c = read_character(text, at);
+      at += c.size;
     }
-    const int inner = regex_alternatives();
-    expect(')');
-    return look == pk::seq ? inner : wrap(look, inner);
+    if (c.size > 0) {
+      b.pool_add_character(c.code);
+    }
   }
 
-  constexpr int regex_quantified(int node) noexcept {
-    if (take('*')) {
-      node = wrap(pk::star, node);
-    } else if (take('+')) {
-      node = wrap(pk::plus, node);
-    } else if (take('?')) {
-      node = wrap(pk::opt, node);
-    } else if (take('{')) {
-      const int low = digits();
-      int high = low;
-      if (take(',')) {
-        high = peek() == '}' ? -1 : digits();
-      }
-      if (high >= 0 && high < low) {
-        fail();
-      }
-      expect('}');
-      node = wrap(pk::rep, node, low, high);
-    } else {
-      return node;
+  constexpr int read_flags() noexcept {
+    int flags = 0;
+    for (; peek() != 'a' && flag_of(peek()) != none; ++at) {
+      flags |= flag_of(peek());
     }
-    // a second quantifier would make this one lazy or possessive
-    if (peek() == '*' || peek() == '+' || peek() == '?' || peek() == '{') {
-      fail();
+    if (peek() == 'l') {
+      fail("Python takes the flag l only for bytes");
     }
-    return node;
-  }
-
-  // one character or \w \d \s \W \D \S, in a class or outside
-  constexpr int regex_character() noexcept {
-    if (at == text.size() || text[at] == '\n') {
-      fail();
-      return 0;
-    }
-    if (!take('\\')) {
-      return b.add(pk::chr, byte_of(text[at++]));
-    }
-    if (take('w')) {
-      return b.add(pk::cw);
-    }
-    if (take('d')) {
-      return b.add(pk::cd);
-    }
-    if (take('s')) {
-      return b.add(pk::cs);
-    }
-    if (take('W')) {
-      return b.add(pk::cnw);
-    }
-    if (take('D')) {
-      return b.add(pk::cnd);
-    }
-    if (take('S')) {
-      return b.add(pk::cns);
-    }
-    return b.add(pk::chr, escaped());
-  }
-
-  constexpr int regex_class() noexcept {
-    const int self = b.add(pk::cls, take('^') ? 1 : 0);
-    int last = -1;
-    do { // a ] in the first place is a character
-      const int low = regex_character();
-      if (ok && peek() == '-' && peek(1) != ']') {
-        ++at;
-        const int high = regex_character();
-        cnode &range = b.nodes[low];
-        if (range.kind != pk::chr || b.nodes[high].kind != pk::chr ||
-            range.a > b.nodes[high].a) {
-          fail();
-        }
-        range.kind = pk::range;
-        range.b = b.nodes[high].a;
-      }
-      last = b.link(self, last, low);
-    } while (ok && !take(']'));
-    return self;
+    return flags;
   }
 };
 

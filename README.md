@@ -74,11 +74,11 @@ Four layers, each feeding the next, all during compilation:
    ([`compile.hpp`](include/ctlark/compile.hpp)):
    - quantifiers, groups and alternations desugar into synthetic spliced rules (a plain CFG)
    - string literals become keyword terminals (merged with a terminal defined as the same literal, so `"let"` and `LET: "let"` are one token)
-   - every terminal pattern compiles to a Thompson NFA over bytes
+   - every terminal becomes a small program for a machine that matches just like Python's `re` ([`machine.hpp`](include/ctlark/machine.hpp))
 
 3. **The input is lexed and parsed as values**
-   ([`earley.hpp`](include/ctlark/earley.hpp)): all terminal NFAs run
-   together with longest-match-wins, `%ignore`d terminals are dropped,
+   ([`earley.hpp`](include/ctlark/earley.hpp)): of the terminals that
+   can come next, the longest match wins, `%ignore`d terminals are dropped,
    and an Earley parser with the Aycock-Horspool nullable fix
    recognizes the token stream — every CFG, left recursion included.
    One derivation is extracted deterministically and shaped by lark's
@@ -110,14 +110,15 @@ Grammar syntax:
   (filtered from trees)
 
 * `%ignore <pattern>`, `%import common.NAME [-> ALIAS]` and
-  `%import common (A, B)` for a large subset of lark's `common.lark`
+  `%import common (A, B)` for every terminal of lark's `common.lark`
   (INT, SIGNED_NUMBER, ESCAPED_STRING, CNAME, WS, comments, ...) —
   reimplemented in [`common.hpp`](include/ctlark/common.hpp)
 
-* regex subset: character classes `[a-z_]`/`[^...]`, escapes
-  `\w \d \s \W \D \S \n \t \r \f \xNN` and escaped punctuation, `.`,
-  alternation, `(?:...)` groups, `{n}`/`{n,}`/`{n,m}`, flags `i` and
-  `s` (others accepted and ignored)
+* regexes as Python's `re` takes them: sets, classes, anchors, lazy and
+  possessive quantifiers, atomic groups, groups with a name, references,
+  conditions, looks ahead and behind, comments, and the flags `i m s x u`
+  and `(?a:...)`. Texts are in UTF-8, and `\w`, `\d`, `\s` and the flag
+  `i` know the characters of Unicode that Python 3.14 knows
 
 Tree shaping matches lark: anonymous and keyword tokens are filtered
 from trees (kept under `!`), `?`/`_` inline, aliases rename (an alias
@@ -126,14 +127,17 @@ beats `?` inlining), and token values are the matched input spans.
 **Not supported, by design** (grammar-text parse errors or diagnosed
 grammar errors): `%declare`, `%override`, `%extend`, rule templates
 `name{...}`, imports outside `common.*`, recursive terminals, rule
-references inside terminals, and in regexes: anchors, lookarounds,
-lazy quantifiers and backreferences.
+references inside terminals, and in regexes: `\N{...}` and repeats
+above a million.
 
 **Documented divergences from lark:**
 
 - ambiguous grammars yield one deterministic derivation (first-listed alternative, longest-first splits) instead of a forest
 - `[x]` is plain `x?` (no `maybe_placeholders`)
 - rule priorities are parsed but not used
+- of the terminals that can come next, the longest match wins; lark takes the first that matches, in an order that it makes of their priorities and lengths
+- lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctlark refuses that and asks for `/(?:a|b)/ "c"`
+- a regex can ask for a group by its number, which lark's own numbering breaks in Python
 
 ## API
 
@@ -181,8 +185,8 @@ Tree(start, [Token(WORD, 'Hello'), Token(WORD, 'World')])
 ## Debugging
 
 A failed `parse<>()` is a `static_assert` naming the failing stage
-(lexical error, syntax error, bad grammar, pool overflow, depth
-limit). The details are one query away, all computed at compile time:
+(lexical error, syntax error, bad grammar, pool overflow). The details
+are one query away, all computed at compile time:
 
 ```c++
 constexpr auto info = ctlark::error_info<grammar, "[1, 2,]", "value">();
@@ -201,11 +205,18 @@ constexpr auto why = ctlark::error_message<grammar, "[1, 2,]", "value">();
 
 `error_message()` renders into static storage, so it can be
 `static_assert`ed against, printed at runtime, or surfaced in your own
-diagnostics. For grammar-text syntax errors,
-`grammar_error_info<grammar>()` gives the line and column *in the
-grammar text* where the Lark parse stopped, and `grammar_error()`
-messages name the offending symbol
-(`ctlark: reference to an undefined rule 'missing'`).
+diagnostics. `grammar_error<grammar>()` does the same for a grammar. It
+names the rule or terminal that is wrong
+(`ctlark: reference to an undefined rule 'missing'`), or shows the place
+where the text can't be read:
+
+```
+ctlark: the grammar text is not valid Lark at line 2, column 8: this is never closed
+  word: /[a-z+/
+         ^
+```
+
+`grammar_error_info<grammar>()` gives that place as numbers.
 
 **Verbose compiler errors.** Define `CTLARK_VERBOSE_ERRORS` and a
 failed `parse<>()` also instantiates a marker template whose arguments
@@ -265,8 +276,8 @@ constexpr budget in normal builds.
 
 **Overflow vs the compiler's budget.** Two different things can stop
 a big parse: the library's own pools
-(`error_kind::overflow`/`depth` — queryable, raise the input size or
-simplify the grammar) and the compiler's constexpr-step ceiling (a
+(`error_kind::overflow` — queryable, raise the input size or simplify
+the grammar) and the compiler's constexpr-step ceiling (a
 hard compiler error naming `-fconstexpr-steps` or
 `-fconstexpr-ops-limit` — not catchable; raise the flags below).
 

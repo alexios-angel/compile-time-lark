@@ -1,49 +1,79 @@
 #ifndef CTLARK__NODE__HPP
 #define CTLARK__NODE__HPP
 
+#include "program.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstdint>
 #endif
 
-// The parts of a grammar as the reader (reader.hpp) leaves them for
-// compile.hpp: a tree of nodes in one array, linked by index.
+// The parts of a grammar as the readers (reader.hpp, regex_reader.hpp) leave
+// them for compile.hpp: a tree of nodes in one array, linked by their numbers.
 
 namespace ctlark::detail {
 
 enum class pk : std::uint8_t {
-  seq,    // children in order
-  alt,    // children are alternatives
-  star,   // one child, zero or more
-  plus,   // one child, one or more
-  opt,    // one child, zero or one
-  rep,    // one child, a = min, b = max (-1 = unbounded)
-  chr,    // a = the character
-  range,  // a = low, b = high
-  any,    // any character (except newline, unless dotall)
-  str,    // literal string: a = pool offset, b = length
-  cls,    // character class, a = 1 if negated, children are members
-  cw,     // \w   word character
-  cd,     // \d   digit
-  cs,     // \s   whitespace
-  cnw,    // \W
-  cnd,    // \D
-  cns,    // \S
-  rref,   // rule reference, a = symbol id
-  tref,   // terminal reference, a = symbol id
-  ci,     // one child, match case-insensitively
-  dotall, // one child, any also matches newline
-  rx,     // one child, came from a /regex/: ONE terminal in a rule body
-  plook,  // one child, positive lookahead (?=...): zero-width
-  nlook   // one child, negative lookahead (?!...): zero-width
+  // In rules and terminals. A regex has the first ones, too.
+  seq,   // children in order
+  rep,   // one child, a to b times. The flags are lazy and possessive
+  range, // the characters from a to b
+  alt,   // children are alternatives
+  str,   // a text: b bytes from a on in the pool. The flag is folds
+  rx,    // regex number a. The child is what it matches
+  rref,  // rule a
+  tref,  // terminal a
+
+  // In regexes only.
+  either, // children are alternatives, of which the first ones count first
+  chr,    // character a
+  dot,    // any character
+  set,    // one of the children, or, with the flag negative, none of them
+  cls,    // a character of class a, or, with the flag negative, another one
+  mode,   // one child, for which the modes a are on and the modes b are off
+  group,  // one child, which is group a
+  atomic, // one child, only in the first way that matches
+  look,   // one child, which is here. The flags are negative and behind
+  test,   // the first child if group a is set, or else the second one
+  again,  // what group a has matched
+  place,  // op number a, which asks about the place. The flag is negative
 };
 
 struct cnode {
   pk kind;
+  std::uint8_t flags;
   int a;
   int b;
   int child;
   int sib;
 };
+
+/// What is known about a regex besides its nodes.
+struct regex_text {
+  int from; ///< where its text is in the pool
+  int size;
+  int flags; ///< the letters behind it, as modes
+  int groups;
+  bool asks; ///< whether a part of it asks what a group has matched
+};
+
+/// The mode that a letter stands for, or none.
+constexpr int flag_of(char letter) noexcept {
+  switch (letter) {
+  case 'i':
+    return folds;
+  case 'm':
+    return lines;
+  case 's':
+    return dot_all;
+  case 'a':
+    return only_ascii;
+  case 'x':
+    return verbose;
+  case 'u':
+    return unicode;
+  default:
+    return none;
+  }
+}
 
 } // namespace ctlark::detail
 

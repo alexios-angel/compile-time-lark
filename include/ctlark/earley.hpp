@@ -24,7 +24,7 @@
 namespace ctlark::detail {
 
 enum class perr : std::uint8_t {
-  none,
+  nothing,
   lex,     // no terminal matches at this place
   parse,   // the text ends too early
   overflow // it needs more room
@@ -34,7 +34,7 @@ enum class perr : std::uint8_t {
 inline constexpr int expected_cap = 12;
 
 struct parse_failure {
-  perr kind = perr::none;
+  perr kind = perr::nothing;
   int at = 0;
   int expected[static_cast<std::size_t>(expected_cap)]{};
   int expected_count = 0;
@@ -55,7 +55,7 @@ struct parser {
   Tracer *trace = nullptr;
 
   chart<GT, Items> items{g};
-  lexer<GT> tokens{g, text};
+  lexer<GT, M> tokens{g, text};
   int token_symbol[M + 1]{};
   int token_at[M + 1]{};
   int token_length[M + 1]{};
@@ -73,10 +73,10 @@ struct parser {
     }
     if (items.overflow) {
       failure.kind = perr::overflow;
-    } else if (failure.kind == perr::none && !items.accepts()) {
+    } else if (failure.kind == perr::nothing && !items.accepts()) {
       failure.kind = perr::parse;
     }
-    if (failure.kind != perr::none) {
+    if (failure.kind != perr::nothing) {
       describe_failure();
     }
     trace_end();
@@ -97,8 +97,8 @@ private:
   constexpr bool find_token() noexcept {
     while (at < text.size()) {
       tokens.find(items, at);
-      if (tokens.best < 0) {
-        failure.kind = perr::lex;
+      if (tokens.best < 0 || tokens.matcher.overflow) {
+        failure.kind = tokens.matcher.overflow ? perr::overflow : perr::lex;
         return false;
       }
       if (items.is_wanted(tokens.best)) {
@@ -149,7 +149,7 @@ private:
     if constexpr (Tracer::enabled) {
       const std::int64_t offset = static_cast<std::int64_t>(at);
       switch (failure.kind) {
-      case perr::none:
+      case perr::nothing:
         trace->event("earley: accepted (tokens)", {}, token_count);
         break;
       case perr::lex:
@@ -194,7 +194,7 @@ constexpr auto run_parse_traced(Tracer *trace = nullptr) noexcept {
   p.run(StartSym);
 
   parse_result<M> r{};
-  if (p.failure.kind == perr::none) {
+  if (p.failure.kind == perr::nothing) {
     tree_builder<reader, 8 * (M + 2) + 128> builder{p, r};
     builder.build(StartSym);
     if (builder.overflow) {
@@ -202,7 +202,7 @@ constexpr auto run_parse_traced(Tracer *trace = nullptr) noexcept {
     }
   }
   r.failure = p.failure;
-  r.ok = p.failure.kind == perr::none;
+  r.ok = p.failure.kind == perr::nothing;
   return r;
 }
 
