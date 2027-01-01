@@ -38,6 +38,10 @@
   `chart.hpp` keeps all ways to read the tokens so far, and `tree_builder.hpp` makes the tree. None
   of these is a template on the grammar or the text: they get tables and memory as pointers.
   `parse_memory.hpp` has that memory, in arrays or on the heap, and says how much a text gets.
+- `include/ctparsing/automaton_maker.hpp` makes the tables of `automaton.hpp`, for grammars that never
+  need more than one token to know how to go on. `lr_rules.hpp` writes the rules for it, `lalr.hpp`
+  makes the states of a parser from them, and `dfa.hpp` those of a lexer, which knows characters only
+  as the classes of `char_classes.hpp`. `automaton_memory.hpp` has the memory for all of it.
 - `include/ctparsing/characters.hpp` knows UTF-8, letters and classes, with the tables that
   `tools/unicode_tables.py` writes. They change with the version of Python that it names.
 - `include/ctparsing/byte_run.hpp` goes over many bytes at once, in a program that runs.
