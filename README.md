@@ -179,6 +179,9 @@ template <grammar, start = "start"> class ctlark::lark {
     static constexpr bool valid;                                          // the grammar
     static constexpr std::string_view error();
 };
+
+// a number out of a text or a token: ctlark::to<double>("1.5")
+template <T> constexpr auto ctlark::to;
 ```
 
 There are three ways to hand over a text:
@@ -215,6 +218,10 @@ auto last = parser.parse(line).children()[-1];
 ```
 
 To keep a part without the rest, make a tree of it: `ctlark::parse_tree first = tree.children()[0];`
+
+`ctlark::to<T>` reads a number, in a constant as well as while a program runs: a whole one into any
+type of integer, and others into the `float` or the `double` that is nearest to the text. It throws
+a `ctlark::lark_error` if the text is no number or doesn't fit.
 
 **When a text is wrong**, `parse` throws what Python's lark raises, and `try_parse` gives the same
 as a value:

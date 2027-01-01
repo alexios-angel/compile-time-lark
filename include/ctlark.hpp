@@ -233,5 +233,6 @@ constexpr auto parse() noexcept {
 // These build on what is above.
 #include "ctlark/debug.hpp"
 #include "ctlark/lark.hpp"
+#include "ctlark/numbers.hpp"
 
 #endif
