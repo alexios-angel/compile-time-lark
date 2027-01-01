@@ -267,14 +267,6 @@ constexpr auto tables = ctlark::debug::dump_grammar<grammar>();
 Compile with `-DCTLARK_DEBUG_STDERR` to also stream trace events to
 stderr as they happen when a traced parse runs at runtime.
 
-**Internal invariants.** Define `CTLARK_DEBUG` to arm
-`CTLARK_CONSTEXPR_ASSERT` checks inside the parser. A violated check
-stops constant evaluation with an error pointing at the assert line
-and its message (the classic call-to-non-constexpr-function trick);
-at runtime it aborts. Undefined, the checks compile away entirely —
-as does the tracer when no trace log is passed, so none of this costs
-constexpr budget in normal builds.
-
 **Overflow vs the compiler's budget.** Two different things can stop
 a big parse: the library's own pools
 (`error_kind::overflow` — queryable, raise the input size or simplify

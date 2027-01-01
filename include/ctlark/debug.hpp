@@ -18,9 +18,6 @@
 //       a static string (up to the first error, if any).
 //   debug::dump_grammar<grammar>()         - the lowered terminals and
 //       productions, i.e. what the Earley parser actually runs.
-//   CTLARK_CONSTEXPR_ASSERT (assert.hpp)   - internal invariants that
-//       stop constant evaluation with a readable message; enabled by
-//       defining CTLARK_DEBUG.
 
 #include "../ctlark.hpp"
 
