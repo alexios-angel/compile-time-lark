@@ -180,8 +180,9 @@ template <byte_run::how Kind, int Count> struct run_test {
 /// Goes on to the end of a row, or to less than a block before the end of the
 /// text.
 template <byte_run::how Kind, int Count>
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   const run_test<Kind, Count> test{run};
   for (; end - from >= block_width; from += block_width) {
     const std::uint32_t found = test.ends(test.find(load_block(from)));
@@ -193,8 +194,9 @@ go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
 }
 
 template <byte_run::how Kind>
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   switch (run.count) {
   case 1:
     return go_by_ranges<Kind, 1>(run, from, end);
@@ -207,8 +209,9 @@ go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
   }
 }
 
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   switch (run.kind) {
   case byte_run::until:
     return go_by_ranges<byte_run::until>(run, from, end);
@@ -251,8 +254,9 @@ CTPARSING_FOR_TABLES run_end go_by_table(const byte_run &run, const char *from,
 
 #if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)
 /// Goes over the first blocks of a row.
-CTLL_FORCE_INLINE inline run_end
-begin_over(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end begin_over(const byte_run &run,
+                                           const char *from,
+                                           const char *end) noexcept {
 #if defined(CTPARSING_HAS_TABLES) && !defined(CTPARSING_ASKS_FOR_TABLES)
   return go_by_table(run, from, end);
 #else
@@ -277,7 +281,7 @@ go_on_over(const byte_run &run, const char *from, const char *end) noexcept {
 #endif
 
 /// Goes over bytes of a row, up to its end or not that far.
-CTLL_FORCE_INLINE inline run_end
+CTPARSING_ALWAYS_INLINE run_end
 go_over([[maybe_unused]] const byte_run &run, const char *from,
         [[maybe_unused]] const char *end) noexcept {
 #if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)

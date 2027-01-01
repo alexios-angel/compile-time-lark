@@ -26,11 +26,19 @@
 //
 // The blocks began as those of notre: https://github.com/alexios-angel/notre
 
+/// For a function that has to become a part of its callers. That a class has
+/// its body isn't enough in a module, where it has to say inline as well.
+#ifdef _MSC_VER
+#define CTPARSING_ALWAYS_INLINE __forceinline
+#else
+#define CTPARSING_ALWAYS_INLINE inline __attribute__((always_inline))
+#endif
+
 #if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
 #define CTPARSING_HAS_TABLES
 #ifdef __AVX2__
-#define CTPARSING_FOR_TABLES CTLL_FORCE_INLINE inline
+#define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
 #else
 // Nobody has told the compiler that there is AVX2, so the program has to ask.
 #define CTPARSING_ASKS_FOR_TABLES
@@ -39,7 +47,7 @@
 #elif defined(__GNUC__) && defined(__aarch64__) && defined(__ARM_NEON) &&      \
     !defined(__AARCH64EB__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_TABLES
-#define CTPARSING_FOR_TABLES CTLL_FORCE_INLINE inline
+#define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
 #elif defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
 #endif

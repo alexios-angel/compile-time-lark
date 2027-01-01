@@ -97,7 +97,10 @@ string: ESCAPED_STRING
 %ignore WS
 )x";
 CHECK(states_of<json> == 34); // Python's lark has as many
-CHECK(agree_on<json>(R"( {"a": [1, -2.5e3, "b\"c"], "d": {}, "e": null} )"));
+// Visual Studio can't read a raw string with \" as an argument of a macro.
+constexpr char all_of_json[] =
+    R"( {"a": [1, -2.5e3, "b\"c"], "d": {}, "e": null} )";
+CHECK(agree_on<json>(all_of_json));
 CHECK(agree_on<json>("[]"));
 CHECK(agree_on<json>("[[[]], [true, false]]"));
 CHECK(agree_on<json>("\"\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x98\x80\""));
@@ -282,8 +285,10 @@ TAG: /<.+?(?<=[a-z])>/
 ROUNDS: /(a?b?)*c(d*)+?e/
 %ignore " "
 )x";
-CHECK(agree_on<patterns>(R"("a\"b" "c\\" "d" "e\\\"f")"));
-CHECK(agree_on<patterns>(R"("a\")"));
+constexpr char escapes[] = R"("a\"b" "c\\" "d" "e\\\"f")";
+constexpr char no_end[] = R"("a\")";
+CHECK(agree_on<patterns>(escapes));
+CHECK(agree_on<patterns>(no_end));
 CHECK(agree_on<patterns>("<a1> <b> <c>"));
 CHECK(agree_on<patterns>("<a1>"));
 CHECK(agree_on<patterns>("abbace cdde ce"));

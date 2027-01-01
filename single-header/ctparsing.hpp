@@ -9451,11 +9451,19 @@ using constant_tree = basic_node<detail::array_memory<Length>>;
 //
 // The blocks began as those of notre: https://github.com/alexios-angel/notre
 
+/// For a function that has to become a part of its callers. That a class has
+/// its body isn't enough in a module, where it has to say inline as well.
+#ifdef _MSC_VER
+#define CTPARSING_ALWAYS_INLINE __forceinline
+#else
+#define CTPARSING_ALWAYS_INLINE inline __attribute__((always_inline))
+#endif
+
 #if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
 #define CTPARSING_HAS_TABLES
 #ifdef __AVX2__
-#define CTPARSING_FOR_TABLES CTLL_FORCE_INLINE inline
+#define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
 #else
 // Nobody has told the compiler that there is AVX2, so the program has to ask.
 #define CTPARSING_ASKS_FOR_TABLES
@@ -9464,7 +9472,7 @@ using constant_tree = basic_node<detail::array_memory<Length>>;
 #elif defined(__GNUC__) && defined(__aarch64__) && defined(__ARM_NEON) &&      \
     !defined(__AARCH64EB__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_TABLES
-#define CTPARSING_FOR_TABLES CTLL_FORCE_INLINE inline
+#define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
 #elif defined(_M_X64) && !defined(__clang__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
 #endif
@@ -9775,8 +9783,9 @@ template <byte_run::how Kind, int Count> struct run_test {
 /// Goes on to the end of a row, or to less than a block before the end of the
 /// text.
 template <byte_run::how Kind, int Count>
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   const run_test<Kind, Count> test{run};
   for (; end - from >= block_width; from += block_width) {
     const std::uint32_t found = test.ends(test.find(load_block(from)));
@@ -9788,8 +9797,9 @@ go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
 }
 
 template <byte_run::how Kind>
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   switch (run.count) {
   case 1:
     return go_by_ranges<Kind, 1>(run, from, end);
@@ -9802,8 +9812,9 @@ go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
   }
 }
 
-CTLL_FORCE_INLINE inline run_end
-go_by_ranges(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end go_by_ranges(const byte_run &run,
+                                             const char *from,
+                                             const char *end) noexcept {
   switch (run.kind) {
   case byte_run::until:
     return go_by_ranges<byte_run::until>(run, from, end);
@@ -9846,8 +9857,9 @@ CTPARSING_FOR_TABLES run_end go_by_table(const byte_run &run, const char *from,
 
 #if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)
 /// Goes over the first blocks of a row.
-CTLL_FORCE_INLINE inline run_end
-begin_over(const byte_run &run, const char *from, const char *end) noexcept {
+CTPARSING_ALWAYS_INLINE run_end begin_over(const byte_run &run,
+                                           const char *from,
+                                           const char *end) noexcept {
 #if defined(CTPARSING_HAS_TABLES) && !defined(CTPARSING_ASKS_FOR_TABLES)
   return go_by_table(run, from, end);
 #else
@@ -9872,7 +9884,7 @@ go_on_over(const byte_run &run, const char *from, const char *end) noexcept {
 #endif
 
 /// Goes over bytes of a row, up to its end or not that far.
-CTLL_FORCE_INLINE inline run_end
+CTPARSING_ALWAYS_INLINE run_end
 go_over([[maybe_unused]] const byte_run &run, const char *from,
         [[maybe_unused]] const char *end) noexcept {
 #if defined(CTPARSING_HAS_BLOCKS) || defined(CTPARSING_HAS_TABLES)
@@ -12511,7 +12523,7 @@ namespace ctparsing::detail {
 /// but for a calculation it waits until all that goes into it is there. In a
 /// loop where each step needs the last one, the waiting takes longer than the
 /// work.
-template <typename T> CTLL_FORCE_INLINE inline T guess(T value) noexcept {
+template <typename T> CTPARSING_ALWAYS_INLINE T guess(T value) noexcept {
 #ifdef __GNUC__
   __asm__ volatile("" : "+r"(value));
 #endif
@@ -12558,15 +12570,15 @@ struct token_finder {
   const char *here;  ///< behind the token
   const char *begin; ///< of the token
 
-  constexpr token_finder(const automaton_view &automaton,
-                         const grammar_view &grammar,
+  constexpr token_finder(const automaton_view &its_tables,
+                         const grammar_view &its_grammar,
                          std::string_view of) noexcept
-      : a{automaton}, tables{&automaton}, g{&grammar}, text{of.data()},
+      : a{its_tables}, tables{&its_tables}, g{&its_grammar}, text{of.data()},
         end{text + of.size()}, here{text}, begin{text} {}
 
   /// Finds what matches at this place, and goes behind it. Gives the number in
   /// the first column of its row, or 0.
-  CTLL_FORCE_INLINE constexpr int match(int first_row) noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr int match(int first_row) noexcept {
     begin = here;
     std::uint32_t row = static_cast<std::uint32_t>(first_row);
     while (here != end) {
@@ -12604,13 +12616,14 @@ private:
   };
 
   /// Goes over the run that begins here. Says whether the match ends with it.
-  CTLL_FORCE_INLINE bool take_run(std::uint32_t cell) noexcept {
+  CTPARSING_ALWAYS_INLINE bool take_run(std::uint32_t cell) noexcept {
     const run_end stop =
         go_over(*find_run((cell & cell_runs) / cell_run), here, end);
     here = stop.here;
     return stop.is_known && (cell & cell_closed) != 0;
   }
-  CTLL_FORCE_INLINE const byte_run *find_run(std::uint32_t number) noexcept {
+  CTPARSING_ALWAYS_INLINE const byte_run *
+  find_run(std::uint32_t number) noexcept {
     switch (number) {
     case 1:
       return guess(a.runs);
@@ -12659,7 +12672,7 @@ private:
     }
     return last;
   }
-  CTLL_FORCE_INLINE constexpr int match_again(int first_row) noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr int match_again(int first_row) noexcept {
     const shorter_match found =
         find_shorter(*tables, *g, first_row, begin, here);
     here = found.end;
@@ -12681,15 +12694,15 @@ template <typename Room> struct shift_reduce : token_finder {
   int last_production = 0;
   bool gave_up = false; ///< because there is no more memory
 
-  constexpr shift_reduce(const automaton_view &automaton,
-                         const grammar_view &grammar, std::string_view of,
+  constexpr shift_reduce(const automaton_view &its_tables,
+                         const grammar_view &its_grammar, std::string_view of,
                          Room &with) noexcept
-      : token_finder{automaton, grammar, of}, room{&with}, memory{with},
+      : token_finder{its_tables, its_grammar, of}, room{&with}, memory{with},
         last{with.stack + with.most.stacked - 1},
         kids_end{with.kids + with.most.kids}, top{with.stack}, kid{with.kids} {}
 
   /// Reads the text and makes its tree. Gives false if it can't.
-  CTLL_FORCE_INLINE constexpr bool run() {
+  CTPARSING_ALWAYS_INLINE constexpr bool run() {
     int symbol = 0; ///< of a token that has been found, but not read yet
     *top = {0, 0, kid};
     then = a.parser[0].then >> wrap_bits;
@@ -12714,13 +12727,14 @@ template <typename Room> struct shift_reduce : token_finder {
   }
 
 private:
-  CTLL_FORCE_INLINE constexpr int place_of(const char *where) const noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr int
+  place_of(const char *where) const noexcept {
     return static_cast<int>(where - text);
   }
 
   /// Finds the next token that the parser can use, and gives its symbol. At the
   /// end of the text, that is the end. Gives 0 if nothing fits.
-  CTLL_FORCE_INLINE constexpr int find_token() noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr int find_token() noexcept {
     int found = 0;
     do {
       if (here == end) {
@@ -12734,7 +12748,7 @@ private:
 
   /// The row with which the lexer begins. Often that is the same one in all
   /// states of the parser.
-  CTLL_FORCE_INLINE constexpr int first_row() const noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr int first_row() const noexcept {
     if (a.first_row == none) {
       return then;
     }
@@ -12742,7 +12756,7 @@ private:
   }
 
   /// Gets more memory. Gives false if there isn't any.
-  CTLL_FORCE_INLINE constexpr bool get_room(stack_counts more) {
+  CTPARSING_ALWAYS_INLINE constexpr bool get_room(stack_counts more) {
     const stack_counts used{static_cast<int>(top - memory.stack) + 1,
                             static_cast<int>(kid - memory.kids), node_count};
     memory = room->grow(used, more);
@@ -12756,7 +12770,7 @@ private:
   }
 
   /// Reads a token. A rule that has nothing else makes its tree at once.
-  CTLL_FORCE_INLINE constexpr bool shift(int symbol, parser_cell cell) {
+  CTPARSING_ALWAYS_INLINE constexpr bool shift(int symbol, parser_cell cell) {
     if ((top == last || kid == kids_end ||
          memory.most.nodes - node_count < 2) &&
         !get_room({1, 1, 2})) {
@@ -12785,13 +12799,13 @@ private:
     }
     return true;
   }
-  CTLL_FORCE_INLINE constexpr stored_node token(int symbol,
-                                                int from) const noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr stored_node token(int symbol,
+                                                      int from) const noexcept {
     return {a.terminals[symbol], from, last_end, 0, 0, none};
   }
 
   /// A rule takes the place of its symbols.
-  CTLL_FORCE_INLINE constexpr bool reduce(int number) {
+  CTPARSING_ALWAYS_INLINE constexpr bool reduce(int number) {
     const reduction one = a.reductions[number];
     if (one.length == 0) {
       if (top == last && !get_room({1, 0, 0})) {
@@ -12818,7 +12832,7 @@ private:
   }
 
   /// Takes symbols from the stack. Most rules are short.
-  CTLL_FORCE_INLINE constexpr void take_symbols(int count) noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr void take_symbols(int count) noexcept {
     if (is_constant_evaluated() || count > 2) {
       top -= count;
     } else if (count == 2) {
@@ -12832,7 +12846,7 @@ private:
 
   /// The nodes of the last symbol become the children of a tree from the last
   /// production.
-  CTLL_FORCE_INLINE constexpr bool add_tree() {
+  CTPARSING_ALWAYS_INLINE constexpr bool add_tree() {
     const auto count = static_cast<int>(kid - top->first);
     // One more is for the root.
     if ((memory.most.nodes - node_count <= count || kid == kids_end) &&
@@ -12851,7 +12865,8 @@ private:
   }
 
   /// Gives a node its place, which is what its children need to know.
-  CTLL_FORCE_INLINE constexpr void place(const stored_node &one) noexcept {
+  CTPARSING_ALWAYS_INLINE constexpr void
+  place(const stored_node &one) noexcept {
     for (int i = 0; i < one.count; ++i) {
       memory.nodes[one.first + i].parent = node_count;
     }
@@ -12860,8 +12875,8 @@ private:
 
   /// Puts a None wherever an optional part isn't there, and takes out the
   /// tokens that only other productions want.
-  CTLL_FORCE_INLINE constexpr bool fill_gaps(int first_gap,
-                                             const reduction &one) {
+  CTPARSING_ALWAYS_INLINE constexpr bool fill_gaps(int first_gap,
+                                                   const reduction &one) {
     for (int i = one.gap_count - 1; i >= 0; --i) {
       const lr_gap gap = a.gaps[first_gap + i];
       if (kids_end - kid < gap.nones && !get_room({0, gap.nones, 0})) {
@@ -12891,7 +12906,7 @@ private:
   }
 
   /// A start rule that left its children, or none at all, is a tree as well.
-  CTLL_FORCE_INLINE constexpr bool finish() {
+  CTPARSING_ALWAYS_INLINE constexpr bool finish() {
     if (kid - top->first != 1 && !add_tree()) {
       return false;
     }
