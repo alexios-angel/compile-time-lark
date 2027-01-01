@@ -66,6 +66,8 @@ struct automaton_view {
   static constexpr int first_class = 1;
   const std::uint32_t *lexer;
   int lexer_width;
+  int first_row; ///< where every token begins, or none if that depends on the
+                 ///< state of the parser
   const unsigned char *column_of; ///< for each byte
   const byte_run *runs;
   const wide_classes *wide;

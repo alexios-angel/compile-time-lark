@@ -255,9 +255,18 @@ private:
         begin = here;
         return a.end_of_text;
       }
-      found = match(then);
+      found = match(first_row());
     } while (found % 2 != 0 && a.parser[row + found / 2].to == 0);
     return found / 2;
+  }
+
+  /// The row with which the lexer begins. Often that is the same one in all
+  /// states of the parser.
+  CTLL_FORCE_INLINE constexpr int first_row() const noexcept {
+    if (a.first_row == none) {
+      return then;
+    }
+    return is_constant_evaluated() ? a.first_row : guess(a.first_row);
   }
 
   /// Gets more memory. Gives false if there isn't any.

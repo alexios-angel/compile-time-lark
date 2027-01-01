@@ -10533,6 +10533,8 @@ struct automaton_view {
   static constexpr int first_class = 1;
   const std::uint32_t *lexer;
   int lexer_width;
+  int first_row; ///< where every token begins, or none if that depends on the
+                 ///< state of the parser
   const unsigned char *column_of; ///< for each byte
   const byte_run *runs;
   const wide_classes *wide;
@@ -10635,6 +10637,7 @@ struct lexer_maker : dfa_room {
   char_classes classes{g};
   unique_rows states{dfa_room::states};
   int width = 0; ///< of a row in the table
+  int row_count = 0;
   int run_count = 0;
   int edge_count = 0;
   int place_count = 0;
@@ -10684,6 +10687,29 @@ struct lexer_maker : dfa_room {
     for (int i = 0; i < edge_count && !overflow; ++i) {
       write_edge(edges[i]);
     }
+    row_count = states.count;
+  }
+
+  /// Makes one row of the first ones, which stands for each of them: where one
+  /// of them goes on, this row goes to the same place. Gives where it begins,
+  /// or none if two of them go to different places.
+  ///
+  /// It can find a token that the parser doesn't want. There the row that it
+  /// stands for would have found nothing, and the text is as wrong as that.
+  constexpr int join_rows(int first_states) noexcept {
+    const int joined = row_count * width;
+    if (overflow || joined + width > most_numbers) {
+      return none;
+    }
+    for (int i = (dead + 1) * width; i < first_states * width; ++i) {
+      std::uint32_t &cell = rows[joined + i % width];
+      if (cell != 0 && rows[i] != 0 && cell != rows[i]) {
+        return none;
+      }
+      cell |= rows[i];
+    }
+    ++row_count;
+    return joined;
   }
 
 private:
@@ -11700,6 +11726,7 @@ struct automaton_counts {
   int gap_count = 0;
   int symbol_count = 0;
   int lexer_width = 0;
+  int first_row = 0;
   int parser_width = 0;
   int end_of_text = 0;
 };
@@ -11734,6 +11761,7 @@ struct automaton_maker {
   lalr_maker parser{room.parser, rules};
   lexer_maker lexer{room.lexer, g, room.rules.number};
   int gap_count = 0;
+  int first_row = none; ///< of the lexer, if all states begin with the same one
   bool has_choice = false; ///< One token isn't always enough to go on.
   automaton_problem problem = automaton_problem::nothing;
 
@@ -11771,7 +11799,9 @@ struct automaton_maker {
     if (has_choice && (parser.can_go_in_circles() || parser.is_hard)) {
       problem = automaton_problem::endless;
     }
+    const int first_states = lexer.states.count;
     lexer.go_on();
+    first_row = lexer.join_rows(first_states);
     for (int i = 0; i < 256; ++i) {
       room.column_of[i] =
           static_cast<unsigned char>(automaton_view::first_class +
@@ -11781,13 +11811,14 @@ struct automaton_maker {
   }
 
   constexpr automaton_counts counts() const noexcept {
-    return {lexer.states.count * lexer.width,
+    return {lexer.row_count * lexer.width,
             parser.states.count * parser.columns,
             lexer.run_count,
             rules.production_count,
             gap_count,
             rules.symbol_count + 1,
             lexer.width,
+            first_row,
             parser.columns,
             rules.end_of_text};
   }
@@ -12217,6 +12248,7 @@ template <const automaton_counts &Counts> struct automaton_tables {
   constexpr automaton_view view() const noexcept {
     return {lexer,
             counts.lexer_width,
+            counts.first_row,
             column_of,
             runs,
             &wide,
@@ -12368,6 +12400,7 @@ public:
         column_of_(made.column_of, 256), wide_(made.wide),
         view{lexer_.data(),
              made.counts.lexer_width,
+             made.counts.first_row,
              column_of_.data(),
              runs_.data(),
              &wide_,
@@ -12694,9 +12727,18 @@ private:
         begin = here;
         return a.end_of_text;
       }
-      found = match(then);
+      found = match(first_row());
     } while (found % 2 != 0 && a.parser[row + found / 2].to == 0);
     return found / 2;
+  }
+
+  /// The row with which the lexer begins. Often that is the same one in all
+  /// states of the parser.
+  CTLL_FORCE_INLINE constexpr int first_row() const noexcept {
+    if (a.first_row == none) {
+      return then;
+    }
+    return is_constant_evaluated() ? a.first_row : guess(a.first_row);
   }
 
   /// Gets more memory. Gives false if there isn't any.

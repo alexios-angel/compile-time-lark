@@ -217,6 +217,7 @@ template <const automaton_counts &Counts> struct automaton_tables {
   constexpr automaton_view view() const noexcept {
     return {lexer,
             counts.lexer_width,
+            counts.first_row,
             column_of,
             runs,
             &wide,

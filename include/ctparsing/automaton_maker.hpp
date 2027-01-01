@@ -26,6 +26,7 @@ struct automaton_counts {
   int gap_count = 0;
   int symbol_count = 0;
   int lexer_width = 0;
+  int first_row = 0;
   int parser_width = 0;
   int end_of_text = 0;
 };
@@ -60,6 +61,7 @@ struct automaton_maker {
   lalr_maker parser{room.parser, rules};
   lexer_maker lexer{room.lexer, g, room.rules.number};
   int gap_count = 0;
+  int first_row = none; ///< of the lexer, if all states begin with the same one
   bool has_choice = false; ///< One token isn't always enough to go on.
   automaton_problem problem = automaton_problem::nothing;
 
@@ -97,7 +99,9 @@ struct automaton_maker {
     if (has_choice && (parser.can_go_in_circles() || parser.is_hard)) {
       problem = automaton_problem::endless;
     }
+    const int first_states = lexer.states.count;
     lexer.go_on();
+    first_row = lexer.join_rows(first_states);
     for (int i = 0; i < 256; ++i) {
       room.column_of[i] =
           static_cast<unsigned char>(automaton_view::first_class +
@@ -107,13 +111,14 @@ struct automaton_maker {
   }
 
   constexpr automaton_counts counts() const noexcept {
-    return {lexer.states.count * lexer.width,
+    return {lexer.row_count * lexer.width,
             parser.states.count * parser.columns,
             lexer.run_count,
             rules.production_count,
             gap_count,
             rules.symbol_count + 1,
             lexer.width,
+            first_row,
             parser.columns,
             rules.end_of_text};
   }

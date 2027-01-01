@@ -50,6 +50,7 @@ public:
         column_of_(made.column_of, 256), wide_(made.wide),
         view{lexer_.data(),
              made.counts.lexer_width,
+             made.counts.first_row,
              column_of_.data(),
              runs_.data(),
              &wide_,

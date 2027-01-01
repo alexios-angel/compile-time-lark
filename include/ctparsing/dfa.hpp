@@ -85,6 +85,7 @@ struct lexer_maker : dfa_room {
   char_classes classes{g};
   unique_rows states{dfa_room::states};
   int width = 0; ///< of a row in the table
+  int row_count = 0;
   int run_count = 0;
   int edge_count = 0;
   int place_count = 0;
@@ -134,6 +135,29 @@ struct lexer_maker : dfa_room {
     for (int i = 0; i < edge_count && !overflow; ++i) {
       write_edge(edges[i]);
     }
+    row_count = states.count;
+  }
+
+  /// Makes one row of the first ones, which stands for each of them: where one
+  /// of them goes on, this row goes to the same place. Gives where it begins,
+  /// or none if two of them go to different places.
+  ///
+  /// It can find a token that the parser doesn't want. There the row that it
+  /// stands for would have found nothing, and the text is as wrong as that.
+  constexpr int join_rows(int first_states) noexcept {
+    const int joined = row_count * width;
+    if (overflow || joined + width > most_numbers) {
+      return none;
+    }
+    for (int i = (dead + 1) * width; i < first_states * width; ++i) {
+      std::uint32_t &cell = rows[joined + i % width];
+      if (cell != 0 && rows[i] != 0 && cell != rows[i]) {
+        return none;
+      }
+      cell |= rows[i];
+    }
+    ++row_count;
+    return joined;
   }
 
 private:
