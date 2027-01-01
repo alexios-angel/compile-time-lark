@@ -45,6 +45,10 @@ template <CTPARSING_STRING_INPUT grammar>
 inline constexpr int states_of = tables_of<grammar>::counts.parser_count /
                                  tables_of<grammar>::counts.parser_width;
 
+template <CTPARSING_STRING_INPUT grammar>
+inline constexpr int lexer_states_of = tables_of<grammar>::counts.lexer_count /
+                                       tables_of<grammar>::counts.lexer_width;
+
 enum class verdict : std::uint8_t { same, other, given_up };
 
 /// What the fast parser says about a text, compared with the other one.
@@ -126,6 +130,14 @@ CHECK(states_of<late> == 8);
 CHECK(agree_on<late>("c"));
 CHECK(agree_on<late>("ccbb"));
 CHECK(agree_on<late>("cc"));
+// Here others come behind the token that has to go again.
+constexpr ctll::fixed_string late_and_more = R"(
+start: one~2 "b" | "c" X X
+!one: "c"
+X: "x"
+)";
+CHECK(agree_on<late_and_more>("cxx"));
+CHECK(agree_on<late_and_more>("ccb"));
 
 constexpr ctll::fixed_string gaps = R"(
 start: [["b" | "c" X] "b"~2 Y* | three "a" | Y~2] [X]
@@ -171,6 +183,39 @@ X: "x"
 CHECK(agree_on<bare>("a"));
 CHECK(agree_on<bare>("x"));
 CHECK(agree_on<bare>("xx"));
+constexpr ctll::fixed_string bare_at_last = R"(
+_start: X X | "a"
+X: "x"
+)";
+CHECK(agree_on<bare_at_last>("a"));
+
+// Nobody has to stop at a rule that only hands on what it has read. These two
+// do more than that.
+constexpr ctll::fixed_string handed_on = R"(
+start: _optional one X
+_optional: [X] Y
+?one: "a" | X
+X: "x"
+Y: "y"
+)";
+CHECK(agree_on<handed_on>("yax"));
+CHECK(agree_on<handed_on>("xyxx"));
+
+// Each of these rules ends where the next one does, and what follows the last
+// one depends on how the text began.
+constexpr ctll::fixed_string in_a_circle = R"(
+start: one | "<" "<" "<" "<" one ">"
+one: "x" two | "x"
+two: "y" three | "y"
+three: "z" one | "z"
+)";
+CHECK(agree_on<in_a_circle>("xyz"));
+CHECK(agree_on<in_a_circle>("xyzxy"));
+CHECK(agree_on<in_a_circle>("xyzx"));
+CHECK(agree_on<in_a_circle>("xzy"));
+CHECK(agree_on<in_a_circle>("<<<<xy>"));
+CHECK(agree_on<in_a_circle>("<<<<xyz>"));
+CHECK(agree_on<in_a_circle>("<<<<xyzx>"));
 
 // A space is a token in front of "a", and nothing anywhere else.
 constexpr ctll::fixed_string spaces = R"(
@@ -181,6 +226,9 @@ SPACE: " "
 CHECK(agree_on<spaces>(" a  a"));
 CHECK(agree_on<spaces>(" b a "));
 CHECK(agree_on<spaces>("ba"));
+// Only the parser cares whether a token is ignored, so the lexer has one state
+// for both.
+CHECK(lexer_states_of<spaces> == 8);
 
 // "abab" looks like the beginning of LONG, and then isn't.
 constexpr ctll::fixed_string shorter = R"(
@@ -193,6 +241,53 @@ CHECK(states_of<shorter> == 9);
 CHECK(agree_on<shorter>("abab"));
 CHECK(agree_on<shorter>("ababc"));
 CHECK(agree_on<shorter>("aababcb"));
+
+// Where several terminals match, the order of lexer.hpp decides
+
+constexpr ctll::fixed_string first_named = R"(
+start: (ONE | OTHER)+
+ONE: /a/
+OTHER: /[ab]/
+)";
+CHECK(agree_on<first_named>("ab"));
+constexpr ctll::fixed_string first_by_priority = R"(
+start: (ONE | OTHER | BOTH)+
+ONE: /a/
+OTHER.1: /[ab]/
+BOTH: /ab+/
+)";
+CHECK(agree_on<first_by_priority>("abb"));
+// The parser wants a SPACE, and a text in quotes would only be ignored.
+constexpr ctll::fixed_string first_if_wanted = R"(
+start: "a" SPACE "b"
+SPACE: /[ ]/
+%ignore " "
+)";
+CHECK(agree_on<first_if_wanted>("a b"));
+CHECK(agree_on<first_if_wanted>("a  b "));
+// In a regex the first alternative wins, as in Python.
+constexpr ctll::fixed_string first_alternative = R"(
+start: ONE "b"?
+ONE: /a|ab/
+)";
+CHECK(agree_on<first_alternative>("ab"));
+CHECK(agree_on<first_alternative>("a"));
+
+// A loop that is lazy, a look at the character before, and rounds that may be
+// empty
+constexpr ctll::fixed_string patterns = R"x(
+start: (STRING | TAG | ROUNDS)+
+STRING: /".*?(?<!\\)(\\\\)*?"/
+TAG: /<.+?(?<=[a-z])>/
+ROUNDS: /(a?b?)*c(d*)+?e/
+%ignore " "
+)x";
+CHECK(agree_on<patterns>(R"("a\"b" "c\\" "d" "e\\\"f")"));
+CHECK(agree_on<patterns>(R"("a\")"));
+CHECK(agree_on<patterns>("<a1> <b> <c>"));
+CHECK(agree_on<patterns>("<a1>"));
+CHECK(agree_on<patterns>("abbace cdde ce"));
+CHECK(agree_on<patterns>("abd"));
 
 constexpr ctll::fixed_string names = R"(
 start: ("if" name | name)*
@@ -240,6 +335,66 @@ _SPACE: " "
 CHECK(agree_on<pairs>("{a:b, c:,d}"));
 CHECK(agree_on<pairs>("{a:b,, c}"));
 CHECK(gives_up_on<pairs>("{a :b}"));
+
+// All tokens begin in one row of the lexer, unless two states of the parser
+// want other ones that begin the same
+
+template <CTPARSING_STRING_INPUT grammar>
+constexpr bool has_one_first_row = tables_of<grammar>::counts.first_row != none;
+
+CHECK(has_one_first_row<json>);
+constexpr ctll::fixed_string in_turn = R"(
+start: A B
+A: "a"
+B: "b"
+%ignore " "
+)";
+CHECK(has_one_first_row<in_turn>);
+CHECK(agree_on<in_turn>(" a b "));
+CHECK(agree_on<in_turn>("ba"));
+CHECK(agree_on<in_turn>("aab"));
+CHECK(agree_on<in_turn>("abb"));
+constexpr ctll::fixed_string one_and_all = R"(
+start: ONE ALL
+ONE: "a"
+ALL: /a+/
+)";
+CHECK(!has_one_first_row<one_and_all>);
+CHECK(agree_on<one_and_all>("aaa"));
+CHECK(agree_on<one_and_all>("a"));
+
+// With exactly enough memory it makes the tree, and with one element less it
+// says so. While compiling, nobody can use more than there is.
+
+template <CTPARSING_STRING_INPUT grammar, int Stacked, int Kids, int Nodes,
+          std::size_t Length>
+constexpr int read_within(const char (&text)[Length]) {
+  stacked stack[Stacked]{};
+  stored_node kids[Kids]{};
+  stored_node nodes[Nodes]{};
+  fixed_room room{{stack, kids, nodes, {Stacked, Kids, Nodes}}};
+  return read_fast(tables_of<grammar>::view, grammar_def<grammar>::view,
+                   {text, Length - 1}, room);
+}
+
+constexpr ctll::fixed_string all_kinds = R"(
+start: X X empty [Y Y]
+empty:
+X: "x"
+Y: "y"
+)";
+CHECK(read_within<all_kinds, 4, 6, 6>("xx") == 6);
+CHECK(read_within<all_kinds, 3, 6, 6>("xx") == none);
+CHECK(read_within<all_kinds, 2, 6, 6>("xx") == none);
+CHECK(read_within<all_kinds, 1, 6, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 5, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 4, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 3, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 2, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 1, 6>("xx") == none);
+CHECK(read_within<all_kinds, 4, 6, 5>("xx") == none);
+CHECK(read_within<all_kinds, 4, 6, 2>("xx") == none);
+CHECK(read_within<all_kinds, 4, 6, 1>("xx") == none);
 
 // What the fast parser doesn't take
 
@@ -429,6 +584,9 @@ void compare(const automaton_view &a, const grammar_view &g, int start,
       {stack.data(), kids.data(), nodes.data(), {size, size, size}}};
   const int count = read_fast(a, g, text, room);
   ASSERT_NE(count, none);
+  growing_room more{1};
+  ASSERT_EQ(read_fast(a, g, text, more), count) << text;
+  ASSERT_TRUE(count == 0 || are_same(more.nodes, nodes.data(), count)) << text;
   ++all.texts;
   all.given_up += count == 0 && failure.kind == perr::nothing ? 1 : 0;
   if (count > 0) {
@@ -483,22 +641,73 @@ LINE: /[^\n]+/
 ALL: /(.|\n)+/
 )";
 
+constexpr ctll::fixed_string words = R"(
+start: NAME+
+NAME: /\w+/
+%ignore " "
+)";
+constexpr ctll::fixed_string six_rows = R"(
+start: (/a+/ | /[bc]+/ | /[d-f]+/ | /[g-k]+/ | /[lm]+/ | /[n-z]+/)+
+)";
+
+/// Compares both parsers with a grammar that the compiler has read.
+template <CTPARSING_STRING_INPUT grammar>
+void compare(const std::string &text, tally &all) {
+  compare(tables_of<grammar>::view, grammar_def<grammar>::view,
+          start_of<grammar>, text, all);
+}
+
 // A program that runs goes over many bytes at once.
 TEST(Automaton, StopsInLongRowsWhereEarleyStops) {
-  const grammar_view g = grammar_def<anything>::view;
   tally all{};
   for (const char byte : {'\n', '\0', 'a', '\x7F', '\x80', '\xFF'}) {
     for (std::size_t at = 0; at < 130; ++at) {
       std::string text(200, 'x');
       text[at] = byte;
-      compare(tables_of<anything>::view, g, start_of<anything>, text, all);
+      compare<anything>(text, all);
       text[150] = '\n';
-      compare(tables_of<anything>::view, g, start_of<anything>, text, all);
+      compare<anything>(text, all);
     }
   }
   EXPECT_EQ(all.texts, 1560);
   EXPECT_GT(all.trees, 1000);
   EXPECT_EQ(all.given_up, 0);
+}
+
+// Only the first byte of a letter says that it is one beyond ASCII. Whether the
+// word goes on with it is another question.
+TEST(Automaton, GoesOnBehindLettersBeyondAscii) {
+  tally all{};
+  for (const char *const letter : {"\xC3\xA9", "\xCE\xB1", "\xE2\x82\xAC"}) {
+    for (std::size_t at = 0; at < 130; ++at) {
+      compare<words>(std::string(200, 'x').insert(at, letter), all);
+    }
+  }
+  EXPECT_EQ(all.texts, 390);
+  EXPECT_EQ(all.trees, 260); // The last one of them is no letter.
+}
+
+TEST(Automaton, KnowsEachKindOfRow) {
+  tally all{};
+  std::string text;
+  for (const char letter : {'a', 'b', 'd', 'g', 'l', 'n', 'c', 'a', 'z', 'm'}) {
+    text += std::string(50, letter);
+    compare<six_rows>(text, all);
+  }
+  EXPECT_EQ(all.trees, 10);
+}
+
+// Nodes that wait for the end of a list move when there is no more room for
+// them.
+TEST(Automaton, TakesMoreMemoryInTheMiddle) {
+  tally all{};
+  std::string text = "[";
+  for (int i = 0; i < 300; ++i) {
+    text += i % 7 == 0 ? "[2, 3], " : "1, ";
+  }
+  compare<json>(text + "4]", all);
+  compare<json>(text + std::string(300, '[') + std::string(301, ']'), all);
+  EXPECT_EQ(all.trees, 2);
 }
 
 // --gtest_random_seed=1 and so on try other grammars.
