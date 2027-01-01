@@ -4,6 +4,7 @@
 #include "ast.hpp"
 #include "grammar.hpp"
 #include "names.hpp"
+#include "unique_rows.hpp"
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -97,6 +98,8 @@ struct grammar_room {
   cpart *parts;     ///< of the productions that are being made
   coption *options; ///< of all choices that are being made
   int *last_prod;   ///< for each rule: 1 + its last production
+  rows_room groups; ///< what each group in a rule reads
+  int *group_of_row;
 };
 
 /// What is wrong with a grammar, if something is.

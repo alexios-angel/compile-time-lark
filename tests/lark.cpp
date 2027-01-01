@@ -70,6 +70,11 @@ constexpr ctll::fixed_string atom = "atom";
 CHECK(!ctparsing::lark<grammar, atom>::try_parse("1 + 2"));
 CHECK(ctparsing::lark<grammar, atom>::parse("1 + 2", "sum").data() == "add");
 
+// each loop says for itself whether its tokens stay, also where both read the
+// same
+constexpr ctll::fixed_string two_loops = "start: \"a\"* \"b\" A*\nA: \"a\"";
+CHECK(ctparsing::lark<two_loops>::parse("aabaaa").children().size() == 3);
+
 // asking whether a text is right
 CHECK(parser.try_parse("1 + 2") && !parser.try_parse("1 + x"));
 CHECK(parser.try_parse("1 + 2")->data() == "add");

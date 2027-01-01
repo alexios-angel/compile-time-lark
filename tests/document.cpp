@@ -743,6 +743,14 @@ CHECK(ctparsing::debug::dump_grammar<
       "__h0: None None\n"
       "start: A __h0\n");
 
+// loops that read the same, and keep the same of it, are one rule
+CHECK(ctparsing::debug::dump_grammar<"start: A* B A*\nA: \"a\"\nB: \"b\"">() ==
+      "terminal A\n"
+      "terminal B\n"
+      "__h0: __h0 A\n"
+      "__h0:\n"
+      "start: __h0 B __h0\n");
+
 TEST(debug, parses_a_text_at_run_time) {
   const auto parsed =
       ctparsing::debug::parse_runtime<hello_grammar>("Ahoy, Sailor!");

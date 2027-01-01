@@ -512,6 +512,8 @@ themselves or for rules, and in regexes `\N{...}` and repeats above a million. E
   quotes, then the one that the grammar names first. lark's LALR parser takes the first that matches, in an order that
   it makes of their priorities and lengths. Its Earley parser tries them all
 - Priorities of rules are read, but not used
+- In lark, loops over the same thing are one loop. In `"a"* "b" A*`, the first one says that no `a` stays in the tree,
+  and the second one has to do the same. In ctparsing, each loop does what it says
 - lark joins the parts of a terminal as text, so its `/a|b/ "c"` is `a|bc`. ctparsing refuses that and asks for
   `/(?:a|b)/ "c"`
 - A regex can ask for a group by its number, which lark's own numbering breaks

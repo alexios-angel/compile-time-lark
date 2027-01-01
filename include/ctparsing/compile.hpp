@@ -60,6 +60,10 @@ template <typename Limits> struct work_arrays {
   cpart parts[Limits::most.part_count]{};
   coption options[Limits::most.option_count]{};
   int last_prod[Limits::most.sym_count]{};
+  int first_in_group[Limits::most.sym_count + 1]{};
+  int older_group[Limits::most.sym_count + 1]{};
+  int groups[Limits::most.rhs_count]{};
+  int group_of_row[Limits::most.sym_count]{};
 
   constexpr grammar_room room(grammar_arrays<Limits> &made) noexcept {
     return {made.pool,
@@ -82,7 +86,10 @@ template <typename Limits> struct work_arrays {
             instances,
             parts,
             options,
-            last_prod};
+            last_prod,
+            {first_in_group, older_group, groups, Limits::most.sym_count,
+             Limits::most.rhs_count},
+            group_of_row};
   }
 };
 

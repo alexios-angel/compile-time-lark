@@ -4518,6 +4518,95 @@ struct numbered_name {
 } // namespace ctparsing::detail
 
 #endif
+#ifndef CTPARSING__UNIQUE_ROWS__HPP
+#define CTPARSING__UNIQUE_ROWS__HPP
+
+// Rows of numbers, each of which is there only once. The states of the parser
+// and of the lexer are made with it: a state is all that can go on after the
+// same symbols, and two with the same row are the same state.
+
+namespace ctparsing::detail {
+
+/// The memory of the rows, which belongs to somebody else.
+struct rows_room {
+  int *first; ///< where each row begins, and one more
+  int *older; ///< the row before in the same bucket
+  int *members;
+  int most_rows; ///< less than `first` and `older` have
+  int most_members;
+};
+
+struct unique_rows : rows_room {
+  int count = 0;
+  int size = 0; ///< of the members, with those of the row that is being made
+  bool overflow = false;
+
+  explicit constexpr unique_rows(const rows_room &room) noexcept
+      : rows_room{room} {}
+
+  constexpr void add(int member) noexcept {
+    if (size == most_members) {
+      overflow = true;
+      return;
+    }
+    members[size++] = member;
+  }
+  /// Adds a member behind all smaller ones of its row.
+  constexpr void add_in_order(int member) noexcept {
+    add(member);
+    for (int at = size - 1;
+         !overflow && at > first[count] && members[at - 1] > member; --at) {
+      members[at] = members[at - 1];
+      members[at - 1] = member;
+    }
+  }
+
+  /// Ends the row that is being made. Gives its number, or that of an older one
+  /// with the same members.
+  constexpr int finish() noexcept {
+    unsigned hash = 0;
+    for (int i = first[count]; i < size; ++i) {
+      hash = hash * 31 + static_cast<unsigned>(members[i]);
+    }
+    int &newest = bucket[hash % buckets];
+    for (int row = newest; row != 0; row = older[row - 1]) {
+      if (is_new_one(row - 1)) {
+        size = first[count];
+        return row - 1;
+      }
+    }
+    if (count == most_rows) {
+      overflow = true;
+      return 0;
+    }
+    older[count] = newest;
+    newest = ++count;
+    first[count] = size;
+    return count - 1;
+  }
+
+private:
+  static constexpr unsigned buckets = 256;
+  int bucket[buckets]{}; ///< 1 + the newest row in each
+
+  constexpr bool is_new_one(int row) const noexcept {
+    const int *const one = members + first[row];
+    const int *const other = members + first[count];
+    const int length = size - first[count];
+    if (first[row + 1] - first[row] != length) {
+      return false;
+    }
+    int i = 0;
+    while (i < length && one[i] == other[i]) {
+      ++i;
+    }
+    return i == length;
+  }
+};
+
+} // namespace ctparsing::detail
+
+#endif
 #ifndef CTPARSING_IN_A_MODULE
 #include <cstddef>
 #include <cstdint>
@@ -4611,6 +4700,8 @@ struct grammar_room {
   cpart *parts;     ///< of the productions that are being made
   coption *options; ///< of all choices that are being made
   int *last_prod;   ///< for each rule: 1 + its last production
+  rows_room groups; ///< what each group in a rule reads
+  int *group_of_row;
 };
 
 /// What is wrong with a grammar, if something is.
@@ -6840,6 +6931,7 @@ struct rule_maker {
   int current_rule = 0; ///< whose productions are being made
   int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
+  unique_rows groups{g.groups};
 
   constexpr void make() noexcept {
     for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
@@ -6994,6 +7086,38 @@ private:
     return s;
   }
 
+  /// A group that reads the same as an older one, and keeps the same of it, is
+  /// that one. Otherwise a parser would have to know in which of them it is,
+  /// before it has read what comes behind.
+  constexpr int shared(int rule) noexcept {
+    for (int p = g.syms[rule].first_prod; g.ok && p != 0;
+         p = g.prods[p - 1].next) {
+      const cprod &one = g.prods[p - 1];
+      for (int i = one.rhs_off; i < one.rhs_off + one.rhs_len; ++i) {
+        const int part = 2 * g.rhs_pool[i] + (g.rhs_dropped[i] ? 3 : 2);
+        groups.add(g.rhs_pool[i] == rule ? 0 : part);
+      }
+      groups.add(~one.nones);
+    }
+    const int count = groups.count;
+    const int row = g.ok ? groups.finish() : count;
+    if (row == count) {
+      g.group_of_row[row] = rule;
+      return rule;
+    }
+    forget(rule);
+    return g.group_of_row[row];
+  }
+  /// Takes back the newest rule.
+  constexpr void forget(int rule) noexcept {
+    --helper_count;
+    g.sym_count = rule;
+    g.prod_count = g.syms[rule].first_prod - 1;
+    g.rhs_count = g.prods[g.prod_count].rhs_off;
+    g.pool_count = g.syms[rule].name_off;
+    g.last_prod[rule] = 0;
+  }
+
   /// Puts the names of terminals into the place of all texts and regexes in
   /// some alternatives, and makes the rules of their templates. lark gives
   /// numbers to those without a name from the innermost ones to the outermost
@@ -7121,7 +7245,7 @@ private:
       }
       add_prod(rule, begin, -1, 0, nones);
     }
-    add_part({rule, false});
+    add_part({shared(rule), false});
   }
 
   static constexpr int too_many = 4096;
@@ -7162,7 +7286,7 @@ private:
       add_prod(maybe, begin);
       add_prod(maybe, g.part_count);
       g.part_count = end;
-      add_part({maybe, false});
+      add_part({shared(maybe), false});
     }
     const int rest = high > low ? g.parts[end].sym : none;
     g.part_count = begin;
@@ -7235,6 +7359,10 @@ template <typename Limits> struct work_arrays {
   cpart parts[Limits::most.part_count]{};
   coption options[Limits::most.option_count]{};
   int last_prod[Limits::most.sym_count]{};
+  int first_in_group[Limits::most.sym_count + 1]{};
+  int older_group[Limits::most.sym_count + 1]{};
+  int groups[Limits::most.rhs_count]{};
+  int group_of_row[Limits::most.sym_count]{};
 
   constexpr grammar_room room(grammar_arrays<Limits> &made) noexcept {
     return {made.pool,
@@ -7257,7 +7385,10 @@ template <typename Limits> struct work_arrays {
             instances,
             parts,
             options,
-            last_prod};
+            last_prod,
+            {first_in_group, older_group, groups, Limits::most.sym_count,
+             Limits::most.rhs_count},
+            group_of_row};
   }
 };
 

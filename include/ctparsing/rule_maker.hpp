@@ -17,6 +17,7 @@ struct rule_maker {
   int current_rule = 0; ///< whose productions are being made
   int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
+  unique_rows groups{g.groups};
 
   constexpr void make() noexcept {
     for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
@@ -171,6 +172,38 @@ private:
     return s;
   }
 
+  /// A group that reads the same as an older one, and keeps the same of it, is
+  /// that one. Otherwise a parser would have to know in which of them it is,
+  /// before it has read what comes behind.
+  constexpr int shared(int rule) noexcept {
+    for (int p = g.syms[rule].first_prod; g.ok && p != 0;
+         p = g.prods[p - 1].next) {
+      const cprod &one = g.prods[p - 1];
+      for (int i = one.rhs_off; i < one.rhs_off + one.rhs_len; ++i) {
+        const int part = 2 * g.rhs_pool[i] + (g.rhs_dropped[i] ? 3 : 2);
+        groups.add(g.rhs_pool[i] == rule ? 0 : part);
+      }
+      groups.add(~one.nones);
+    }
+    const int count = groups.count;
+    const int row = g.ok ? groups.finish() : count;
+    if (row == count) {
+      g.group_of_row[row] = rule;
+      return rule;
+    }
+    forget(rule);
+    return g.group_of_row[row];
+  }
+  /// Takes back the newest rule.
+  constexpr void forget(int rule) noexcept {
+    --helper_count;
+    g.sym_count = rule;
+    g.prod_count = g.syms[rule].first_prod - 1;
+    g.rhs_count = g.prods[g.prod_count].rhs_off;
+    g.pool_count = g.syms[rule].name_off;
+    g.last_prod[rule] = 0;
+  }
+
   /// Puts the names of terminals into the place of all texts and regexes in
   /// some alternatives, and makes the rules of their templates. lark gives
   /// numbers to those without a name from the innermost ones to the outermost
@@ -298,7 +331,7 @@ private:
       }
       add_prod(rule, begin, -1, 0, nones);
     }
-    add_part({rule, false});
+    add_part({shared(rule), false});
   }
 
   static constexpr int too_many = 4096;
@@ -339,7 +372,7 @@ private:
       add_prod(maybe, begin);
       add_prod(maybe, g.part_count);
       g.part_count = end;
-      add_part({maybe, false});
+      add_part({shared(maybe), false});
     }
     const int rest = high > low ? g.parts[end].sym : none;
     g.part_count = begin;
