@@ -228,28 +228,10 @@ constexpr auto parse() noexcept {
   }
 }
 
-// the Python-flavoured spelling: ctlark::lark<grammar>::parse<input>()
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
-  static constexpr bool valid = grammar_valid<grammar_text>;
-
-  static constexpr std::string_view error() noexcept {
-    return grammar_error<grammar_text>();
-  }
-
-  template <CTLARK_STRING_INPUT input,
-            CTLARK_STRING_INPUT start = default_start_rule>
-  static constexpr auto parse() noexcept {
-    return ctlark::parse<grammar_text, input, start>();
-  }
-
-  template <CTLARK_STRING_INPUT input,
-            CTLARK_STRING_INPUT start = default_start_rule>
-  static constexpr bool matches = ctlark::is_valid<grammar_text, input, start>;
-};
-
 } // namespace ctlark
 
-// This builds on what is above.
+// These build on what is above.
 #include "ctlark/debug.hpp"
+#include "ctlark/lark.hpp"
 
 #endif

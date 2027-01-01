@@ -43,12 +43,15 @@ static constexpr auto other_input = ctll::fixed_string{"zz"};
 constexpr auto o = ctlark::parse<multi, other_input, other_start>();
 CHECK(o.data() == std::string_view{"other"});
 
-// the lark<> spelling
-using hp = ctlark::lark<hello_grammar>;
-CHECK(hp::valid);
-constexpr auto hello2 = hp::parse<hello_input>();
-CHECK(std::is_same_v<decltype(hello), decltype(hello2)>);
-CHECK(hp::matches<hello_input>);
+// the parser as an object
+constexpr ctlark::lark<hello_grammar> parser;
+CHECK(parser.valid &&parser.error().empty());
+CHECK(parser.parse<hello_input>().repr() == hello.repr());
+CHECK(parser.matches<hello_input> && !parser.matches<bad_input>);
+constexpr ctlark::lark<multi, other_start> other_parser;
+CHECK(other_parser.parse<other_input>().data() == "other");
+CHECK(other_parser.parse<multi_input, ctlark::default_start_rule>().data() ==
+      "start");
 
 // diagnostics through the variable-form API
 CHECK(ctlark::error_info<hello_grammar, hello_input>().ok());

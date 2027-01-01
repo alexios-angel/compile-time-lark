@@ -91,6 +91,26 @@ struct grammar_view {
     return none;
   }
 
+  /// The name of a tree or of a terminal, if there is one, as it is in the
+  /// pool.
+  constexpr std::string_view find_tree(std::string_view name) const noexcept {
+    for (int i = 0; i < prod_count; ++i) {
+      if (name_of_tree(i) == name) {
+        return name_of_tree(i);
+      }
+    }
+    return {};
+  }
+  constexpr std::string_view
+  find_terminal(std::string_view name) const noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (syms[i].terminal && name_of(i) == name) {
+        return name_of(i);
+      }
+    }
+    return {};
+  }
+
   /// Whether a set has a character.
   constexpr bool has(int set, int code_of_it, bool any_case) const noexcept {
     if (code_of_it < 0x80) {

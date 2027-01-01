@@ -54,9 +54,10 @@ NUMBER: /[0-9]+(\.[0-9]+)?/
 %ignore /[ \t]/
 )x";
 
-constexpr auto e = ctlark::lark<calc>::parse<"10 - 4 - 3">();
+constexpr ctlark::lark<calc> parser;
+constexpr auto e = parser.parse<"10 - 4 - 3">();
 static_assert(e.data() == "sub");                 // (10 - 4) - 3: left associative
-static_assert(e.child<0>().data() == "sub");
+static_assert(e.children()[0].data() == "sub");
 ```
 
 `examples/calc.cpp` folds that tree into a `double` with a recursive
@@ -157,16 +158,33 @@ template <grammar, input, start = "start"> constexpr error_info_t ctlark::error_
 template <grammar, input, start = "start"> constexpr std::string_view ctlark::error_message();
 template <grammar> constexpr error_info_t ctlark::grammar_error_info();
 
-// the Python-flavoured spelling
-template <grammar> struct ctlark::lark {
+// the parser as an object, as in Python. Its trees are values
+template <grammar, start = "start"> class ctlark::lark {
     static constexpr bool valid;
     static constexpr std::string_view error();
-    template <input, start = "start"> static constexpr auto parse();
-    template <input, start = "start"> static constexpr bool matches;
+    template <input, start> static constexpr node parse();
+    template <input, start> static constexpr bool matches;
 };
 ```
 
-The nodes:
+What `parser.parse<"...">()` gives is a `ctlark::node`, a tree or a token, with the names that
+Python's lark gives to everything:
+
+| | |
+|------|-----------|
+| what it is | `is_tree()`, `is_token()` |
+| a tree | `data()`, `children()` |
+| a token | `type()`, `value()`, and it is equal to its text: `child == "+"` |
+| its children | `children()[0]`, `children()[-1]`, `children().slice(1, 3)`, `for (auto child : tree.children())`, `const auto [left, right] = tree.children<2>()` |
+| searches | `find_data("add")`, `find_token("NUMBER")`, `find_pred(function)`, `scan_values(function)`, `iter_subtrees()`, `iter_subtrees_topdown()` |
+| its place | `line()`, `column()`, `end_line()`, `end_column()`, `start_pos()`, `end_pos()` |
+| printed | `repr()`, `pretty()`. Both turn into a `std::string` and go to streams |
+
+Lines and columns count from 1, as in lark. `start_pos()` counts bytes, where lark counts
+characters. `iter_subtrees()` gives children before their parents, from the left to the right. Trees
+can be compared with `==`, and all of this works in a constant as well as while a program runs.
+
+The types that `ctlark::parse` gives:
 
 | Type | Accessors |
 |------|-----------|

@@ -97,9 +97,20 @@ def shown(tree: Tree | Token) -> str:
     return repr(tree)
 
 
+def placed(tree: Tree | Token, text: str) -> str:
+    """Where each node is in a text, as tests/values.hpp writes it. lark counts characters, and ctlark bytes."""
+    place = tree.meta if isinstance(tree, Tree) else tree
+    if isinstance(tree, Tree) and place.empty:
+        here = "-"
+    else:
+        begin, end = (len(text[:at].encode()) for at in (place.start_pos, place.end_pos))
+        here = f"{begin}-{end}@{place.line}:{place.column}-{place.end_line}:{place.end_column}"
+    return " ".join([here, *(placed(child, text) for child in getattr(tree, "children", []))])
+
+
 def parsers_of(grammar: str, start: str, lexer: str) -> list[Lark]:
     """The lexer of ctlark knows what the parser expects, which only LALR has in lark. Earley reads what LALR can't."""
-    options = {"start": start, "maybe_placeholders": False}
+    options = {"start": start, "maybe_placeholders": False, "propagate_positions": True}
     if lexer == "dynamic":
         return [Lark(grammar, parser="earley", lexer=lexer, **options)]
     earley = Lark(grammar, parser="earley", lexer="basic", **options)
@@ -121,8 +132,9 @@ def parsed(parsers: list[Lark], text: str) -> Tree | Token | None:
     return None
 
 
-def answered(parsers: list[Lark], text: str, name: str, arguments: str) -> str:
-    """A test for one text."""
+def answered(parsers: list[Lark], text: str, name: str, grammar: str, start: str) -> str:
+    """A test for one text. Of two equal tokens, lark's dynamic lexer can ignore another one than ctlark."""
+    arguments = f"{grammar}, {name}{start}"
     test = f"static constexpr ctll::fixed_string {name} = {quoted(text)};\n"
     found = parsed(parsers, text)
     if found is None:
@@ -130,7 +142,10 @@ def answered(parsers: list[Lark], text: str, name: str, arguments: str) -> str:
     test += f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
     if isinstance(found, Tree):
         test += f"CHECK(ctlark::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"
-    return test
+    test += f"CHECK(is_same_as_type<{arguments}>());\n"
+    if parsers[0].options.lexer == "dynamic":
+        return test
+    return test + f"CHECK(places(ctlark::lark<{grammar}{start}>::parse<{name}>()) == {quoted(placed(found, text))});\n"
 
 
 def tree(number: int, question: dict) -> str:
@@ -152,7 +167,7 @@ def tree(number: int, question: dict) -> str:
         more = f", start_{number}"
         test += f"static constexpr ctll::fixed_string start_{number} = {quoted(start)};\n"
     for count, text in enumerate(question["texts"]):
-        test += answered(parsers, text, f"text_{number}_{count}", f"{name}, text_{number}_{count}{more}")
+        test += answered(parsers, text, f"text_{number}_{count}", name, more)
     return test
 
 
@@ -182,7 +197,7 @@ def main() -> None:
     trees = "".join(tree(*question) for question in enumerate(questions["trees"]))
     for name, test in {
         "terminals.cpp": f'{TOP}#include "matches.hpp"\n{terminals}',
-        "trees.cpp": f"{TOP}\n#include <ctlark.hpp>\n{trees}",
+        "trees.cpp": f'{TOP}#include "values.hpp"\n{trees}',
     }.items():
         file = TESTS / name
         if not check:

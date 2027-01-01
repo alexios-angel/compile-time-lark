@@ -1,0 +1,173 @@
+#ifndef CTLARK__PLACE__HPP
+#define CTLARK__PLACE__HPP
+
+#include "output.hpp"
+#include "tree_builder.hpp"
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// How to walk through the nodes of a tree, without recursion and without
+// memory: a text can nest deeper than a compiler or a stack wants to follow.
+
+namespace ctlark::detail {
+
+/// A node of a tree, and what it takes to tell all about it.
+struct place {
+  const grammar_view *grammar;
+  const char *text;
+  const stored_node *nodes;
+  int id;
+
+  constexpr const place &where() const noexcept { return *this; }
+  constexpr place rooted(int other) const noexcept {
+    return {grammar, text, nodes, other};
+  }
+
+  constexpr bool is_token() const noexcept { return nodes[id].is_token(); }
+  constexpr int first_child() const noexcept { return nodes[id].first; }
+  constexpr int child_count() const noexcept { return nodes[id].count; }
+  constexpr bool is_last_child() const noexcept {
+    const stored_node &above = nodes[nodes[id].parent];
+    return id + 1 == above.first + above.count;
+  }
+  constexpr std::string_view name() const noexcept {
+    const int what = nodes[id].what;
+    return what >= 0 ? grammar->name_of(what) : grammar->name_of_tree(~what);
+  }
+  /// The part of the text that it was made from.
+  constexpr std::string_view source() const noexcept {
+    const int begin = nodes[id].begin;
+    return std::string_view{text + begin,
+                            static_cast<std::size_t>(nodes[id].end - begin)};
+  }
+};
+
+/// Goes from a tree to its children, and from the left to the right.
+struct parents_first {
+  static constexpr int first(const place &root) noexcept { return root.id; }
+  static constexpr int next(const place &root, int id) noexcept {
+    place at = root.rooted(id);
+    if (at.child_count() > 0) {
+      return at.first_child();
+    }
+    while (at.id != root.id && at.is_last_child()) {
+      at.id = at.nodes[at.id].parent;
+    }
+    return at.id == root.id ? none : at.id + 1;
+  }
+};
+
+/// Goes from the left to the right, and to a tree after all of its children.
+struct children_first {
+  static constexpr int first(const place &root) noexcept {
+    place at = root;
+    while (at.child_count() > 0) {
+      at.id = at.first_child();
+    }
+    return at.id;
+  }
+  static constexpr int next(const place &root, int id) noexcept {
+    if (id == root.id) {
+      return none;
+    }
+    const place at = root.rooted(id);
+    return at.is_last_child() ? at.nodes[id].parent
+                              : first(root.rooted(id + 1));
+  }
+};
+
+/// Whether two trees have the same names, texts and children.
+constexpr bool is_same_tree(const place &one, const place &other) noexcept {
+  place a = one;
+  place b = other;
+  while (a.id != none && b.id != none) {
+    if (a.is_token() != b.is_token() || a.child_count() != b.child_count() ||
+        a.name() != b.name() || (a.is_token() && a.source() != b.source())) {
+      return false;
+    }
+    a.id = parents_first::next(one, a.id);
+    b.id = parents_first::next(other, b.id);
+  }
+  return a.id == b.id;
+}
+
+/// Writes what repr(tree) gives in Python.
+struct repr_format {
+  template <typename Sink>
+  constexpr void operator()(Sink &out, const place &root) const {
+    place at = root;
+    while (true) {
+      out.put(at.is_token() ? "Token(" : "Tree(");
+      put_quoted(out, at.name());
+      if (at.is_token()) {
+        out.put(", ");
+        put_quoted(out, at.source());
+      } else {
+        out.put(at.child_count() > 0 ? ", [" : ", [])");
+      }
+      if (at.child_count() > 0) {
+        at.id = at.first_child();
+        continue;
+      }
+      out.put(at.is_token() ? ")" : "");
+      while (at.id != root.id && at.is_last_child()) {
+        at.id = at.nodes[at.id].parent;
+        out.put("])");
+      }
+      if (at.id == root.id) {
+        return;
+      }
+      out.put(", ");
+      ++at.id;
+    }
+  }
+};
+
+/// Writes what tree.pretty() gives in Python: a line for each node, with its
+/// children below it, further to the right.
+struct pretty_format {
+  std::string_view indent;
+
+  template <typename Sink>
+  constexpr void operator()(Sink &out, const place &root) const {
+    place at = root;
+    std::size_t level = 0;
+    while (true) {
+      put_times(out, indent, level);
+      out.put(at.is_token() ? at.source() : at.name());
+      const place child = at.rooted(at.first_child());
+      const bool is_one_line = at.child_count() == 1 && child.is_token();
+      if (is_one_line) {
+        out.put("\t");
+        out.put(child.source());
+      }
+      out.put("\n");
+      if (at.child_count() > 0 && !is_one_line) {
+        at = child;
+        ++level;
+        continue;
+      }
+      for (; at.id != root.id && at.is_last_child(); --level) {
+        at.id = at.nodes[at.id].parent;
+      }
+      if (at.id == root.id) {
+        return;
+      }
+      ++at.id;
+    }
+  }
+};
+
+/// Writes the text of a token as it is.
+struct value_format {
+  template <typename Sink>
+  constexpr void operator()(Sink &out, const place &root) const {
+    out.put(root.source());
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif

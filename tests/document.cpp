@@ -44,7 +44,7 @@ CHECK(hello.child<0>().repr() == "Token('WORD', 'Hello')");
 using hello_parser = ctlark::lark<hello_grammar>;
 CHECK(hello_parser::valid);
 CHECK(hello_parser::error() == "");
-constexpr auto hello2 = hello_parser::parse<"Hello, World!">();
+constexpr auto hello2 = ctlark::parse<hello_grammar, "Hello, World!">();
 CHECK(std::is_same_v<decltype(hello), decltype(hello2)>);
 CHECK(hello_parser::matches<"Ahoy, Sailor!">);
 CHECK(!hello_parser::matches<"Hello World!">);
@@ -119,7 +119,7 @@ NUMBER: /[0-9]+(\.[0-9]+)?/
 using calc = ctlark::lark<calc_grammar>;
 CHECK(calc::valid);
 
-constexpr auto expr = calc::parse<"1 + 2 * (3 - 4) / 5">();
+constexpr auto expr = ctlark::parse<calc_grammar, "1 + 2 * (3 - 4) / 5">();
 CHECK(expr.data() == "add");
 CHECK(expr.child<0>().value() == "1");
 CHECK(expr.child<1>().data() == "div");
@@ -127,13 +127,13 @@ CHECK(expr.child<1>().child<0>().data() == "mul");
 CHECK(expr.child<1>().child<0>().child<1>().data() == "sub");
 
 // left recursion gives left associativity: 1-2-3 is (1-2)-3
-constexpr auto assoc = calc::parse<"1-2-3">();
+constexpr auto assoc = ctlark::parse<calc_grammar, "1-2-3">();
 CHECK(assoc.data() == "sub");
 CHECK(assoc.child<0>().data() == "sub");
 CHECK(assoc.child<1>().value() == "3");
 
 // ? collapses single children all the way down: "42" is just a token
-constexpr auto fortytwo = calc::parse<"42">();
+constexpr auto fortytwo = ctlark::parse<calc_grammar, "42">();
 CHECK(fortytwo.is_token());
 CHECK(fortytwo.value() == "42");
 CHECK(fortytwo.repr() == "Token('NUMBER', '42')");
@@ -153,7 +153,7 @@ WORD: /[a-z]+/
 using shape = ctlark::lark<shape_grammar>;
 CHECK(shape::valid);
 
-constexpr auto shaped = shape::parse<"aa bb !cc (dd)">();
+constexpr auto shaped = ctlark::parse<shape_grammar, "aa bb !cc (dd)">();
 // w(aa), w(bb), bang(!, cc), dd  -- quantifiers spliced, _pair inlined
 CHECK(shaped.child_count() == 4);
 CHECK(shaped.child<0>().data() == "w");
@@ -163,10 +163,10 @@ CHECK(shaped.child<2>().child<0>().value() == "!");
 CHECK(shaped.child<3>().is_token()); // spliced from _pair
 CHECK(shaped.child<3>().value() == "dd");
 
-CHECK(shape::parse<"aa">().child_count() == 1);
-CHECK(shape::parse<"">().child_count() == 0);
-CHECK(shape::parse<"">().empty());
-CHECK(shape::parse<"">().repr() == "Tree('start', [])");
+CHECK(ctlark::parse<shape_grammar, "aa">().child_count() == 1);
+CHECK(ctlark::parse<shape_grammar, "">().child_count() == 0);
+CHECK(ctlark::parse<shape_grammar, "">().empty());
+CHECK(ctlark::parse<shape_grammar, "">().repr() == "Tree('start', [])");
 
 // get / count / contains by data name
 CHECK(shaped.contains<"bang">());
@@ -344,7 +344,7 @@ DIGIT: "0".."9"
 )";
 using misc = ctlark::lark<misc_grammar>;
 CHECK(misc::valid);
-constexpr auto miscd = misc::parse<"c TRUE 1234">();
+constexpr auto miscd = ctlark::parse<misc_grammar, "c TRUE 1234">();
 CHECK(miscd.child<0>().value() == "c");
 CHECK(miscd.child<1>().value() == "TRUE");
 CHECK(miscd.child<2>().value() == "1234");
@@ -487,8 +487,9 @@ using json = ctlark::lark<json_grammar>;
 CHECK(json::valid);
 
 constexpr auto jdoc =
-    json::parse<R"({"name": "ctlark", "tags": ["fast", true], "n": -42.5})",
-                "value">();
+    ctlark::parse<json_grammar,
+                  R"({"name": "ctlark", "tags": ["fast", true], "n": -42.5})",
+                  "value">();
 CHECK(jdoc.data() == "dict");
 CHECK(jdoc.count<"pair">() == 3);
 CHECK(jdoc.child<0>().child<0>().value() == "\"name\"");
@@ -518,7 +519,8 @@ NAME: /[a-z]+/
 )";
 using ctxp = ctlark::lark<ctx_grammar>;
 CHECK(ctxp::valid);
-constexpr auto ctx = ctxp::parse<"true: false flag: true other: name">();
+constexpr auto ctx =
+    ctlark::parse<ctx_grammar, "true: false flag: true other: name">();
 CHECK(ctx.child_count() == 3);
 CHECK(ctx.child<0>().child<0>().type() == "NAME");
 CHECK(ctx.child<0>().child<0>().value() == "true"); // key: a NAME
@@ -544,7 +546,7 @@ TEXT: /[^<]+/
 using xmlish = ctlark::lark<xmlish_grammar>;
 CHECK(xmlish::valid);
 constexpr auto xdoc =
-    xmlish::parse<R"(<a x="1" y="2">hello <b>world</b></a>)">();
+    ctlark::parse<xmlish_grammar, R"(<a x="1" y="2">hello <b>world</b></a>)">();
 CHECK(xdoc.data() == "element");
 CHECK(xdoc.count<"attr">() == 2);
 CHECK(xdoc.get<"attr">().child<0>().value() == "x");

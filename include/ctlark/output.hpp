@@ -31,6 +31,26 @@ struct copy_sink {
   }
 };
 
+/// Compares what is written with a text.
+struct compare_sink {
+  std::string_view rest;
+  bool is_same = true;
+
+  constexpr void put(std::string_view text) noexcept {
+    is_same = is_same && rest.substr(0, text.size()) == text;
+    rest.remove_prefix(text.size() < rest.size() ? text.size() : rest.size());
+  }
+};
+
+/// Hands text on to a stream, such as std::cout.
+template <typename Stream> struct stream_sink {
+  Stream &out;
+
+  void put(std::string_view text) {
+    out.write(text.data(), static_cast<std::ptrdiff_t>(text.size()));
+  }
+};
+
 template <typename Sink>
 constexpr void put_number(Sink &out, std::int64_t number) {
   char digits[20]{};
