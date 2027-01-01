@@ -5,10 +5,9 @@
 #include <cstddef>
 #endif
 
-#include "ctlark/compile.hpp"
 #include "ctlark/diag.hpp"
-#include "ctlark/earley.hpp"
 #include "ctlark/lift.hpp"
+#include "ctlark/static_parse.hpp"
 #include "ctlark/text.hpp"
 #include "ctlark/tree.hpp"
 #include "ctll/fixed_string.hpp"
@@ -36,76 +35,6 @@
 // filtering and -> aliases.
 
 namespace ctlark {
-
-// the default start rule, like lark's
-inline constexpr ctll::fixed_string default_start_rule = "start";
-
-namespace detail {
-
-// one instantiation per grammar text
-template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
-#if CTLL_CNTTP_COMPILER_CHECK
-  static constexpr auto text = grammar_text;
-#else
-  static constexpr auto &text = grammar_text;
-#endif
-
-  static constexpr auto make() noexcept {
-    const auto bytes = bytes_of<text>::made; // GCC 9 would copy it for each
-    return compile_tables<text.size()>(bytes.view());
-  }
-  static constexpr auto made = make();
-  static constexpr bool ok = made.ok;
-  static constexpr bool text_ok = made.text_ok;
-  // where the text stops being a grammar (0 when it is one)
-  static constexpr std::size_t text_error_pos = made.text_error_at;
-
-  static constexpr auto tables = exact_tables<made>();
-  static constexpr grammar_view view = tables.view();
-};
-
-/// One try to parse, with the usual sizes of memory or with the largest.
-template <typename Grammar, const auto &In, int Start, bool IsUsual>
-struct attempt {
-  static constexpr parse_sizes sizes =
-      sizes_for(Grammar::view, In.size(), IsUsual);
-  static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
-};
-
-/// The first try that had enough memory, or else the last one.
-template <typename Grammar, const auto &In, int Start>
-using best_attempt =
-    attempt<Grammar, In, Start,
-            attempt<Grammar, In, Start, true>::made.failure.kind !=
-                perr::overflow>;
-
-// one instantiation per (grammar, input, start): the flat parse
-template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
-          CTLARK_STRING_INPUT start>
-struct parse_def {
-  using def = grammar_def<grammar_text>;
-#if CTLL_CNTTP_COMPILER_CHECK
-  static constexpr auto in = input;
-  static constexpr auto start_name = start;
-#else
-  static constexpr auto &in = input;
-  static constexpr auto &start_name = start;
-#endif
-
-  static constexpr int start_sym =
-      def::view.find_rule(bytes_of<start_name>::view);
-
-  static constexpr auto make() noexcept {
-    if constexpr (!def::ok || start_sym < 0) {
-      return parse_result<1>{}; // ok = false
-    } else {
-      return exact_result<best_attempt<def, in, start_sym>::made>();
-    }
-  }
-  static constexpr auto result = make();
-};
-
-} // namespace detail
 
 // does the grammar text parse and lower to a usable grammar?
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
@@ -245,14 +174,13 @@ constexpr bool verbose_report() noexcept {
 }
 #endif
 
-// parse the input into a Tree/Token type; any failure is a compile
-// error with a static_assert naming the stage that failed and the
-// query to run for the details (define CTLARK_VERBOSE_ERRORS to also
-// get the kind, line and column embedded in the compiler's backtrace)
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
-                      CTLARK_STRING_INPUT start = default_start_rule>
-constexpr auto parse() noexcept {
-  using pd = detail::parse_def<grammar, input, start>;
+namespace detail {
+
+/// Lets a compiler stop with the reason when a text can't be parsed.
+template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+          CTLARK_STRING_INPUT start>
+constexpr void has_to_parse() noexcept {
+  using pd = parse_def<grammar, input, start>;
   static_assert(pd::def::text_ok,
                 "ctlark: the grammar text is not valid Lark - print "
                 "ctlark::grammar_error_info<grammar>() for the line and column "
@@ -263,23 +191,35 @@ constexpr auto parse() noexcept {
   static_assert(!pd::def::ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
-      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,
+      pd::start_sym < 0 || pd::result.failure.kind != perr::lex,
       "ctlark: lexical error - no expected terminal matches the input; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(
-      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::parse,
+      pd::start_sym < 0 || pd::result.failure.kind != perr::parse,
       "ctlark: syntax error - the input does not match the grammar; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
-  static_assert(pd::start_sym < 0 ||
-                    pd::result.failure.kind != detail::perr::overflow,
+  static_assert(pd::start_sym < 0 || pd::result.failure.kind != perr::overflow,
                 "ctlark: an internal pool overflowed - the input is too large "
                 "for the compiled "
                 "limits (see the README section on constexpr budgets)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif
+}
+
+} // namespace detail
+
+// parse the input into a Tree/Token type; any failure is a compile
+// error with a static_assert naming the stage that failed and the
+// query to run for the details (define CTLARK_VERBOSE_ERRORS to also
+// get the kind, line and column embedded in the compiler's backtrace)
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+                      CTLARK_STRING_INPUT start = default_start_rule>
+constexpr auto parse() noexcept {
+  using pd = detail::parse_def<grammar, input, start>;
+  detail::has_to_parse<grammar, input, start>();
   if constexpr (pd::result.ok) {
     return typename detail::lift_node<pd::def::tables, pd::in, pd::result,
                                       pd::result.root()>::type{};
@@ -309,7 +249,7 @@ CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
 
 } // namespace ctlark
 
-// the debugging toolbox builds on grammar_def/parse_def above
+// This builds on what is above.
 #include "ctlark/debug.hpp"
 
 #endif

@@ -226,11 +226,84 @@ Software.
 #include <cstddef>
 #endif
 
-#ifndef CTLARK__COMPILE__HPP
-#define CTLARK__COMPILE__HPP
+#ifndef CTLARK__DIAG__HPP
+#define CTLARK__DIAG__HPP
 
-#ifndef CTLARK__AST__HPP
-#define CTLARK__AST__HPP
+#ifndef CTLL__UTILITIES__HPP
+#define CTLL__UTILITIES__HPP
+
+#ifndef CTLL_IN_A_MODULE
+#include <type_traits>
+#endif
+
+#ifdef CTLL_IN_A_MODULE
+#define CTLL_EXPORT export
+#else
+#define CTLL_EXPORT 
+#endif
+
+#if defined __cpp_nontype_template_parameter_class
+    #define CTLL_CNTTP_COMPILER_CHECK 1
+#elif defined __cpp_nontype_template_args
+// compiler which defines correctly feature test macro (not you clang)
+    #if __cpp_nontype_template_args >= 201911L
+        #define CTLL_CNTTP_COMPILER_CHECK 1
+    #elif __cpp_nontype_template_args >= 201411L
+// appleclang 13+
+      #if defined __apple_build_version__
+        #if defined __clang_major__ && __clang_major__ >= 13
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #else 
+// clang 12+
+        #if defined __clang_major__ && __clang_major__ >= 12
+// but only in c++20 and more
+          #if __cplusplus > 201703L
+              #define CTLL_CNTTP_COMPILER_CHECK 1
+          #endif
+        #endif
+      #endif
+    #endif
+#endif
+
+#ifndef CTLL_CNTTP_COMPILER_CHECK
+    #define CTLL_CNTTP_COMPILER_CHECK 0
+#endif
+
+#ifdef _MSC_VER
+#define CTLL_FORCE_INLINE __forceinline
+#else
+#define CTLL_FORCE_INLINE __attribute__((always_inline))
+#endif
+
+namespace ctll {
+	
+template <bool> struct conditional_helper;
+	
+template <> struct conditional_helper<true> {
+	template <typename A, typename> using type = A;
+};
+
+template <> struct conditional_helper<false> {
+	template <typename, typename B> using type = B;
+};
+
+template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
+	
+}
+
+#endif
+#ifndef CTLARK__EARLEY__HPP
+#define CTLARK__EARLEY__HPP
+
+#ifndef CTLARK__CHART__HPP
+#define CTLARK__CHART__HPP
+
+#ifndef CTLARK__GRAMMAR__HPP
+#define CTLARK__GRAMMAR__HPP
 
 #ifndef CTLARK__PROGRAM__HPP
 #define CTLARK__PROGRAM__HPP
@@ -982,86 +1055,6 @@ inline constexpr int class_only_ascii = 2;
 
 #endif
 #ifndef CTLARK_IN_A_MODULE
-#include <cstdint>
-#endif
-
-// The parts of a grammar as the readers (reader.hpp, regex_reader.hpp) leave
-// them for compile.hpp: a tree of nodes in one array, linked by their numbers.
-
-namespace ctlark::detail {
-
-enum class pk : std::uint8_t {
-  // In rules and terminals. A regex has the first ones, too.
-  seq,   // children in order
-  rep,   // one child, a to b times. The flags are lazy and possessive
-  range, // the characters from a to b
-  alt,   // children are alternatives
-  str,   // a text: b bytes from a on in the pool. The flag is folds
-  rx,    // regex number a. The child is what it matches
-  rref,  // rule a
-  tref,  // terminal a
-
-  // In regexes only.
-  either, // children are alternatives, of which the first ones count first
-  chr,    // character a
-  dot,    // any character
-  set,    // one of the children, or, with the flag negative, none of them
-  cls,    // a character of class a, or, with the flag negative, another one
-  mode,   // one child, for which the modes a are on and the modes b are off
-  group,  // one child, which is group a
-  atomic, // one child, only in the first way that matches
-  look,   // one child, which is here. The flags are negative and behind
-  test,   // the first child if group a is set, or else the second one
-  again,  // what group a has matched
-  place,  // op number a, which asks about the place. The flag is negative
-};
-
-struct cnode {
-  pk kind;
-  std::uint8_t flags;
-  int a;
-  int b;
-  int child;
-  int sib;
-};
-
-/// What is known about a regex besides its nodes.
-struct regex_text {
-  int from; ///< where its text is in the pool
-  int size;
-  int flags; ///< the letters behind it, as modes
-  int groups;
-  bool asks;  ///< whether a part of it asks what a group has matched
-  int length; ///< of lark's own wording if that is another one, or else 0
-};
-
-/// The mode that a letter stands for, or none.
-constexpr int flag_of(char letter) noexcept {
-  switch (letter) {
-  case 'i':
-    return folds;
-  case 'm':
-    return lines;
-  case 's':
-    return dot_all;
-  case 'a':
-    return only_ascii;
-  case 'x':
-    return verbose;
-  case 'u':
-    return unicode;
-  default:
-    return none;
-  }
-}
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK__GRAMMAR__HPP
-#define CTLARK__GRAMMAR__HPP
-
-#ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #include <string_view>
 #endif
@@ -1264,2628 +1257,6 @@ template <const auto &Made> constexpr auto exact_tables() noexcept {
 } // namespace ctlark::detail
 
 #endif
-#ifndef CTLARK__NAMES__HPP
-#define CTLARK__NAMES__HPP
-
-#ifndef CTLARK__CURSOR__HPP
-#define CTLARK__CURSOR__HPP
-
-#ifndef CTLARK_IN_A_MODULE
-#include <string_view>
-#endif
-
-// A place in the text of a grammar, and the small things that both readers
-// find there.
-
-namespace ctlark::detail {
-
-constexpr bool is_digit(char c) noexcept { return c >= '0' && c <= '9'; }
-constexpr bool is_lower(char c) noexcept { return c >= 'a' && c <= 'z'; }
-constexpr bool is_upper(char c) noexcept { return c >= 'A' && c <= 'Z'; }
-constexpr bool is_name(char c) noexcept {
-  return is_digit(c) || is_lower(c) || is_upper(c) || c == '_';
-}
-
-/// The value of a hexadecimal digit, or none.
-constexpr int digit_value(char c) noexcept {
-  return is_digit(c)              ? c - '0'
-         : (c >= 'a' && c <= 'f') ? c - 'a' + 10
-         : (c >= 'A' && c <= 'F') ? c - 'A' + 10
-                                  : none;
-}
-
-struct cursor {
-  static constexpr int max_depth = 64;
-  static constexpr int max_number = 1000000;
-
-  std::string_view text;
-  int at = 0;
-  int depth = 0;                 ///< how many groups are open
-  const char *problem = nullptr; ///< what is wrong, once something is
-  int problem_at = 0;            ///< the first character that fits nowhere
-
-  constexpr bool ok() const noexcept { return problem == nullptr; }
-  constexpr bool ended() const noexcept {
-    return at >= static_cast<int>(text.size());
-  }
-
-  /// Notes what is wrong, which may be some bytes back. The first mistake
-  /// counts.
-  constexpr bool fail(const char *why, int back = 0) noexcept {
-    if (ok()) {
-      problem = why;
-      problem_at = at - back;
-    }
-    return false;
-  }
-
-  constexpr char peek(int ahead = 0) const noexcept {
-    const auto i = static_cast<std::size_t>(at + ahead);
-    return i < text.size() ? text[i] : '\0';
-  }
-  constexpr bool take(char c) noexcept {
-    if (ended() || peek() != c) {
-      return false;
-    }
-    ++at;
-    return true;
-  }
-  constexpr bool take(std::string_view word) noexcept {
-    if (!is_at(text, at, word)) {
-      return false;
-    }
-    at += static_cast<int>(word.size());
-    return true;
-  }
-  constexpr bool need(char c, const char *otherwise) noexcept {
-    return take(c) || fail(otherwise);
-  }
-  /// Goes behind the end of what has begun at a place.
-  constexpr bool close(char c, int from) noexcept {
-    return take(c) || fail("this is never closed", at - from);
-  }
-
-  constexpr bool enter() noexcept {
-    return ++depth <= max_depth || fail("this is nested too deeply");
-  }
-
-  /// Reads a number, or gives none when there is no digit.
-  constexpr int read_number() noexcept {
-    if (!is_digit(peek())) {
-      return none;
-    }
-    const int from = at;
-    int value = 0;
-    for (; is_digit(peek()); ++at) {
-      value = value * 10 + (peek() - '0');
-      if (value > max_number) {
-        fail("this number is too large", at - from);
-        return 0;
-      }
-    }
-    return value;
-  }
-
-  /// The next character of a text or a regex in a grammar. lark evaluates \n,
-  /// \x41 and their like before it does anything else. Gives none at the end.
-  constexpr character next() noexcept {
-    if (ended()) {
-      return {none, 0};
-    }
-    if (peek() != '\\') {
-      return read_character(text, at);
-    }
-    switch (peek(1)) {
-    case 'n':
-      return {'\n', 2};
-    case 't':
-      return {'\t', 2};
-    case 'r':
-      return {'\r', 2};
-    case 'f':
-      return {'\f', 2};
-    case 'x':
-      return next_code(2);
-    case 'u':
-      return next_code(4);
-    case 'U':
-      return next_code(8);
-    default:
-      return {'\\', 1};
-    }
-  }
-
-private:
-  constexpr character next_code(int digits) noexcept {
-    int code = 0;
-    for (int i = 2; i < digits + 2; ++i) {
-      const int value = digit_value(peek(i));
-      code = code * 16 + value;
-      if (value == none || code > 0x10FFFF) {
-        fail("this is not the number of a character");
-        return {none, 0};
-      }
-    }
-    return {code, digits + 2};
-  }
-};
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#include <string_view>
-#endif
-
-// lark names the terminals that have no name in the grammar: a comma is COMMA,
-// "if" is IF, and whatever isn't that simple gets a number.
-
-namespace ctlark::detail {
-
-inline constexpr std::string_view signs =
-    ".,:;+-*/\\|?!@#$%^&_<>=\"'`~(){}[]\n\t ";
-inline constexpr std::string_view names_of_signs[]{
-    "DOT",      "COMMA",      "COLON",     "SEMICOLON",  "PLUS",
-    "MINUS",    "STAR",       "SLASH",     "BACKSLASH",  "VBAR",
-    "QMARK",    "BANG",       "AT",        "HASH",       "DOLLAR",
-    "PERCENT",  "CIRCUMFLEX", "AMPERSAND", "UNDERSCORE", "LESSTHAN",
-    "MORETHAN", "EQUAL",      "DBLQUOTE",  "QUOTE",      "BACKQUOTE",
-    "TILDE",    "LPAR",       "RPAR",      "LBRACE",     "RBRACE",
-    "LSQB",     "RSQB",       "NEWLINE",   "TAB",        "SPACE"};
-
-/// The name of a text that is a sign or blank. Others have none.
-constexpr std::string_view name_of_sign(std::string_view text) noexcept {
-  if (text == "\r\n") {
-    return "CRLF";
-  }
-  const std::size_t at = text.size() == 1 ? signs.find(text[0]) : signs.size();
-  return at < signs.size() ? names_of_signs[at] : std::string_view{};
-}
-
-/// Whether a text can be a name, once its letters are upper case.
-constexpr bool is_word(std::string_view text) noexcept {
-  for (const char c : text) {
-    if (!is_name(c)) {
-      return false;
-    }
-  }
-  return !text.empty() && !is_digit(text[0]);
-}
-
-/// A name that ends with a number, such as __ANON_12.
-struct numbered_name {
-  char text[24]{};
-  std::size_t size = 0;
-
-  constexpr numbered_name(std::string_view begin, int number) noexcept {
-    for (const char c : begin) {
-      text[size++] = c;
-    }
-    int unit = 1;
-    while (number / unit >= 10) {
-      unit *= 10;
-    }
-    for (; unit > 0; unit /= 10) {
-      text[size++] = static_cast<char>('0' + number / unit % 10);
-    }
-  }
-
-  constexpr std::string_view view() const noexcept { return {text, size}; }
-};
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK__PROGRAM_MAKER__HPP
-#define CTLARK__PROGRAM_MAKER__HPP
-
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#include <string_view>
-#endif
-
-// Makes a program (program.hpp) of the nodes of each terminal.
-//
-// lark makes one regex of a terminal, and Python takes the first way in which
-// that matches. So the order of alternatives matters. Those of a regex stay as
-// they are, but lark sorts those of a terminal: the longest ones come first.
-
-namespace ctlark::detail {
-
-/// A row of parts, and what is known about what it takes.
-struct piece {
-  int first = none; ///< the first part, or none when there is nothing to do
-  int last = none;
-  int least = 0; ///< how many characters it takes
-  int most = 0;  ///< or none, when there is no limit
-  int value = 0; ///< how long the regex is that lark makes of it
-  int regex = 0; ///< the same with its flags
-  int flag_count = 0;
-  ascii_set begins{};         ///< the characters it can begin with
-  bool begins_beyond = false; ///< whether there are others beyond ASCII
-  bool is_open = false;       ///< a regex with a | that nothing encloses
-};
-
-/// Adds two limits.
-constexpr int add_limits(int one, int other) noexcept {
-  constexpr int most = 0x3FFFFFFF;
-  return one == none || other == none ? none
-         : one > most - other         ? most
-                                      : one + other;
-}
-
-/// Multiplies a limit with the rounds of a loop.
-constexpr int multiply_limits(int one, int rounds) noexcept {
-  constexpr int most = 0x3FFFFFFF;
-  return one == 0 || rounds == 0         ? 0
-         : one == none || rounds == none ? none
-         : one > most / rounds           ? most
-                                         : one * rounds;
-}
-
-/// What a piece takes that is one of two others.
-constexpr piece one_of_two(piece one, const piece &other) noexcept {
-  one.least = one.least < other.least ? one.least : other.least;
-  const bool is_endless = one.most == none || other.most == none;
-  one.most = is_endless ? none : one.most > other.most ? one.most : other.most;
-  one.begins.add(other.begins);
-  one.begins_beyond = one.begins_beyond || other.begins_beyond;
-  one.regex += other.regex;
-  return one;
-}
-
-/// Tables is grammar_tables in compile.hpp.
-template <typename Tables> struct program_maker {
-  static constexpr int max_depth = 100;
-
-  Tables &g;
-  int terminal = 0;
-  int depth = 0;
-  int loops = 0;            ///< those of the terminal without a limit
-  int groups = 0;           ///< those of the terminal that parts ask for
-  int groups_before = none; ///< how many of them other regexes have, or none
-                            ///< when no part of this one asks for a group
-  int group_least[static_cast<std::size_t>(most_groups) + 1]{};
-  int group_most[static_cast<std::size_t>(most_groups) + 1]{};
-
-  // The alternatives of all choices that are open.
-  int option_branch[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_least[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_most[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_value[static_cast<std::size_t>(Tables::lim::alts)]{};
-  int option_count = 0;
-
-  constexpr void make(int symbol) noexcept {
-    terminal = symbol;
-    loops = 0;
-    groups = 0;
-    const piece all = make_piece(g.syms[symbol].pattern, 0);
-    if (all.least == 0) {
-      g.fail("ctlark: the empty text matches the terminal", g.name_of(symbol));
-    }
-    const int root = enclose(all, op::whole, groups, loops);
-    g.syms[symbol].program = root;
-    g.syms[symbol].begins = all.begins;
-    g.syms[symbol].begins_beyond = all.begins_beyond;
-  }
-
-private:
-  // Parts
-
-  constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
-                         int modes = 0) noexcept {
-    if (g.code_count >= Tables::lim::code) {
-      g.fail("ctlark: the terminals are too large");
-      return 0;
-    }
-    const int self = g.code_count++;
-    g.code[self] = {kind,
-                    static_cast<std::uint8_t>(traits),
-                    static_cast<std::uint8_t>(modes),
-                    a,
-                    b,
-                    ~self,
-                    ~self};
-    return self;
-  }
-
-  constexpr int enclose(const piece &inside, op kind, int a = 0, int b = 0,
-                        int traits = 0, int modes = 0) noexcept {
-    const int self = add_part(kind, a, b, traits, modes);
-    if (inside.first != none) {
-      g.code[self].first = inside.first;
-      g.code[inside.last].next = ~self;
-    }
-    return self;
-  }
-
-  /// A piece that takes nothing.
-  static constexpr piece only(int part) noexcept {
-    piece made{};
-    made.first = part;
-    made.last = part;
-    return made;
-  }
-
-  constexpr void append(piece &all, const piece &more) noexcept {
-    if (all.least == 0) { // so what comes behind can be the first
-      all.begins.add(more.begins);
-      all.begins_beyond = all.begins_beyond || more.begins_beyond;
-    }
-    all.least = add_limits(all.least, more.least);
-    all.most = add_limits(all.most, more.most);
-    all.regex += more.regex;
-    if (all.first == none) {
-      all.first = more.first;
-      all.last = more.last;
-    } else if (more.first != none && !merge(all.last, more.first)) {
-      g.code[all.last].next = more.first;
-      all.last = more.last;
-    }
-  }
-
-  /// Makes one text of two, if the second one is the newest part.
-  constexpr bool merge(int one, int newest) noexcept {
-    part &before = g.code[one];
-    const part &behind_it = g.code[newest];
-    if (newest != g.code_count - 1 || before.kind != op::text ||
-        behind_it.kind != op::text || before.modes != behind_it.modes ||
-        before.a + before.b != behind_it.a) {
-      return false;
-    }
-    before.b += behind_it.b;
-    --g.code_count;
-    return true;
-  }
-
-  // Nodes
-
-  constexpr piece make_piece(int node, int modes) noexcept {
-    if (++depth > max_depth) {
-      g.fail("ctlark: terminal pattern too deep (recursive terminals are not "
-             "supported)");
-    }
-    const piece made = g.ok ? make_kind(node, modes) : piece{};
-    --depth;
-    return made;
-  }
-
-  constexpr piece make_kind(int node, int modes) noexcept {
-    const cnode &n = g.nodes[node];
-    switch (n.kind) {
-    case pk::seq:
-      return make_row(node, modes);
-    case pk::alt:
-    case pk::either:
-      return make_choice(node, modes);
-    case pk::rep:
-      return make_loop(node, modes);
-    case pk::str:
-      return make_text(node);
-    case pk::chr:
-      return make_character(n.a, modes);
-    case pk::range:
-    case pk::set:
-    case pk::cls:
-    case pk::dot:
-      return make_set(node, modes);
-    case pk::tref:
-      return make_reference(n.a);
-    case pk::rref:
-      g.fail("ctlark: rule reference inside a terminal");
-      return {};
-    default:
-      return make_regex_kind(node, modes);
-    }
-  }
-
-  /// The same for what only regexes have.
-  constexpr piece make_regex_kind(int node, int modes) noexcept {
-    const cnode &n = g.nodes[node];
-    switch (n.kind) {
-    case pk::rx:
-      return make_regex(node);
-    case pk::mode:
-      return make_piece(n.child, (modes & ~n.b) | n.a);
-    case pk::group:
-      return make_group(node, modes);
-    case pk::atomic: {
-      piece made = make_piece(n.child, modes);
-      made.first = enclose(made, op::atomic);
-      made.last = made.first;
-      return made;
-    }
-    case pk::look:
-      return make_look(node, modes);
-    case pk::test:
-      return make_test(node, modes);
-    case pk::again:
-      return make_again(groups_before + n.a, modes);
-    default:
-      return only(add_part(static_cast<op>(n.a), 0, 0, n.flags, modes));
-    }
-  }
-
-  /// lark writes the regexes of a row one after the other, and so it takes
-  /// /a|b/ "c" for a|bc. That is refused here, because nobody means it.
-  constexpr piece make_row(int node, int modes) noexcept {
-    const int first = g.nodes[node].child;
-    if (first >= 0 && g.nodes[first].sib < 0) {
-      return make_piece(first, modes);
-    }
-    piece all{};
-    for (int child = first; child >= 0 && g.ok; child = g.nodes[child].sib) {
-      const piece one = make_piece(child, modes);
-      append(all, one);
-      if (one.is_open) {
-        g.fail("ctlark: a regex with | needs (?:...) around it when something "
-               "stands beside it, in",
-               g.name_of(terminal));
-      }
-    }
-    all.value = all.regex;
-    return all;
-  }
-
-  /// lark puts the alternative that can be the longest first, then the one that
-  /// has to be the longest, then the one with the longest regex.
-  constexpr piece make_choice(int node, int modes) noexcept {
-    const bool is_sorted = g.nodes[node].kind == pk::alt;
-    const int begin = option_count;
-    piece all{};
-    for (int child = g.nodes[node].child; child >= 0 && g.ok;
-         child = g.nodes[child].sib) {
-      const piece one = make_piece(child, modes);
-      all = option_count == begin ? one : one_of_two(all, one);
-      add_option(one, is_sorted ? begin : option_count);
-    }
-    const int self = add_part(op::either);
-    for (int i = begin; i < option_count; ++i) {
-      part &branch = g.code[option_branch[i]];
-      branch.a = self;
-      branch.next = i + 1 < option_count ? option_branch[i + 1] : ~self;
-    }
-    if (option_count > begin) {
-      g.code[self].first = option_branch[begin];
-    }
-    all.first = self;
-    all.last = self;
-    all.regex += option_count - begin + 3; // for (?:|)
-    all.value = all.regex;
-    all.flag_count = 0;
-    all.is_open = false;
-    option_count = begin;
-    return all;
-  }
-
-  /// Adds an alternative behind all from `begin` on that come before it.
-  constexpr void add_option(const piece &one, int begin) noexcept {
-    const int branch = enclose(one, op::branch);
-    if (option_count >= Tables::lim::alts) {
-      g.fail("ctlark: the terminals have too many alternatives");
-      return;
-    }
-    int at = option_count++;
-    for (; at > begin && comes_before(one, at - 1); --at) {
-      option_branch[at] = option_branch[at - 1];
-      option_least[at] = option_least[at - 1];
-      option_most[at] = option_most[at - 1];
-      option_value[at] = option_value[at - 1];
-    }
-    option_branch[at] = branch;
-    option_least[at] = one.least;
-    option_most[at] = one.most;
-    option_value[at] = one.value;
-  }
-
-  constexpr bool comes_before(const piece &one, int option) const noexcept {
-    if (one.most != option_most[option]) {
-      return one.most == none ||
-             (option_most[option] != none && one.most > option_most[option]);
-    }
-    if (one.least != option_least[option]) {
-      return one.least > option_least[option];
-    }
-    return one.value > option_value[option];
-  }
-
-  constexpr piece make_loop(int node, int modes) noexcept {
-    const int low = g.nodes[node].a;
-    const int high = g.nodes[node].b;
-    piece made = make_piece(g.nodes[node].child, modes);
-    if (made.first == none || !g.ok) {
-      return made;
-    }
-    made = as_set(made);
-    const bool is_simple =
-        made.first == made.last && g.code[made.first].kind == op::one_of;
-    const int traits = g.nodes[node].flags | (is_simple ? simple : 0);
-    if (high == none && ++loops > most_loops) {
-      g.fail("ctlark: a terminal has too many loops", g.name_of(terminal));
-    }
-    made.first = enclose(made, op::loop, low,
-                         high == none ? ~(loops - 1) : high, traits);
-    made.last = made.first;
-    if ((traits & (possessive | simple)) == possessive) {
-      made.first = enclose(made, op::atomic);
-      made.last = made.first;
-    }
-    made.is_open = false;
-    made.least = multiply_limits(made.least, low);
-    made.most = multiply_limits(made.most, high);
-    made.value = made.regex + 4 + letters_of_loop(low, high); // for (?:)
-    made.regex = made.value + 5 * made.flag_count;
-    return made;
-  }
-
-  /// How long the quantifier is that lark writes.
-  static constexpr int letters_of_loop(int low, int high) noexcept {
-    if (high == none || (low == 0 && high == 1)) {
-      return 1;
-    }
-    int letters = 3; // for {1}
-    for (int digits = low; digits > 9; digits /= 10) {
-      ++letters;
-    }
-    if (low != high) {
-      letters += 2;
-      for (int digits = high; digits > 9; digits /= 10) {
-        ++letters;
-      }
-    }
-    return letters;
-  }
-
-  /// A text of one character becomes a set, because loops over sets are fast.
-  constexpr piece as_set(piece made) noexcept {
-    const part &one = g.code[made.first];
-    if (one.kind != op::text || made.first != made.last || made.most != 1 ||
-        made.first != g.code_count - 1) {
-      return made;
-    }
-    const int code = read_character(g.pool_view(one.a, one.b), 0).code;
-    const int modes = one.modes;
-    --g.code_count;
-    begin_set();
-    add_item(code, code);
-    const piece set = end_set(false, modes);
-    made.first = set.first;
-    made.last = set.last;
-    return made;
-  }
-
-  /// Another terminal is part of this one.
-  constexpr piece make_reference(int symbol) noexcept {
-    if (g.syms[symbol].pattern < 0) {
-      g.fail("ctlark: reference to an undefined terminal", g.name_of(symbol));
-      return {};
-    }
-    return make_piece(g.syms[symbol].pattern, 0);
-  }
-
-  // Texts
-
-  /// The modes that say which letters are the same.
-  static constexpr int case_of(int modes) noexcept {
-    return (modes & folds) != 0 ? modes & (folds | only_ascii) : 0;
-  }
-
-  /// Lets a piece begin with a character, and with those that are the same.
-  static constexpr void begin_with(piece &made, int code,
-                                   bool any_case) noexcept {
-    int one = code;
-    do {
-      made.begins.add(one, one);
-      made.begins_beyond = made.begins_beyond || one >= 0x80;
-      one = next_case(one);
-    } while (any_case && one != code);
-  }
-
-  constexpr piece make_text(int node) noexcept {
-    const cnode &n = g.nodes[node];
-    const std::string_view text = g.pool_view(n.a, n.b);
-    piece made = only(add_part(op::text, n.a, n.b, 0, n.flags));
-    for (int at = 0; at < n.b; ++made.least) {
-      const character c = read_character(text, at);
-      at += c.size;
-      // Python's re.escape() puts a backslash before these.
-      constexpr std::string_view special = "()[]{}?*+-|^$\\.&~# \t\n\r\v\f";
-      made.regex += c.code < 0x80 && special.find(static_cast<char>(c.code)) !=
-                                         std::string_view::npos
-                        ? 2
-                        : 1;
-    }
-    begin_with(made, read_character(text, 0).code, n.flags != 0);
-    made.most = made.least;
-    made.value = made.least;
-    made.flag_count = n.flags != 0 ? 1 : 0;
-    made.regex += 5 * made.flag_count;
-    return made;
-  }
-
-  /// A character of a regex, which goes to the text before it, if there is one.
-  constexpr piece make_character(int code, int modes) noexcept {
-    const int from = g.pool_count;
-    g.pool_add_character(code);
-    piece made =
-        only(add_part(op::text, from, g.pool_count - from, 0, case_of(modes)));
-    begin_with(made, code, (modes & folds) != 0);
-    made.least = 1;
-    made.most = 1;
-    return made;
-  }
-
-  // Sets
-
-  constexpr void begin_set() noexcept {
-    if (g.set_count >= Tables::lim::sets) {
-      g.fail("ctlark: the terminals have too many sets");
-      g.set_count = 0;
-    }
-    g.set_items[g.set_count] = g.item_count;
-  }
-
-  constexpr void add_item(int low, int high) noexcept {
-    if (g.item_count >= Tables::lim::items) {
-      g.fail("ctlark: the sets of the terminals are too large");
-      return;
-    }
-    g.item_low[g.item_count] = low;
-    g.item_high[g.item_count++] = high;
-  }
-
-  constexpr ascii_set ascii_of_item(int item) const noexcept {
-    const int low = g.item_low[item];
-    const int high = g.item_high[item];
-    ascii_set found{};
-    if (low >= 0) {
-      found.add(low, high);
-      return found;
-    }
-    found =
-        ascii_of(static_cast<char_class>(-low), (high & class_only_ascii) != 0);
-    if ((high & class_negative) != 0) {
-      found.invert();
-    }
-    return found;
-  }
-
-  /// Ends a set that has all items since it began, or none of them.
-  constexpr piece end_set(bool is_negative, int modes) noexcept {
-    const int self = g.set_count++;
-    const bool any_case = (modes & folds) != 0;
-    const bool is_wide = case_of(modes) == folds;
-    g.set_items[self + 1] = g.item_count;
-    g.set_negative[self] = is_negative;
-    ascii_set &ascii = g.set_ascii[self];
-    bool goes_beyond = is_negative || any_case;
-    for (int i = g.set_items[self]; i < g.item_count; ++i) {
-      ascii.add(ascii_of_item(i));
-      goes_beyond = goes_beyond || g.item_low[i] < 0 || g.item_high[i] >= 0x80;
-    }
-    if (any_case) {
-      ascii.fold();
-    }
-    if (is_wide) {
-      fold_beyond_ascii(self);
-    }
-    if (is_negative) {
-      ascii.invert();
-    }
-    piece made = only(add_part(op::one_of, self, 0, 0, is_wide ? folds : 0));
-    made.begins = ascii;
-    made.begins_beyond = goes_beyond;
-    made.least = 1;
-    made.most = 1;
-    made.value = 5; // for [a-z]
-    made.regex = 5;
-    return made;
-  }
-
-  /// Four letters beyond ASCII are the same as some of ASCII but for the case.
-  constexpr void fold_beyond_ascii(int self) noexcept {
-    for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
-      if (!g.view().names(self, letter, false)) {
-        continue;
-      }
-      for (int i = next_case(letter); i != letter; i = next_case(i)) {
-        g.set_ascii[self].add(i, i);
-      }
-    }
-  }
-
-  constexpr piece make_set(int node, int modes) noexcept {
-    const cnode &n = g.nodes[node];
-    begin_set();
-    bool is_negative = false;
-    if (n.kind == pk::dot) {
-      is_negative = true;
-      if ((modes & dot_all) == 0) {
-        add_item('\n', '\n');
-      }
-    } else if (n.kind == pk::set) {
-      is_negative = (n.flags & negative) != 0;
-      for (int child = n.child; child >= 0; child = g.nodes[child].sib) {
-        add_node(child, modes);
-      }
-    } else {
-      add_node(node, modes);
-    }
-    return end_set(is_negative, modes);
-  }
-
-  constexpr void add_node(int node, int modes) noexcept {
-    const cnode &n = g.nodes[node];
-    if (n.kind == pk::cls) {
-      add_item(-n.a, ((n.flags & negative) != 0 ? class_negative : 0) |
-                         ((modes & only_ascii) != 0 ? class_only_ascii : 0));
-    } else {
-      add_item(n.a, n.kind == pk::range ? n.b : n.a);
-    }
-  }
-
-  // Regexes
-
-  constexpr piece make_regex(int node) noexcept {
-    const regex_text &one = g.regexes[g.nodes[node].a];
-    if (one.asks && groups + one.groups > most_groups) {
-      g.fail("ctlark: a terminal has too many groups");
-      return {};
-    }
-    groups_before = one.asks ? groups : none;
-    piece made = make_piece(g.nodes[node].child, one.flags);
-    groups += one.asks ? one.groups : 0;
-    made.value = one.length != 0 ? one.length
-                                 : letters_of(g.pool_view(one.from, one.size));
-    made.flag_count = 0;
-    for (int left = one.flags; left != 0; left &= left - 1) {
-      ++made.flag_count;
-    }
-    made.regex = made.value + 5 * made.flag_count;
-    made.is_open =
-        one.flags == 0 && g.nodes[g.nodes[node].child].kind == pk::either;
-    return made;
-  }
-
-  static constexpr int letters_of(std::string_view text) noexcept {
-    int letters = 0;
-    for (int at = 0; at < static_cast<int>(text.size()); ++letters) {
-      at += read_character(text, at).size;
-    }
-    return letters;
-  }
-
-  constexpr piece make_group(int node, int modes) noexcept {
-    const int number = groups_before + g.nodes[node].a;
-    const bool is_kept = groups_before != none;
-    piece made = make_piece(g.nodes[node].child, modes);
-    if (is_kept) {
-      group_least[number] = made.least;
-      group_most[number] = made.most;
-      made.first = enclose(made, op::group, number);
-      made.last = made.first;
-    }
-    return made;
-  }
-
-  constexpr piece make_again(int number, int modes) noexcept {
-    piece made = only(add_part(op::again, number, 0, 0, case_of(modes)));
-    made.least = group_least[number];
-    made.most = group_most[number];
-    made.begins.invert();
-    made.begins_beyond = true;
-    return made;
-  }
-
-  constexpr piece make_look(int node, int modes) noexcept {
-    const int flags = g.nodes[node].flags;
-    piece inside = make_piece(g.nodes[node].child, modes);
-    if ((flags & behind) != 0) {
-      if (inside.least != inside.most) {
-        g.fail("ctlark: a look at what comes before needs a fixed length");
-      }
-      piece all = only(add_part(op::back, inside.least));
-      append(all, inside);
-      inside = all;
-    }
-    return only(enclose(inside, op::look, 0, 0, flags));
-  }
-
-  constexpr piece make_test(int node, int modes) noexcept {
-    const int number = groups_before + g.nodes[node].a;
-    const int first = g.nodes[node].child;
-    const int second = g.nodes[first].sib;
-    piece all = make_piece(first, modes);
-    const int yes = enclose(all, op::branch);
-    const piece other = second >= 0 ? make_piece(second, modes) : piece{};
-    const int no = second >= 0 ? enclose(other, op::branch) : none;
-    const int self = add_part(op::test, number);
-    g.code[self].first = yes;
-    g.code[yes].a = self;
-    g.code[yes].next = no != none ? no : ~self;
-    if (no != none) {
-      g.code[no].a = self;
-      g.code[no].next = ~self;
-    }
-    all = one_of_two(all, other);
-    all.first = self;
-    all.last = self;
-    return all;
-  }
-};
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK__READER__HPP
-#define CTLARK__READER__HPP
-
-#ifndef CTLARK__COMMON__HPP
-#define CTLARK__COMMON__HPP
-
-#ifndef CTLARK_IN_A_MODULE
-#include <string_view>
-#endif
-
-// The terminals of lark's common.lark that %import can name. The reader of the
-// grammar reads these regexes, too. They match what lark's own definitions
-// match, but have fewer ways to go back. Behind them is the length of lark's
-// regex where that is another one, because lark sorts by it.
-// tools/ask_lark.py compares it.
-
-namespace ctlark::detail {
-
-struct common_terminal {
-  std::string_view name;
-  std::string_view body;
-  int length = 0;
-};
-
-inline constexpr common_terminal common_terminals[]{
-    {"DIGIT", R"(/[0-9]/)"},
-    {"HEXDIGIT", R"(/[0-9a-fA-F]/)", 21},
-    {"INT", R"(/[0-9]+/)", 10},
-    {"SIGNED_INT", R"(/[+-]?[0-9]+/)", 24},
-    {"DECIMAL", R"(/(?:[0-9]+\.[0-9]*|\.[0-9]+)/)", 44},
-    {"_EXP", R"(/[eE][+-]?[0-9]+/)", 31},
-    {"FLOAT",
-     R"(/(?:[0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)",
-     126},
-    {"SIGNED_FLOAT",
-     R"(/[+-]?([0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)",
-     140},
-    {"NUMBER", R"(/([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)", 141},
-    {"SIGNED_NUMBER",
-     R"(/[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)", 155},
-    {"_STRING_INNER", R"(/.*?/)"},
-    {"_STRING_ESC_INNER", R"(/.*?(?<!\\)(\\\\)*?/)"},
-    {"ESCAPED_STRING", R"x(/"[^"\\\n]*(\\.[^"\\\n]*)*"/)x", 20},
-    {"LCASE_LETTER", R"(/[a-z]/)"},
-    {"UCASE_LETTER", R"(/[A-Z]/)"},
-    {"LETTER", R"(/[a-zA-Z]/)", 15},
-    {"WORD", R"(/[a-zA-Z]+/)", 20},
-    {"CNAME", R"(/[_a-zA-Z][_a-zA-Z0-9]*/)", 53},
-    {"WS_INLINE", R"(/[ \t]+/)", 13},
-    {"WS", R"(/[ \t\f\r\n]+/)", 12},
-    {"CR", R"(/\r/)"},
-    {"LF", R"(/\n/)"},
-    {"NEWLINE", R"(/(\r?\n)+/)", 12},
-    {"SH_COMMENT", R"(/#[^\n]*/)"},
-    {"CPP_COMMENT", R"(/\/\/[^\n]*/)"},
-    {"C_COMMENT", R"x(/\/\*(?s:.*?)\*\//)x", 13},
-    {"SQL_COMMENT", R"(/--[^\n]*/)"},
-};
-
-/// The definition of common.<name>, without a body when there is none.
-constexpr common_terminal find_common(std::string_view name) noexcept {
-  for (const common_terminal &one : common_terminals) {
-    if (one.name == name) {
-      return one;
-    }
-  }
-  return {};
-}
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK__REGEX_READER__HPP
-#define CTLARK__REGEX_READER__HPP
-
-
-// Reads a regex of a grammar into the nodes of ast.hpp. The syntax is that of
-// Python's re, because lark gives its regexes to that. The text is what is left
-// once lark has evaluated \n, \x41 and their like. An ordinary
-// recursive-descent parser:
-//
-//   alternatives   sequence | sequence | ...
-//   sequence       atoms, each with *  +  ?  {n}  {n,}  {,m}  or  {n,m},
-//                  and behind that a ? or a +
-//   atom           .  ^  $  \d  [a-z]  (...)  (?...)  or a character
-
-namespace ctlark::detail {
-
-/// How often something can come. A high of none stands for no limit.
-struct counts {
-  bool found;
-  int low;
-  int high;
-};
-
-/// Builder makes the nodes.
-template <typename Builder> struct regex_reader : cursor {
-  Builder &b;
-  bool spaced = false; ///< flag x: white space and comments mean nothing
-  int groups = 0;      ///< how many there are so far
-  bool asks = false;   ///< whether something asks for a group
-  int most_tested = 0; ///< the last group that a condition asks for
-  int tested_at = 0;   ///< and where it does
-
-  // For each group, its name and whether it has ended.
-  int name_at[static_cast<std::size_t>(most_groups) + 1]{};
-  int name_size[static_cast<std::size_t>(most_groups) + 1]{};
-  bool closed[static_cast<std::size_t>(most_groups) + 1]{};
-
-  constexpr int read() noexcept {
-    const int all = read_alternatives();
-    if (!ended()) {
-      fail("this ) has no (");
-    }
-    if (most_tested > groups) {
-      fail(no_such_group, at - tested_at);
-    }
-    return all;
-  }
-
-private:
-  static constexpr const char *no_such_group = "there is no such group";
-  static constexpr const char *nothing_to_repeat =
-      "there is nothing to repeat here";
-
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0,
-                     int flags = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it, flags);
-    b.link(self, none, child);
-    return self;
-  }
-
-  constexpr int read_alternatives() noexcept {
-    int last = read_sequence();
-    if (peek() != '|') {
-      return last;
-    }
-    const int all = b.add(pk::either);
-    b.link(all, none, last);
-    while (ok() && take('|')) {
-      last = b.link(all, last, read_sequence());
-    }
-    return all;
-  }
-
-  constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
-    int last = none;
-    skip_nothing();
-    while (ok() && !ended() && peek() != '|' && peek() != ')') {
-      last = b.link(self, last, read_quantified(read_atom()));
-      skip_nothing();
-    }
-    return self;
-  }
-
-  /// Goes behind comments, and with the flag x, behind white space.
-  constexpr void skip_nothing() noexcept {
-    while (ok()) {
-      const int from = at;
-      if (take("(?#")) {
-        skip_to(')');
-        close(')', from);
-      } else if (spaced && peek() == '#') {
-        skip_to('\n');
-      } else if (spaced &&
-                 (peek() == ' ' || (peek() >= '\t' && peek() <= '\r'))) {
-        ++at;
-      } else {
-        return;
-      }
-    }
-  }
-  constexpr void skip_to(char last) noexcept {
-    while (!ended() && peek() != last) {
-      ++at;
-    }
-  }
-
-  // Quantifiers
-
-  constexpr int read_quantified(int node) noexcept {
-    skip_nothing();
-    const int from = at;
-    const counts many = read_counts();
-    if (!ok() || !many.found) {
-      return node;
-    }
-    if (b.nodes[node].kind == pk::place) {
-      fail(nothing_to_repeat, at - from);
-    }
-    const int how = take('?') ? lazy : take('+') ? possessive : 0;
-    return wrap(pk::rep, node, many.low, many.high, how);
-  }
-
-  constexpr counts read_counts() noexcept {
-    switch (peek()) {
-    case '{':
-      return read_braces();
-    case '*':
-      ++at;
-      return {true, 0, none};
-    case '+':
-      ++at;
-      return {true, 1, none};
-    case '?':
-      ++at;
-      return {true, 0, 1};
-    default:
-      return {false, 0, 0};
-    }
-  }
-
-  /// Reads {n}, {n,}, {,m} or {n,m}. Other braces are only text.
-  constexpr counts read_braces() noexcept {
-    const int from = at++;
-    const int low = read_number();
-    const bool has_comma = take(',');
-    const int high = has_comma ? read_number() : low;
-    if ((low == none && !has_comma) || !take('}')) {
-      at = from;
-      return {false, 0, 0};
-    }
-    if (high != none && high < low) {
-      fail("the second number is less than the first one", at - from);
-    }
-    return {true, low == none ? 0 : low, high};
-  }
-
-  // Atoms
-
-  constexpr int read_atom() noexcept {
-    const character c = read_character(text, at);
-    at += c.size;
-    switch (c.code) {
-    case '\\':
-      return read_escape();
-    case '[':
-      return read_set();
-    case '(':
-      return read_group();
-    case '.':
-      return b.add(pk::dot);
-    case '^':
-      return add_place(op::line_begin);
-    case '$':
-      return add_place(op::line_end);
-    case '*':
-    case '+':
-    case '?':
-      fail(nothing_to_repeat, 1);
-      return 0;
-    case '{': {
-      const int from = --at;
-      if (read_counts().found) {
-        fail(nothing_to_repeat, at - from);
-      }
-      ++at;
-      break;
-    }
-    default:
-      break;
-    }
-    return b.add(pk::chr, c.code);
-  }
-
-  constexpr int add_place(op which, int flags = 0) noexcept {
-    return b.add(pk::place, static_cast<int>(which), 0, flags);
-  }
-
-  /// The class that the letter of an escape names, or 0.
-  static constexpr int class_of(char letter) noexcept {
-    switch (letter) {
-    case 'w':
-    case 'W':
-      return word;
-    case 'd':
-    case 'D':
-      return digit;
-    case 's':
-    case 'S':
-      return space;
-    default:
-      return 0;
-    }
-  }
-
-  /// Reads \d and its like. Gives none when there is something else.
-  constexpr int read_class() noexcept {
-    const char letter = peek();
-    const int which = class_of(letter);
-    if (which == 0) {
-      return none;
-    }
-    ++at;
-    return b.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
-  }
-
-  /// Reads what is behind a backslash.
-  constexpr int read_escape() noexcept {
-    const int found = read_class();
-    if (found != none) {
-      return found;
-    }
-    const char letter = peek();
-    if (letter >= '1' && letter <= '9') {
-      return read_reference();
-    }
-    switch (letter) {
-    case 'A':
-      ++at;
-      return add_place(op::text_begin);
-    case 'Z':
-    case 'z':
-      ++at;
-      return add_place(op::text_end);
-    case 'b':
-      ++at;
-      return add_place(op::word_edge);
-    case 'B':
-      ++at;
-      return add_place(op::word_edge, negative);
-    default:
-      return b.add(pk::chr, read_escaped());
-    }
-  }
-
-  /// Reads the rest of an escape that stands for one character.
-  constexpr int read_escaped() noexcept {
-    if (ended()) {
-      fail("something is missing behind the \\");
-      return 0;
-    }
-    if (peek() >= '0' && peek() <= '7') {
-      return read_octal();
-    }
-    --at;
-    const character same = next(); // \n, \x41 and their like
-    if (same.size > 1) {
-      at += same.size;
-      return same.code;
-    }
-    ++at;
-    const character c = read_character(text, at);
-    at += c.size;
-    if (c.code == 'a' || c.code == 'v') {
-      return c.code == 'a' ? 0x07 : 0x0B;
-    }
-    if (c.code < 0x80 && c.code != '_' && is_name(static_cast<char>(c.code))) {
-      fail("there is no such escape", 2);
-    }
-    return c.code;
-  }
-
-  /// Reads up to three digits.
-  constexpr int read_octal() noexcept {
-    const int from = at - 1;
-    int code = 0;
-    for (int i = 0; i < 3 && peek() >= '0' && peek() <= '7'; ++i) {
-      code = code * 8 + (peek() - '0');
-      ++at;
-    }
-    if (code > 0xFF) {
-      fail("this is not the number of a character", at - from);
-    }
-    return code;
-  }
-
-  /// Reads \1 and its like, or a character that three digits stand for.
-  constexpr int read_reference() noexcept {
-    const auto is_octal = [](char c) { return c >= '0' && c <= '7'; };
-    if (is_octal(peek()) && is_octal(peek(1)) && is_octal(peek(2))) {
-      return b.add(pk::chr, read_octal());
-    }
-    const int from = at - 1;
-    int number = peek() - '0';
-    ++at;
-    if (is_digit(peek())) {
-      number = number * 10 + (peek() - '0');
-      ++at;
-    }
-    return refer(number, from);
-  }
-
-  constexpr int refer(int number, int from) noexcept {
-    if (number == none || number > groups) {
-      fail(no_such_group, at - from);
-      return 0;
-    }
-    if (!closed[number]) {
-      fail("this group has not ended yet", at - from);
-    }
-    asks = true;
-    return b.add(pk::again, number);
-  }
-
-  // Sets
-
-  constexpr int read_set() noexcept {
-    const int from = at - 1;
-    const int self = b.add(pk::set, 0, 0, take('^') ? negative : 0);
-    int last = none;
-    while (ok() && (last == none || !take(']'))) {
-      if (ended()) {
-        fail("this is never closed", at - from);
-      }
-      last = b.link(self, last, read_range());
-    }
-    return self;
-  }
-
-  /// Reads a character or a class in a set, or two characters with a hyphen
-  /// between them.
-  constexpr int read_range() noexcept {
-    const int from = at;
-    const int low = read_set_item();
-    if (peek() != '-' || peek(1) == ']' ||
-        at + 1 == static_cast<int>(text.size())) { // or a hyphen at the end
-      return low;
-    }
-    ++at;
-    const int high = read_set_item();
-    if (!ok()) {
-      return low;
-    }
-    cnode &all = b.nodes[low];
-    if (all.kind != pk::chr || b.nodes[high].kind != pk::chr) {
-      fail("a class can't be the end of a range", at - from);
-    } else if (all.a > b.nodes[high].a) {
-      fail("this range ends before it begins", at - from);
-    }
-    all.kind = pk::range;
-    all.b = b.nodes[high].a;
-    return low;
-  }
-
-  constexpr int read_set_item() noexcept {
-    if (ended()) { // read_set() says so
-      return 0;
-    }
-    const character c = read_character(text, at);
-    at += c.size;
-    if (c.code != '\\') {
-      return b.add(pk::chr, c.code);
-    }
-    const int found = read_class();
-    return found != none ? found
-                         : b.add(pk::chr, take('b') ? '\b' : read_escaped());
-  }
-
-  // What begins with a parenthesis
-
-  constexpr int read_group() noexcept {
-    const int from = at - 1;
-    if (!take('?')) {
-      return read_capture(from, 0, 0);
-    }
-    if (take(':')) {
-      return read_inside(from);
-    }
-    if (take('=')) {
-      return wrap(pk::look, read_inside(from));
-    }
-    if (take('!')) {
-      return wrap(pk::look, read_inside(from), 0, 0, negative);
-    }
-    if (take("<=")) {
-      return wrap(pk::look, read_inside(from), 0, 0, behind);
-    }
-    if (take("<!")) {
-      return wrap(pk::look, read_inside(from), 0, 0, behind | negative);
-    }
-    if (take('>')) {
-      return wrap(pk::atomic, read_inside(from));
-    }
-    if (take('(')) {
-      return read_test(from);
-    }
-    if (take("P=")) {
-      const int name = at;
-      return refer(read_name(')'), name);
-    }
-    if (take("P<")) {
-      return read_named(from);
-    }
-    return read_flags(from);
-  }
-
-  /// Reads up to the end of a group.
-  constexpr int read_inside(int from) noexcept {
-    if (!enter()) {
-      return 0;
-    }
-    const bool was_spaced = spaced;
-    const int inside = read_alternatives();
-    close(')', from);
-    spaced = was_spaced;
-    --depth;
-    return inside;
-  }
-
-  constexpr int read_capture(int from, int at_name, int size) noexcept {
-    if (groups == most_groups) {
-      fail("this regex has too many groups");
-      return 0;
-    }
-    const int number = ++groups;
-    name_at[number] = at_name;
-    name_size[number] = size;
-    const int inside = read_inside(from);
-    closed[number] = true;
-    return wrap(pk::group, inside, number);
-  }
-
-  constexpr std::string_view name_of(int from, int size) const noexcept {
-    return text.substr(static_cast<std::size_t>(from),
-                       static_cast<std::size_t>(size));
-  }
-
-  /// Reads the name of a group. Gives its number, or none when there is no
-  /// group with that name yet.
-  constexpr int read_name(char last) noexcept {
-    const int from = at;
-    while (!ended() && (is_name(peek()) || byte_at(text, at) >= 0x80)) {
-      ++at;
-    }
-    const std::string_view name = name_of(from, at - from);
-    if (name.empty() || is_digit(name[0])) {
-      fail("the name of a group is missing here", at - from);
-    }
-    need(last, "the name has to end here");
-    int number = groups;
-    while (number > 0 && name_of(name_at[number], name_size[number]) != name) {
-      --number;
-    }
-    return number == 0 ? none : number;
-  }
-
-  constexpr int read_named(int from) noexcept {
-    const int name = at;
-    if (read_name('>') != none) {
-      fail("another group has this name", at - name);
-    }
-    return ok() ? read_capture(from, name, at - name - 1) : 0;
-  }
-
-  /// Reads (?(1)yes|no), whose first parentheses have been read.
-  constexpr int read_test(int from) noexcept {
-    const int name = at;
-    int number = read_number();
-    if (number == none) {
-      number = read_name(')');
-    } else {
-      need(')', "the number has to end here");
-    }
-    if (number == none || number == 0) {
-      fail(no_such_group, at - name);
-    }
-    asks = true;
-    if (number > most_tested) {
-      most_tested = number;
-      tested_at = name;
-    }
-    if (!enter()) {
-      return 0;
-    }
-    const int self = b.add(pk::test, number);
-    const int first = b.link(self, none, read_sequence());
-    if (take('|')) {
-      b.link(self, first, read_sequence());
-    }
-    if (peek() == '|') {
-      fail("a condition has only two branches");
-    }
-    close(')', from);
-    --depth;
-    return self;
-  }
-
-  // Flags
-
-  /// Reads (?i:...) or (?-i:...).
-  constexpr int read_flags(int from) noexcept {
-    const bool was_spaced = spaced;
-    int on = 0;
-    int off = 0;
-    bool is_off = false;
-    for (; ok() && peek() != ':' && peek() != ')'; ++at) {
-      const int one = flag_of(peek());
-      if (ended()) {
-        fail("this is never closed", at - from);
-      }
-      if (peek() == '-' && !is_off) {
-        is_off = true;
-      } else if (one == none ||
-                 (is_off && (one & (only_ascii | unicode)) != 0)) {
-        fail("there is no such group or flag");
-      } else {
-        (is_off ? off : on) |= one;
-      }
-    }
-    if (on == 0 && off == 0 && !is_off) {
-      fail("there is no such group or flag");
-    }
-    if (is_off && off == 0) {
-      fail("a flag is missing here");
-    }
-    if ((on & off) != 0 || ((on & only_ascii) != 0 && (on & unicode) != 0)) {
-      fail("these flags contradict each other");
-    }
-    need(':', "the flags of a whole regex go behind its last /");
-    spaced = (spaced || (on & verbose) != 0) && (off & verbose) == 0;
-    const int inside = read_inside(from);
-    spaced = was_spaced;
-    return wrap(pk::mode, inside, on,
-                (on & unicode) != 0 ? off | only_ascii : off);
-  }
-};
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#include <string_view>
-#endif
-
-// Reads the text of a grammar: rules, terminals, %ignore and %import. An
-// ordinary recursive-descent parser that hands what it finds to a builder
-// (grammar_tables in compile.hpp).
-//
-//   item         !?name.priority: expansions | %ignore ... | %import ...
-//   expansions   sequence -> alias | sequence ...   (| may start a line)
-//   sequence     atoms, each with *  +  ?  ~ n  or  ~ n..m
-//   atom         name  NAME  "text"i  "a".."z"  /regex/flags  (...)  [...]
-//
-// Comments start with // or #. Not read, so an error: %declare, %override,
-// %extend and templates name{...}.
-
-namespace ctlark::detail {
-
-template <typename Builder> struct reader : cursor {
-  Builder &b;
-
-  struct name_type {
-    std::string_view view{};
-    bool terminal = false;
-  };
-
-  /// Says whether the text is a grammar.
-  constexpr bool read() noexcept {
-    skip_blank();
-    while (ok() && !ended()) {
-      read_item();
-    }
-    return ok();
-  }
-
-private:
-  // Blanks
-
-  constexpr void skip_spaces() noexcept {
-    while (peek() == ' ' || peek() == '\t' || peek() == '\r') {
-      ++at;
-    }
-  }
-  constexpr bool at_comment() const noexcept {
-    return peek() == '#' || (peek() == '/' && peek(1) == '/');
-  }
-  constexpr bool at_line_end() const noexcept {
-    return ended() || peek() == '\n' || at_comment();
-  }
-
-  /// Goes behind spaces, line ends and comments.
-  constexpr void skip_blank() noexcept {
-    do {
-      skip_spaces();
-      const bool is_comment = at_comment();
-      while (is_comment && !ended() && peek() != '\n') {
-        ++at;
-      }
-    } while (take('\n'));
-  }
-
-  // Names and numbers
-
-  constexpr name_type read_name() noexcept {
-    const int from = at;
-    take('_');
-    const bool terminal = is_upper(peek());
-    if (!terminal && !is_lower(peek())) {
-      fail(peek() == '_' ? "names that begin with __ are reserved"
-                         : "a name is missing here",
-           at - from);
-      return {};
-    }
-    while (is_name(peek()) &&
-           !(terminal ? is_lower(peek()) : is_upper(peek()))) {
-      ++at;
-    }
-    return {text.substr(static_cast<std::size_t>(from),
-                        static_cast<std::size_t>(at - from)),
-            terminal};
-  }
-
-  constexpr int need_number() noexcept {
-    const bool is_below = take('-');
-    if (!is_below) {
-      take('+');
-    }
-    const int value = read_number();
-    if (value == none) {
-      fail("a number is missing here");
-    }
-    return is_below ? -value : value;
-  }
-
-  // Items
-
-  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0) noexcept {
-    const int self = b.add(kind, a, b_of_it);
-    b.link(self, none, child);
-    return self;
-  }
-
-  constexpr void read_item() noexcept {
-    if (take('%')) {
-      read_statement();
-      return;
-    }
-    const int from = at;
-    bool bang = take('!');
-    const bool cond = take('?');
-    bang = bang || (cond && take('!'));
-    const name_type defined = read_name();
-    if (defined.terminal && (bang || cond)) {
-      fail("only a rule can have ! or ?", at - from);
-    }
-    skip_spaces();
-    int priority = 0;
-    if (take('.')) {
-      priority = need_number();
-      skip_spaces();
-    }
-    if (!need(':', "a : is missing here")) {
-      return;
-    }
-    if (defined.terminal) {
-      b.def_term(defined.view, priority, read_pattern());
-    } else {
-      read_rule(b.def_rule(defined.view, bang, cond, priority));
-    }
-  }
-
-  constexpr void read_statement() noexcept {
-    if (take("ignore")) {
-      b.add_ignore(read_pattern());
-    } else if (take("import")) {
-      read_import();
-    } else {
-      fail("only %ignore and %import are supported", 1);
-    }
-  }
-
-  // %import
-
-  constexpr void read_import() noexcept {
-    if (peek() != ' ' && peek() != '\t') {
-      fail("a space is missing behind %import");
-    }
-    skip_spaces();
-    std::string_view library = read_name().view;
-    std::string_view last{};
-    bool known = library == "common";
-    while (ok() && take('.')) {
-      known = known && last.empty();
-      last = read_name().view;
-    }
-    skip_spaces();
-    const int from = at;
-    if (take('(')) {
-      known = known && last.empty();
-      do {
-        skip_spaces();
-        last = read_name().view;
-        import_one(known, last, last);
-        skip_spaces();
-      } while (ok() && take(','));
-      close(')', from);
-    } else if (take("->")) {
-      skip_spaces();
-      import_one(known, last, read_name().view);
-    } else {
-      import_one(known, last, last);
-    }
-    skip_spaces();
-    if (!at_line_end()) {
-      fail("the line has to end here");
-    }
-    skip_blank();
-  }
-
-  constexpr void import_one(bool known, std::string_view terminal,
-                            std::string_view alias) noexcept {
-    if (!ok()) {
-      return;
-    }
-    if (!known || terminal.empty()) {
-      b.fail("ctlark: %import supports only common.<NAME>");
-      return;
-    }
-    const common_terminal found = find_common(terminal);
-    if (found.body.empty()) {
-      b.fail("ctlark: %import: not a supported common.* terminal", terminal);
-      return;
-    }
-    reader imported{{found.body}, b};
-    const int root = imported.read_sequence();
-    if (ok()) {
-      b.regexes[b.nodes[b.unwrapped(root)].a].length = found.length;
-      b.def_import(alias, root);
-    }
-  }
-
-  // Expansions
-
-  /// Whether another alternative follows, maybe in the next line.
-  constexpr bool take_or(bool &line_over) noexcept {
-    line_over = at_line_end();
-    if (line_over) {
-      skip_blank();
-    }
-    return take('|');
-  }
-
-  constexpr void read_rule(int symbol) noexcept {
-    bool line_over = false;
-    do {
-      const int root = read_sequence();
-      const std::string_view alias = read_alias();
-      if (ok()) {
-        b.add_alternative(symbol, root, alias);
-      }
-    } while (take_or(line_over));
-    if (!line_over) {
-      fail("this fits nowhere");
-    }
-  }
-
-  /// Reads the alternatives of a terminal, or of what to ignore.
-  constexpr int read_pattern() noexcept {
-    bool line_over = false;
-    int all = none;
-    do {
-      all = b.add_way(all, read_sequence());
-      if (!read_alias().empty()) {
-        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
-      }
-    } while (take_or(line_over));
-    if (!line_over) {
-      fail("this fits nowhere");
-    }
-    return all;
-  }
-
-  constexpr std::string_view read_alias() noexcept {
-    if (!take("->")) {
-      return {};
-    }
-    skip_spaces();
-    const name_type alias = read_name();
-    if (alias.terminal) {
-      fail("an alias is written like a rule, in lower case",
-           static_cast<int>(alias.view.size()));
-    }
-    skip_spaces();
-    return alias.view;
-  }
-
-  constexpr bool at_atom() const noexcept {
-    const char c = peek();
-    return c == '"' || c == '(' || c == '[' || c == '_' || is_lower(c) ||
-           is_upper(c) || (c == '/' && !at_comment());
-  }
-
-  constexpr int read_sequence() noexcept {
-    const int self = b.add(pk::seq);
-    int last = none;
-    skip_spaces();
-    while (ok() && at_atom()) {
-      last = b.link(self, last, read_quantified(read_atom()));
-    }
-    return self;
-  }
-
-  constexpr int read_atom() noexcept {
-    if (peek() == '"') {
-      return read_literal();
-    }
-    if (take('/')) {
-      return read_regex();
-    }
-    if (take('(')) {
-      return read_group(')');
-    }
-    if (take('[')) {
-      return wrap(pk::rep, read_group(']'), 0, 1);
-    }
-    const name_type used = read_name();
-    return ok() ? b.add_ref(used.view, used.terminal) : 0;
-  }
-
-  /// Reads what follows an atom, and the spaces up to the next one.
-  constexpr int read_quantified(int node) noexcept {
-    skip_spaces();
-    if (take('*')) {
-      node = wrap(pk::rep, node, 0, none);
-    } else if (take('+')) {
-      node = wrap(pk::rep, node, 1, none);
-    } else if (take('?')) {
-      if (is_lower(peek())) { // lark takes this for the begin of a rule
-        fail("a space is missing behind this ?", 1);
-      }
-      node = wrap(pk::rep, node, 0, 1);
-    } else if (take('~')) {
-      node = read_counted(node);
-    }
-    skip_spaces();
-    return node;
-  }
-
-  /// Reads n or n..m behind a ~.
-  constexpr int read_counted(int node) noexcept {
-    skip_spaces();
-    const int from = at;
-    const int low = need_number();
-    int high = low;
-    if (take("..")) {
-      skip_spaces();
-      high = need_number();
-    }
-    if (low < 0 || high < low) {
-      fail("this is no range from a lower to a higher number", at - from);
-    }
-    return wrap(pk::rep, node, low, high);
-  }
-
-  /// Reads the alternatives behind a ( or a [.
-  constexpr int read_group(char last_of_it) noexcept {
-    const int from = at - 1;
-    if (!enter()) {
-      return 0;
-    }
-    const int all = b.add(pk::alt);
-    int last = none;
-    int count = 0;
-    bool line_over = false;
-    do {
-      last = b.link(all, last, read_sequence());
-      ++count;
-    } while (ok() && take_or(line_over));
-    if (line_over || ended()) {
-      fail("this is never closed", at - from);
-    }
-    need(last_of_it, "this fits nowhere");
-    --depth;
-    return count == 1 ? last : all;
-  }
-
-  // Texts and regexes
-
-  /// The characters between two quotation marks. They go to the pool.
-  struct quoted {
-    int from;
-    int count;
-    int last; ///< the last character
-  };
-
-  constexpr quoted read_quoted() noexcept {
-    const int from = at;
-    quoted made{b.pool_count, 0, 0};
-    need('"', "a \" is missing here");
-    while (ok() && !take('"')) {
-      character c = next();
-      if (ended() || peek() == '\n') {
-        fail("this is never closed", at - from);
-      }
-      if (c.code == '\\' && c.size == 1 &&
-          (peek(1) == '\\' || peek(1) == '"')) {
-        c = {peek(1), 2};
-      }
-      at += c.size;
-      b.pool_add_character(c.code);
-      made.last = c.code;
-      ++made.count;
-    }
-    if (made.count == 0) {
-      fail("a text can't be empty", 2);
-    }
-    return made;
-  }
-
-  /// Reads "text", "text"i or "a".."z".
-  constexpr int read_literal() noexcept {
-    const int from = at;
-    const quoted low = read_quoted();
-    const int size = b.pool_count - low.from;
-    const bool any_case = take('i');
-    if (!take("..")) {
-      return b.add(pk::str, low.from, size, any_case ? folds : 0);
-    }
-    skip_spaces();
-    const quoted high = read_quoted();
-    if (any_case || low.count != 1 || high.count != 1 || low.last > high.last) {
-      fail("this is no range from a lower to a higher character", at - from);
-    }
-    return make_range(low.last, high.last);
-  }
-
-  /// lark makes the regex [a-z] of "a".."z".
-  constexpr int make_range(int low, int high) noexcept {
-    const int from = b.pool_count;
-    b.pool_push('[');
-    b.pool_add_character(low);
-    b.pool_push('-');
-    b.pool_add_character(high);
-    b.pool_push(']');
-    return wrap(pk::rx, b.add(pk::range, low, high),
-                b.add_regex({from, b.pool_count - from, 0, 0, false, 0}));
-  }
-
-  /// Reads a regex behind its first slash. It ends at the first slash that has
-  /// no backslash before it.
-  constexpr int read_regex() noexcept {
-    const int from = at;
-    const int in_pool = b.pool_count;
-    bool has_lines = false;
-    while (ok() && !ended() && peek() != '/') {
-      has_lines = has_lines || peek() == '\n';
-      copy_evaluated();
-    }
-    close('/', from - 1);
-    const int size = b.pool_count - in_pool;
-    const int flags = read_flags();
-    if (has_lines && (flags & verbose) == 0) {
-      fail("only a regex with the flag x can have more than one line",
-           at - from + 1);
-    }
-    regex_reader<Builder> inside{
-        {b.pool_view(in_pool, size)}, b, (flags & verbose) != 0};
-    const int all = ok() ? inside.read() : 0;
-    if (!inside.ok()) {
-      at = from;
-      while (b.pool_count - in_pool - size < inside.problem_at && b.ok) {
-        copy_evaluated(); // up to the same place
-      }
-      fail(inside.problem);
-    }
-    return wrap(
-        pk::rx, all,
-        b.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
-  }
-
-  /// Reads a character of a regex, or an escape, and adds what lark makes of it
-  /// to the pool.
-  constexpr void copy_evaluated() noexcept {
-    character c = next();
-    at += c.size;
-    if (c.code == '\\' && c.size == 1) {
-      if (peek() != '"') {
-        b.pool_push('\\');
-      }
-      c = read_character(text, at);
-      at += c.size;
-    }
-    if (c.size > 0) {
-      b.pool_add_character(c.code);
-    }
-  }
-
-  constexpr int read_flags() noexcept {
-    int flags = 0;
-    for (; peek() != 'a' && flag_of(peek()) != none; ++at) {
-      flags |= flag_of(peek());
-    }
-    if (peek() == 'l') {
-      fail("Python takes the flag l only for bytes");
-    }
-    return flags;
-  }
-};
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK_IN_A_MODULE
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#endif
-
-// Lowering the nodes of a grammar (reader.hpp) into constexpr tables:
-//
-//   * symbols (rules and terminals) interned by name; texts and regexes
-//     in rule bodies become terminals with the names that lark gives
-//     them, unless a terminal with the same pattern is there
-//   * quantifiers, groups and alternations inside rule bodies are
-//     desugared into synthetic helper rules marked splice, so the
-//     productions Earley sees are a plain CFG
-//   * every terminal that the rules or %ignore use becomes a program for
-//     the machine in machine.hpp (program_maker.hpp)
-//
-// Everything is plain constexpr evaluation - by the time Earley runs
-// (earley.hpp) the grammar is data, not types. Errors set ok=false
-// and a static message; the entry points static_assert on ok.
-
-namespace ctlark::detail {
-
-// capacities, derived from the grammar text length
-template <std::size_t N> struct climits {
-  static constexpr int nodes = static_cast<int>(4 * N + 320);
-  static constexpr int pool = static_cast<int>(4 * N + 512);
-  static constexpr int syms = static_cast<int>(N + 64);
-  static constexpr int ignored = syms;
-  static constexpr int alts = static_cast<int>(N + 32);
-  static constexpr int prods = static_cast<int>(4 * N + 64);
-  static constexpr int rhs = static_cast<int>(8 * N + 128);
-  static constexpr int code = static_cast<int>(2 * N + 512);
-  static constexpr int sets = static_cast<int>(N + 128);
-  static constexpr int items = static_cast<int>(2 * N + 256);
-  static constexpr int regexes = static_cast<int>(N / 3 + 64);
-  static constexpr int parts = static_cast<int>(N + 256);
-  static constexpr int max_depth = 64;
-};
-
-/// A symbol in a production.
-struct cpart {
-  int sym;
-  /// Whether its token is left out of the tree. That is so for a text in a rule
-  /// and for _NAMES, but not for the same terminal by another name.
-  bool dropped;
-};
-
-struct calt {
-  int sym;
-  int root;
-  int alias_off;
-  int alias_len;
-};
-
-/// The tables while they are made.
-template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
-  using lim = climits<N>;
-  using base = grammar_arrays<lim>;
-  using base::ignored;
-  using base::ignored_count;
-  using base::pool;
-  using base::pool_count;
-  using base::prod_count;
-  using base::prods;
-  using base::rhs_count;
-  using base::rhs_dropped;
-  using base::rhs_pool;
-  using base::sym_count;
-  using base::syms;
-
-  bool ok = true;
-  char error[128]{};
-  bool text_ok = true;           // is the text a grammar at all?
-  std::size_t text_error_at = 0; // if not: where it stops being one,
-  const char *text_error = "";   // and why
-
-  cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
-  int node_count = 0;
-
-  calt alts[static_cast<std::size_t>(lim::alts)]{};
-  int alt_count = 0;
-
-  /// For each rule: 1 + its last production.
-  int last_prod[static_cast<std::size_t>(lim::syms)]{};
-
-  regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
-  int regex_count = 0;
-
-  int ignore_count = 0; // the %ignore statements
-  int anon_count = 0;
-  int helper_count = 0;
-
-  // --- error handling
-
-  constexpr void fail(std::string_view msg) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    for (; i < msg.size() && i + 1 < sizeof(error); ++i) {
-      error[i] = msg[i];
-    }
-    error[i] = '\0';
-  }
-  // the same, naming the offending symbol: "<msg> '<subject>'"
-  constexpr void fail(std::string_view msg, std::string_view subject) noexcept {
-    if (!ok) {
-      return;
-    }
-    ok = false;
-    std::size_t i = 0;
-    const auto append = [&](std::string_view s) {
-      for (std::size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) {
-        error[i++] = s[k];
-      }
-    };
-    append(msg);
-    append(" '");
-    append(subject);
-    append("'");
-    error[i] = '\0';
-  }
-  constexpr std::string_view error_view() const noexcept {
-    std::size_t n = 0;
-    while (n < sizeof(error) && error[n] != '\0') {
-      ++n;
-    }
-    return std::string_view{error, n};
-  }
-
-  // --- pools
-
-  constexpr int pool_add(std::string_view s) noexcept {
-    if (pool_count + static_cast<int>(s.size()) > lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return 0;
-    }
-    const int off = pool_count;
-    for (const char c : s) {
-      pool[static_cast<std::size_t>(pool_count++)] = c;
-    }
-    return off;
-  }
-  constexpr void pool_push(char c) noexcept {
-    if (pool_count >= lim::pool) {
-      fail("ctlark: grammar too large (string pool)");
-      return;
-    }
-    pool[pool_count++] = c;
-  }
-  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
-  constexpr void pool_add_character(int letter) noexcept {
-    if (letter >= 0xDC80 && letter <= 0xDCFF) {
-      pool_push(static_cast<char>(letter - 0xDC00));
-      return;
-    }
-    const int size = letter < 0x80      ? 1
-                     : letter < 0x800   ? 2
-                     : letter < 0x10000 ? 3
-                                        : 4;
-    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
-    int shift = 6 * (size - 1);
-    pool_push(static_cast<char>(marks[size] | letter >> shift));
-    while (shift > 0) {
-      shift -= 6;
-      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
-    }
-  }
-  constexpr std::string_view pool_view(int off, int len) const noexcept {
-    return std::string_view{pool + off, static_cast<std::size_t>(len)};
-  }
-  constexpr std::string_view name_of(int sym) const noexcept {
-    return pool_view(syms[sym].name_off, syms[sym].name_len);
-  }
-
-  // --- what the reader calls
-
-  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
-    if (node_count >= lim::nodes) {
-      fail("ctlark: grammar too large (node pool)");
-      return 0;
-    }
-    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
-    return node_count++;
-  }
-  constexpr int link(int parent, int last, int child) noexcept {
-    if (!ok) {
-      return child;
-    }
-    if (last < 0) {
-      nodes[parent].child = child;
-    } else {
-      nodes[last].sib = child;
-    }
-    return child;
-  }
-  constexpr int add_regex(const regex_text &one) noexcept {
-    if (regex_count >= lim::regexes) {
-      fail("ctlark: grammar too large (regexes)");
-      return 0;
-    }
-    regexes[regex_count] = one;
-    return regex_count++;
-  }
-  constexpr int intern(std::string_view name, bool terminal) noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (syms[i].terminal == terminal && name_of(i) == name) {
-        return i;
-      }
-    }
-    if (sym_count >= lim::syms) {
-      fail("ctlark: grammar too large (symbols)");
-      return 0;
-    }
-    csym s{};
-    s.name_off = pool_add(name);
-    s.name_len = static_cast<int>(name.size());
-    s.terminal = terminal;
-    s.lit_off = -1;
-    s.pattern = -1;
-    s.program = -1;
-    s.inlined = !terminal && !name.empty() && name[0] == '_';
-    syms[sym_count] = s;
-    return sym_count++;
-  }
-  constexpr int add_ref(std::string_view name, bool terminal) noexcept {
-    return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
-  }
-  constexpr int def_rule(std::string_view name, bool bang, bool cond,
-                         int prio) noexcept {
-    const int s = intern(name, false);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate rule definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].bang = bang;
-    syms[s].cond = cond;
-    syms[s].prio = prio;
-    return s;
-  }
-  constexpr void def_term(std::string_view name, int prio,
-                          int pattern) noexcept {
-    const int s = intern(name, true);
-    if (syms[s].defined) {
-      fail("ctlark: duplicate terminal definition", name);
-    }
-    syms[s].defined = true;
-    syms[s].prio = prio;
-    syms[s].pattern = pattern;
-  }
-  constexpr void add_alternative(int sym, int root,
-                                 std::string_view alias) noexcept {
-    if (alt_count >= lim::alts) {
-      fail("ctlark: grammar too large (alternatives)");
-      return;
-    }
-    const int aoff = alias.empty() ? -1 : pool_add(alias);
-    alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
-  }
-  /// Adds an alternative to the pattern of a terminal. Gives the new pattern.
-  constexpr int add_way(int pattern, int more) noexcept {
-    if (pattern == none || !ok) {
-      return more;
-    }
-    if (nodes[pattern].kind != pk::alt) {
-      const int all = add(pk::alt);
-      link(all, none, pattern);
-      nodes[all].b = pattern; // the last one
-      pattern = all;
-    }
-    nodes[pattern].b = link(pattern, nodes[pattern].b, more);
-    return pattern;
-  }
-
-  /// Ignores a terminal, or a pattern without a name.
-  constexpr void add_ignore(int pattern) noexcept {
-    const int number = ignore_count++;
-    const int first = nodes[pattern].child;
-    const bool is_name = nodes[pattern].kind == pk::seq && first >= 0 &&
-                         nodes[first].kind == pk::tref && nodes[first].sib < 0;
-    const int symbol =
-        is_name ? nodes[first].a
-                : define(numbered_name{"__IGNORE_", number}.view(), pattern);
-    syms[symbol].ignored = true;
-  }
-
-  /// Importing the same terminal twice is fine.
-  constexpr void def_import(std::string_view alias, int root) noexcept {
-    const int s = intern(alias, true);
-    if (syms[s].defined &&
-        !(syms[s].imported &&
-          is_same_pattern(unwrapped(syms[s].pattern), unwrapped(root)))) {
-      fail("ctlark: duplicate terminal definition (%import)", alias);
-      return;
-    }
-    syms[s].defined = true;
-    syms[s].imported = true;
-    syms[s].pattern = root;
-  }
-
-  // --- lowering rule bodies to productions
-
-  // The symbols of the productions that are being made. Those of a group come
-  // after those of the rule around it. They are members, because Visual Studio
-  // takes a reference to a local variable of another call of lower() for the
-  // variable of the same name in this one.
-  cpart parts[static_cast<std::size_t>(lim::parts)]{};
-  int part_count = 0;
-
-  constexpr void add_part(cpart one) noexcept {
-    if (part_count >= lim::parts) {
-      fail("ctlark: rule alternative too long");
-      return;
-    }
-    parts[part_count++] = one;
-  }
-
-  /// Makes a production of the parts from `begin` on.
-  constexpr void add_prod(int lhs, int begin, int alias_off = -1,
-                          int alias_len = 0) noexcept {
-    const int len = part_count - begin;
-    if (prod_count >= lim::prods || rhs_count + len >= lim::rhs) {
-      fail("ctlark: grammar too large (productions)");
-      return;
-    }
-    const int off = rhs_count;
-    for (int i = begin; i < part_count; ++i) {
-      rhs_pool[rhs_count] = parts[i].sym;
-      rhs_dropped[rhs_count++] = parts[i].dropped;
-    }
-    rhs_pool[rhs_count++] = ~prod_count;
-    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
-    if (last_prod[lhs] == 0) {
-      syms[lhs].first_prod = prod_count;
-    } else {
-      prods[last_prod[lhs] - 1].next = prod_count;
-    }
-    last_prod[lhs] = prod_count;
-  }
-
-  constexpr int new_helper() noexcept {
-    const int s = intern(numbered_name{"__h", helper_count++}.view(), false);
-    syms[s].defined = true;
-    syms[s].splice = true;
-    return s;
-  }
-
-  // --- terminals for the patterns in rules
-
-  /// The pattern that a node stands for, without what is around it: a row of
-  /// one part, and the names of terminals.
-  constexpr int unwrapped(int node) const noexcept {
-    for (int steps = 0; steps < lim::max_depth; ++steps) {
-      const cnode &n = nodes[node];
-      if (n.kind == pk::seq && n.child >= 0 && nodes[n.child].sib < 0) {
-        node = n.child;
-      } else if (n.kind == pk::tref && syms[n.a].pattern >= 0) {
-        node = syms[n.a].pattern;
-      } else {
-        break;
-      }
-    }
-    return node;
-  }
-
-  /// Whether lark takes two patterns for the same one: two texts or two
-  /// regexes, with the same characters and flags.
-  constexpr bool is_same_pattern(int one, int other) const noexcept {
-    const cnode &a = nodes[one];
-    const cnode &b = nodes[other];
-    if (a.kind != b.kind || (a.kind != pk::str && a.kind != pk::rx)) {
-      return false;
-    }
-    const regex_text x = written(a);
-    const regex_text y = written(b);
-    return x.flags == y.flags && x.length == y.length &&
-           pool_view(x.from, x.size) == pool_view(y.from, y.size);
-  }
-  constexpr regex_text written(const cnode &n) const noexcept {
-    return n.kind == pk::rx ? regexes[n.a]
-                            : regex_text{n.a, n.b, n.flags, 0, false, 0};
-  }
-
-  /// The terminal for a pattern in a rule. That is the last one that is defined
-  /// as the same pattern, or else a new one.
-  constexpr int terminal_for(int node) noexcept {
-    int found = none;
-    for (int i = 0; i < sym_count; ++i) {
-      const int pattern = syms[i].pattern;
-      if (syms[i].terminal && pattern >= 0 &&
-          (found == none || pattern > syms[found].pattern) &&
-          is_same_pattern(unwrapped(pattern), node)) {
-        found = i;
-      }
-    }
-    return found != none ? found : define(name_for(node), node);
-  }
-
-  constexpr int define(std::string_view name, int pattern) noexcept {
-    const int s = intern(name, true);
-    syms[s].defined = true;
-    syms[s].pattern = pattern;
-    syms[s].keyword = nodes[unwrapped(pattern)].kind == pk::str;
-    return s;
-  }
-
-  /// The name that lark gives to a pattern in a rule.
-  constexpr std::string_view name_for(int node) noexcept {
-    std::string_view name{};
-    if (nodes[node].kind == pk::str) {
-      const auto text = pool_view(nodes[node].a, nodes[node].b);
-      name = name_of_sign(text);
-      if (name.empty() && is_word(text)) {
-        name = upper(text);
-      }
-    }
-    if (!name.empty() && !is_taken(name)) {
-      return name;
-    }
-    const numbered_name other{"__ANON_", anon_count++};
-    return pool_view(pool_add(other.view()), static_cast<int>(other.size));
-  }
-
-  /// A word in upper case, in the pool.
-  constexpr std::string_view upper(std::string_view text) noexcept {
-    const int from = pool_add(text);
-    for (int i = from; i < pool_count; ++i) {
-      pool[i] =
-          is_lower(pool[i]) ? static_cast<char>(pool[i] - 'a' + 'A') : pool[i];
-    }
-    return pool_view(from, pool_count - from);
-  }
-
-  constexpr bool is_taken(std::string_view name) const noexcept {
-    for (int i = 0; i < sym_count; ++i) {
-      if (name_of(i) == name) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /// Adds the parts that one node stands for.
-  constexpr void lower(int node, int depth) noexcept {
-    if (!ok) {
-      return;
-    }
-    if (depth > lim::max_depth) {
-      fail("ctlark: rule body too deeply nested");
-      return;
-    }
-    const cnode &n = nodes[node];
-    switch (n.kind) {
-    case pk::seq:
-      for (int c = n.child; c >= 0; c = nodes[c].sib) {
-        lower(c, depth + 1);
-      }
-      return;
-    case pk::rref:
-      return add_part({n.a, false});
-    case pk::tref:
-      return add_part({n.a, name_of(n.a)[0] == '_'});
-    case pk::alt:
-      return lower_group(node, depth);
-    case pk::rep:
-      return n.b == none || (n.a == 0 && n.b == 1) ? lower_group(node, depth)
-                                                   : lower_repeat(node, depth);
-    default: // a text or a regex
-      return add_part({terminal_for(node), n.kind == pk::str});
-    }
-  }
-
-  /// A group is a rule of its own, whose children go to the rule around it.
-  constexpr void lower_group(int node, int depth) noexcept {
-    const bool is_loop = nodes[node].kind == pk::rep && nodes[node].b == none;
-    const bool can_be_empty = nodes[node].kind == pk::rep && nodes[node].a == 0;
-    const int rule = new_helper();
-    const int begin = part_count;
-    if (is_loop) {
-      add_part({rule, false}); // read it once more
-    }
-    for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
-      lower(c, depth + 1);
-      add_prod(rule, begin);
-      if (is_loop && !can_be_empty) {
-        add_prod(rule, begin + 1);
-      }
-      part_count = begin;
-    }
-    if (can_be_empty) {
-      add_prod(rule, begin);
-    }
-    add_part({rule, false});
-  }
-
-  /// x~2..4 becomes x x y y, where y is an x that can be left out.
-  constexpr void lower_repeat(int node, int depth) noexcept {
-    const int low = nodes[node].a;
-    const int high = nodes[node].b;
-    const int begin = part_count;
-    lower(nodes[node].child, depth + 1);
-    const int end = part_count;
-    int maybe = 0;
-    if (high > low) {
-      maybe = new_helper();
-      add_prod(maybe, begin);
-      add_prod(maybe, end);
-    }
-    part_count = begin;
-    for (int copy = 0; copy < low && ok; ++copy) {
-      for (int i = begin; i < end; ++i) {
-        add_part(parts[i]);
-      }
-    }
-    for (int copy = low; copy < high && ok; ++copy) {
-      add_part({maybe, false});
-    }
-  }
-
-  // --- programs of the terminals
-
-  constexpr void make_programs() noexcept {
-    bool used[static_cast<std::size_t>(lim::syms)]{};
-    for (int i = 0; i < rhs_count; ++i) {
-      if (rhs_pool[i] >= 0) {
-        used[rhs_pool[i]] = true;
-      }
-    }
-    program_maker<grammar_tables> maker{*this};
-    for (int s = 0; s < sym_count && ok; ++s) {
-      if (!syms[s].terminal || !(used[s] || syms[s].ignored)) {
-        continue;
-      }
-      const cnode &all = nodes[unwrapped(syms[s].pattern)];
-      if (all.kind == pk::str) {
-        syms[s].lit_off = all.a;
-        syms[s].lit_len = all.b;
-      }
-      maker.make(s);
-      if (syms[s].ignored) {
-        ignored[ignored_count++] = s;
-      }
-    }
-  }
-
-  // --- checks
-
-  constexpr void validate() noexcept {
-    for (int i = 0; i < sym_count && ok; ++i) {
-      if (!syms[i].defined) {
-        fail(syms[i].terminal ? "ctlark: reference to an undefined terminal"
-                              : "ctlark: reference to an undefined rule",
-             name_of(i));
-      }
-    }
-  }
-
-  // --- the driver
-
-  constexpr void finish() noexcept {
-    if (!ok) {
-      return;
-    }
-    for (int i = 0; i < alt_count && ok; ++i) {
-      if (alts[i].alias_off >= 0 && syms[alts[i].sym].inlined) {
-        fail("ctlark: a rule with _ can't have an alias", name_of(alts[i].sym));
-      }
-      part_count = 0;
-      lower(alts[i].root, 0);
-      add_prod(alts[i].sym, 0, alts[i].alias_off, alts[i].alias_len);
-    }
-    validate();
-    make_programs();
-  }
-};
-
-// build the tables from the text of a grammar
-template <std::size_t N>
-constexpr auto compile_tables(std::string_view text) noexcept {
-  grammar_tables<N> g{};
-  reader<grammar_tables<N>> r{{text}, g};
-  if (r.read()) {
-    g.finish();
-  } else {
-    g.fail("ctlark: the grammar text is not valid Lark");
-    g.text_ok = false;
-    g.text_error_at = static_cast<std::size_t>(r.problem_at);
-    g.text_error = r.problem;
-  }
-  return g;
-}
-
-} // namespace ctlark::detail
-
-#endif
-#ifndef CTLARK__DIAG__HPP
-#define CTLARK__DIAG__HPP
-
-#ifndef CTLL__UTILITIES__HPP
-#define CTLL__UTILITIES__HPP
-
-#ifndef CTLL_IN_A_MODULE
-#include <type_traits>
-#endif
-
-#ifdef CTLL_IN_A_MODULE
-#define CTLL_EXPORT export
-#else
-#define CTLL_EXPORT 
-#endif
-
-#if defined __cpp_nontype_template_parameter_class
-    #define CTLL_CNTTP_COMPILER_CHECK 1
-#elif defined __cpp_nontype_template_args
-// compiler which defines correctly feature test macro (not you clang)
-    #if __cpp_nontype_template_args >= 201911L
-        #define CTLL_CNTTP_COMPILER_CHECK 1
-    #elif __cpp_nontype_template_args >= 201411L
-// appleclang 13+
-      #if defined __apple_build_version__
-        #if defined __clang_major__ && __clang_major__ >= 13
-// but only in c++20 and more
-          #if __cplusplus > 201703L
-              #define CTLL_CNTTP_COMPILER_CHECK 1
-          #endif
-        #endif
-      #else 
-// clang 12+
-        #if defined __clang_major__ && __clang_major__ >= 12
-// but only in c++20 and more
-          #if __cplusplus > 201703L
-              #define CTLL_CNTTP_COMPILER_CHECK 1
-          #endif
-        #endif
-      #endif
-    #endif
-#endif
-
-#ifndef CTLL_CNTTP_COMPILER_CHECK
-    #define CTLL_CNTTP_COMPILER_CHECK 0
-#endif
-
-#ifdef _MSC_VER
-#define CTLL_FORCE_INLINE __forceinline
-#else
-#define CTLL_FORCE_INLINE __attribute__((always_inline))
-#endif
-
-namespace ctll {
-	
-template <bool> struct conditional_helper;
-	
-template <> struct conditional_helper<true> {
-	template <typename A, typename> using type = A;
-};
-
-template <> struct conditional_helper<false> {
-	template <typename, typename B> using type = B;
-};
-
-template <bool V, typename A, typename B> using conditional = typename conditional_helper<V>::template type<A,B>;
-	
-}
-
-#endif
-#ifndef CTLARK__EARLEY__HPP
-#define CTLARK__EARLEY__HPP
-
-#ifndef CTLARK__CHART__HPP
-#define CTLARK__CHART__HPP
-
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
 #endif
@@ -6515,6 +3886,2720 @@ struct lift_node {
 } // namespace ctlark::detail
 
 #endif
+#ifndef CTLARK__STATIC_PARSE__HPP
+#define CTLARK__STATIC_PARSE__HPP
+
+#ifndef CTLARK__COMPILE__HPP
+#define CTLARK__COMPILE__HPP
+
+#ifndef CTLARK__AST__HPP
+#define CTLARK__AST__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstdint>
+#endif
+
+// The parts of a grammar as the readers (reader.hpp, regex_reader.hpp) leave
+// them for compile.hpp: a tree of nodes in one array, linked by their numbers.
+
+namespace ctlark::detail {
+
+enum class pk : std::uint8_t {
+  // In rules and terminals. A regex has the first ones, too.
+  seq,   // children in order
+  rep,   // one child, a to b times. The flags are lazy and possessive
+  range, // the characters from a to b
+  alt,   // children are alternatives
+  str,   // a text: b bytes from a on in the pool. The flag is folds
+  rx,    // regex number a. The child is what it matches
+  rref,  // rule a
+  tref,  // terminal a
+
+  // In regexes only.
+  either, // children are alternatives, of which the first ones count first
+  chr,    // character a
+  dot,    // any character
+  set,    // one of the children, or, with the flag negative, none of them
+  cls,    // a character of class a, or, with the flag negative, another one
+  mode,   // one child, for which the modes a are on and the modes b are off
+  group,  // one child, which is group a
+  atomic, // one child, only in the first way that matches
+  look,   // one child, which is here. The flags are negative and behind
+  test,   // the first child if group a is set, or else the second one
+  again,  // what group a has matched
+  place,  // op number a, which asks about the place. The flag is negative
+};
+
+struct cnode {
+  pk kind;
+  std::uint8_t flags;
+  int a;
+  int b;
+  int child;
+  int sib;
+};
+
+/// What is known about a regex besides its nodes.
+struct regex_text {
+  int from; ///< where its text is in the pool
+  int size;
+  int flags; ///< the letters behind it, as modes
+  int groups;
+  bool asks;  ///< whether a part of it asks what a group has matched
+  int length; ///< of lark's own wording if that is another one, or else 0
+};
+
+/// The mode that a letter stands for, or none.
+constexpr int flag_of(char letter) noexcept {
+  switch (letter) {
+  case 'i':
+    return folds;
+  case 'm':
+    return lines;
+  case 's':
+    return dot_all;
+  case 'a':
+    return only_ascii;
+  case 'x':
+    return verbose;
+  case 'u':
+    return unicode;
+  default:
+    return none;
+  }
+}
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__NAMES__HPP
+#define CTLARK__NAMES__HPP
+
+#ifndef CTLARK__CURSOR__HPP
+#define CTLARK__CURSOR__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <string_view>
+#endif
+
+// A place in the text of a grammar, and the small things that both readers
+// find there.
+
+namespace ctlark::detail {
+
+constexpr bool is_digit(char c) noexcept { return c >= '0' && c <= '9'; }
+constexpr bool is_lower(char c) noexcept { return c >= 'a' && c <= 'z'; }
+constexpr bool is_upper(char c) noexcept { return c >= 'A' && c <= 'Z'; }
+constexpr bool is_name(char c) noexcept {
+  return is_digit(c) || is_lower(c) || is_upper(c) || c == '_';
+}
+
+/// The value of a hexadecimal digit, or none.
+constexpr int digit_value(char c) noexcept {
+  return is_digit(c)              ? c - '0'
+         : (c >= 'a' && c <= 'f') ? c - 'a' + 10
+         : (c >= 'A' && c <= 'F') ? c - 'A' + 10
+                                  : none;
+}
+
+struct cursor {
+  static constexpr int max_depth = 64;
+  static constexpr int max_number = 1000000;
+
+  std::string_view text;
+  int at = 0;
+  int depth = 0;                 ///< how many groups are open
+  const char *problem = nullptr; ///< what is wrong, once something is
+  int problem_at = 0;            ///< the first character that fits nowhere
+
+  constexpr bool ok() const noexcept { return problem == nullptr; }
+  constexpr bool ended() const noexcept {
+    return at >= static_cast<int>(text.size());
+  }
+
+  /// Notes what is wrong, which may be some bytes back. The first mistake
+  /// counts.
+  constexpr bool fail(const char *why, int back = 0) noexcept {
+    if (ok()) {
+      problem = why;
+      problem_at = at - back;
+    }
+    return false;
+  }
+
+  constexpr char peek(int ahead = 0) const noexcept {
+    const auto i = static_cast<std::size_t>(at + ahead);
+    return i < text.size() ? text[i] : '\0';
+  }
+  constexpr bool take(char c) noexcept {
+    if (ended() || peek() != c) {
+      return false;
+    }
+    ++at;
+    return true;
+  }
+  constexpr bool take(std::string_view word) noexcept {
+    if (!is_at(text, at, word)) {
+      return false;
+    }
+    at += static_cast<int>(word.size());
+    return true;
+  }
+  constexpr bool need(char c, const char *otherwise) noexcept {
+    return take(c) || fail(otherwise);
+  }
+  /// Goes behind the end of what has begun at a place.
+  constexpr bool close(char c, int from) noexcept {
+    return take(c) || fail("this is never closed", at - from);
+  }
+
+  constexpr bool enter() noexcept {
+    return ++depth <= max_depth || fail("this is nested too deeply");
+  }
+
+  /// Reads a number, or gives none when there is no digit.
+  constexpr int read_number() noexcept {
+    if (!is_digit(peek())) {
+      return none;
+    }
+    const int from = at;
+    int value = 0;
+    for (; is_digit(peek()); ++at) {
+      value = value * 10 + (peek() - '0');
+      if (value > max_number) {
+        fail("this number is too large", at - from);
+        return 0;
+      }
+    }
+    return value;
+  }
+
+  /// The next character of a text or a regex in a grammar. lark evaluates \n,
+  /// \x41 and their like before it does anything else. Gives none at the end.
+  constexpr character next() noexcept {
+    if (ended()) {
+      return {none, 0};
+    }
+    if (peek() != '\\') {
+      return read_character(text, at);
+    }
+    switch (peek(1)) {
+    case 'n':
+      return {'\n', 2};
+    case 't':
+      return {'\t', 2};
+    case 'r':
+      return {'\r', 2};
+    case 'f':
+      return {'\f', 2};
+    case 'x':
+      return next_code(2);
+    case 'u':
+      return next_code(4);
+    case 'U':
+      return next_code(8);
+    default:
+      return {'\\', 1};
+    }
+  }
+
+private:
+  constexpr character next_code(int digits) noexcept {
+    int code = 0;
+    for (int i = 2; i < digits + 2; ++i) {
+      const int value = digit_value(peek(i));
+      code = code * 16 + value;
+      if (value == none || code > 0x10FFFF) {
+        fail("this is not the number of a character");
+        return {none, 0};
+      }
+    }
+    return {code, digits + 2};
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// lark names the terminals that have no name in the grammar: a comma is COMMA,
+// "if" is IF, and whatever isn't that simple gets a number.
+
+namespace ctlark::detail {
+
+inline constexpr std::string_view signs =
+    ".,:;+-*/\\|?!@#$%^&_<>=\"'`~(){}[]\n\t ";
+inline constexpr std::string_view names_of_signs[]{
+    "DOT",      "COMMA",      "COLON",     "SEMICOLON",  "PLUS",
+    "MINUS",    "STAR",       "SLASH",     "BACKSLASH",  "VBAR",
+    "QMARK",    "BANG",       "AT",        "HASH",       "DOLLAR",
+    "PERCENT",  "CIRCUMFLEX", "AMPERSAND", "UNDERSCORE", "LESSTHAN",
+    "MORETHAN", "EQUAL",      "DBLQUOTE",  "QUOTE",      "BACKQUOTE",
+    "TILDE",    "LPAR",       "RPAR",      "LBRACE",     "RBRACE",
+    "LSQB",     "RSQB",       "NEWLINE",   "TAB",        "SPACE"};
+
+/// The name of a text that is a sign or blank. Others have none.
+constexpr std::string_view name_of_sign(std::string_view text) noexcept {
+  if (text == "\r\n") {
+    return "CRLF";
+  }
+  const std::size_t at = text.size() == 1 ? signs.find(text[0]) : signs.size();
+  return at < signs.size() ? names_of_signs[at] : std::string_view{};
+}
+
+/// Whether a text can be a name, once its letters are upper case.
+constexpr bool is_word(std::string_view text) noexcept {
+  for (const char c : text) {
+    if (!is_name(c)) {
+      return false;
+    }
+  }
+  return !text.empty() && !is_digit(text[0]);
+}
+
+/// A name that ends with a number, such as __ANON_12.
+struct numbered_name {
+  char text[24]{};
+  std::size_t size = 0;
+
+  constexpr numbered_name(std::string_view begin, int number) noexcept {
+    for (const char c : begin) {
+      text[size++] = c;
+    }
+    int unit = 1;
+    while (number / unit >= 10) {
+      unit *= 10;
+    }
+    for (; unit > 0; unit /= 10) {
+      text[size++] = static_cast<char>('0' + number / unit % 10);
+    }
+  }
+
+  constexpr std::string_view view() const noexcept { return {text, size}; }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__PROGRAM_MAKER__HPP
+#define CTLARK__PROGRAM_MAKER__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// Makes a program (program.hpp) of the nodes of each terminal.
+//
+// lark makes one regex of a terminal, and Python takes the first way in which
+// that matches. So the order of alternatives matters. Those of a regex stay as
+// they are, but lark sorts those of a terminal: the longest ones come first.
+
+namespace ctlark::detail {
+
+/// A row of parts, and what is known about what it takes.
+struct piece {
+  int first = none; ///< the first part, or none when there is nothing to do
+  int last = none;
+  int least = 0; ///< how many characters it takes
+  int most = 0;  ///< or none, when there is no limit
+  int value = 0; ///< how long the regex is that lark makes of it
+  int regex = 0; ///< the same with its flags
+  int flag_count = 0;
+  ascii_set begins{};         ///< the characters it can begin with
+  bool begins_beyond = false; ///< whether there are others beyond ASCII
+  bool is_open = false;       ///< a regex with a | that nothing encloses
+};
+
+/// Adds two limits.
+constexpr int add_limits(int one, int other) noexcept {
+  constexpr int most = 0x3FFFFFFF;
+  return one == none || other == none ? none
+         : one > most - other         ? most
+                                      : one + other;
+}
+
+/// Multiplies a limit with the rounds of a loop.
+constexpr int multiply_limits(int one, int rounds) noexcept {
+  constexpr int most = 0x3FFFFFFF;
+  return one == 0 || rounds == 0         ? 0
+         : one == none || rounds == none ? none
+         : one > most / rounds           ? most
+                                         : one * rounds;
+}
+
+/// What a piece takes that is one of two others.
+constexpr piece one_of_two(piece one, const piece &other) noexcept {
+  one.least = one.least < other.least ? one.least : other.least;
+  const bool is_endless = one.most == none || other.most == none;
+  one.most = is_endless ? none : one.most > other.most ? one.most : other.most;
+  one.begins.add(other.begins);
+  one.begins_beyond = one.begins_beyond || other.begins_beyond;
+  one.regex += other.regex;
+  return one;
+}
+
+/// Tables is grammar_tables in compile.hpp.
+template <typename Tables> struct program_maker {
+  static constexpr int max_depth = 100;
+
+  Tables &g;
+  int terminal = 0;
+  int depth = 0;
+  int loops = 0;            ///< those of the terminal without a limit
+  int groups = 0;           ///< those of the terminal that parts ask for
+  int groups_before = none; ///< how many of them other regexes have, or none
+                            ///< when no part of this one asks for a group
+  int group_least[static_cast<std::size_t>(most_groups) + 1]{};
+  int group_most[static_cast<std::size_t>(most_groups) + 1]{};
+
+  // The alternatives of all choices that are open.
+  int option_branch[static_cast<std::size_t>(Tables::lim::alts)]{};
+  int option_least[static_cast<std::size_t>(Tables::lim::alts)]{};
+  int option_most[static_cast<std::size_t>(Tables::lim::alts)]{};
+  int option_value[static_cast<std::size_t>(Tables::lim::alts)]{};
+  int option_count = 0;
+
+  constexpr void make(int symbol) noexcept {
+    terminal = symbol;
+    loops = 0;
+    groups = 0;
+    const piece all = make_piece(g.syms[symbol].pattern, 0);
+    if (all.least == 0) {
+      g.fail("ctlark: the empty text matches the terminal", g.name_of(symbol));
+    }
+    const int root = enclose(all, op::whole, groups, loops);
+    g.syms[symbol].program = root;
+    g.syms[symbol].begins = all.begins;
+    g.syms[symbol].begins_beyond = all.begins_beyond;
+  }
+
+private:
+  // Parts
+
+  constexpr int add_part(op kind, int a = 0, int b = 0, int traits = 0,
+                         int modes = 0) noexcept {
+    if (g.code_count >= Tables::lim::code) {
+      g.fail("ctlark: the terminals are too large");
+      return 0;
+    }
+    const int self = g.code_count++;
+    g.code[self] = {kind,
+                    static_cast<std::uint8_t>(traits),
+                    static_cast<std::uint8_t>(modes),
+                    a,
+                    b,
+                    ~self,
+                    ~self};
+    return self;
+  }
+
+  constexpr int enclose(const piece &inside, op kind, int a = 0, int b = 0,
+                        int traits = 0, int modes = 0) noexcept {
+    const int self = add_part(kind, a, b, traits, modes);
+    if (inside.first != none) {
+      g.code[self].first = inside.first;
+      g.code[inside.last].next = ~self;
+    }
+    return self;
+  }
+
+  /// A piece that takes nothing.
+  static constexpr piece only(int part) noexcept {
+    piece made{};
+    made.first = part;
+    made.last = part;
+    return made;
+  }
+
+  constexpr void append(piece &all, const piece &more) noexcept {
+    if (all.least == 0) { // so what comes behind can be the first
+      all.begins.add(more.begins);
+      all.begins_beyond = all.begins_beyond || more.begins_beyond;
+    }
+    all.least = add_limits(all.least, more.least);
+    all.most = add_limits(all.most, more.most);
+    all.regex += more.regex;
+    if (all.first == none) {
+      all.first = more.first;
+      all.last = more.last;
+    } else if (more.first != none && !merge(all.last, more.first)) {
+      g.code[all.last].next = more.first;
+      all.last = more.last;
+    }
+  }
+
+  /// Makes one text of two, if the second one is the newest part.
+  constexpr bool merge(int one, int newest) noexcept {
+    part &before = g.code[one];
+    const part &behind_it = g.code[newest];
+    if (newest != g.code_count - 1 || before.kind != op::text ||
+        behind_it.kind != op::text || before.modes != behind_it.modes ||
+        before.a + before.b != behind_it.a) {
+      return false;
+    }
+    before.b += behind_it.b;
+    --g.code_count;
+    return true;
+  }
+
+  // Nodes
+
+  constexpr piece make_piece(int node, int modes) noexcept {
+    if (++depth > max_depth) {
+      g.fail("ctlark: terminal pattern too deep (recursive terminals are not "
+             "supported)");
+    }
+    const piece made = g.ok ? make_kind(node, modes) : piece{};
+    --depth;
+    return made;
+  }
+
+  constexpr piece make_kind(int node, int modes) noexcept {
+    const cnode &n = g.nodes[node];
+    switch (n.kind) {
+    case pk::seq:
+      return make_row(node, modes);
+    case pk::alt:
+    case pk::either:
+      return make_choice(node, modes);
+    case pk::rep:
+      return make_loop(node, modes);
+    case pk::str:
+      return make_text(node);
+    case pk::chr:
+      return make_character(n.a, modes);
+    case pk::range:
+    case pk::set:
+    case pk::cls:
+    case pk::dot:
+      return make_set(node, modes);
+    case pk::tref:
+      return make_reference(n.a);
+    case pk::rref:
+      g.fail("ctlark: rule reference inside a terminal");
+      return {};
+    default:
+      return make_regex_kind(node, modes);
+    }
+  }
+
+  /// The same for what only regexes have.
+  constexpr piece make_regex_kind(int node, int modes) noexcept {
+    const cnode &n = g.nodes[node];
+    switch (n.kind) {
+    case pk::rx:
+      return make_regex(node);
+    case pk::mode:
+      return make_piece(n.child, (modes & ~n.b) | n.a);
+    case pk::group:
+      return make_group(node, modes);
+    case pk::atomic: {
+      piece made = make_piece(n.child, modes);
+      made.first = enclose(made, op::atomic);
+      made.last = made.first;
+      return made;
+    }
+    case pk::look:
+      return make_look(node, modes);
+    case pk::test:
+      return make_test(node, modes);
+    case pk::again:
+      return make_again(groups_before + n.a, modes);
+    default:
+      return only(add_part(static_cast<op>(n.a), 0, 0, n.flags, modes));
+    }
+  }
+
+  /// lark writes the regexes of a row one after the other, and so it takes
+  /// /a|b/ "c" for a|bc. That is refused here, because nobody means it.
+  constexpr piece make_row(int node, int modes) noexcept {
+    const int first = g.nodes[node].child;
+    if (first >= 0 && g.nodes[first].sib < 0) {
+      return make_piece(first, modes);
+    }
+    piece all{};
+    for (int child = first; child >= 0 && g.ok; child = g.nodes[child].sib) {
+      const piece one = make_piece(child, modes);
+      append(all, one);
+      if (one.is_open) {
+        g.fail("ctlark: a regex with | needs (?:...) around it when something "
+               "stands beside it, in",
+               g.name_of(terminal));
+      }
+    }
+    all.value = all.regex;
+    return all;
+  }
+
+  /// lark puts the alternative that can be the longest first, then the one that
+  /// has to be the longest, then the one with the longest regex.
+  constexpr piece make_choice(int node, int modes) noexcept {
+    const bool is_sorted = g.nodes[node].kind == pk::alt;
+    const int begin = option_count;
+    piece all{};
+    for (int child = g.nodes[node].child; child >= 0 && g.ok;
+         child = g.nodes[child].sib) {
+      const piece one = make_piece(child, modes);
+      all = option_count == begin ? one : one_of_two(all, one);
+      add_option(one, is_sorted ? begin : option_count);
+    }
+    const int self = add_part(op::either);
+    for (int i = begin; i < option_count; ++i) {
+      part &branch = g.code[option_branch[i]];
+      branch.a = self;
+      branch.next = i + 1 < option_count ? option_branch[i + 1] : ~self;
+    }
+    if (option_count > begin) {
+      g.code[self].first = option_branch[begin];
+    }
+    all.first = self;
+    all.last = self;
+    all.regex += option_count - begin + 3; // for (?:|)
+    all.value = all.regex;
+    all.flag_count = 0;
+    all.is_open = false;
+    option_count = begin;
+    return all;
+  }
+
+  /// Adds an alternative behind all from `begin` on that come before it.
+  constexpr void add_option(const piece &one, int begin) noexcept {
+    const int branch = enclose(one, op::branch);
+    if (option_count >= Tables::lim::alts) {
+      g.fail("ctlark: the terminals have too many alternatives");
+      return;
+    }
+    int at = option_count++;
+    for (; at > begin && comes_before(one, at - 1); --at) {
+      option_branch[at] = option_branch[at - 1];
+      option_least[at] = option_least[at - 1];
+      option_most[at] = option_most[at - 1];
+      option_value[at] = option_value[at - 1];
+    }
+    option_branch[at] = branch;
+    option_least[at] = one.least;
+    option_most[at] = one.most;
+    option_value[at] = one.value;
+  }
+
+  constexpr bool comes_before(const piece &one, int option) const noexcept {
+    if (one.most != option_most[option]) {
+      return one.most == none ||
+             (option_most[option] != none && one.most > option_most[option]);
+    }
+    if (one.least != option_least[option]) {
+      return one.least > option_least[option];
+    }
+    return one.value > option_value[option];
+  }
+
+  constexpr piece make_loop(int node, int modes) noexcept {
+    const int low = g.nodes[node].a;
+    const int high = g.nodes[node].b;
+    piece made = make_piece(g.nodes[node].child, modes);
+    if (made.first == none || !g.ok) {
+      return made;
+    }
+    made = as_set(made);
+    const bool is_simple =
+        made.first == made.last && g.code[made.first].kind == op::one_of;
+    const int traits = g.nodes[node].flags | (is_simple ? simple : 0);
+    if (high == none && ++loops > most_loops) {
+      g.fail("ctlark: a terminal has too many loops", g.name_of(terminal));
+    }
+    made.first = enclose(made, op::loop, low,
+                         high == none ? ~(loops - 1) : high, traits);
+    made.last = made.first;
+    if ((traits & (possessive | simple)) == possessive) {
+      made.first = enclose(made, op::atomic);
+      made.last = made.first;
+    }
+    made.is_open = false;
+    made.least = multiply_limits(made.least, low);
+    made.most = multiply_limits(made.most, high);
+    made.value = made.regex + 4 + letters_of_loop(low, high); // for (?:)
+    made.regex = made.value + 5 * made.flag_count;
+    return made;
+  }
+
+  /// How long the quantifier is that lark writes.
+  static constexpr int letters_of_loop(int low, int high) noexcept {
+    if (high == none || (low == 0 && high == 1)) {
+      return 1;
+    }
+    int letters = 3; // for {1}
+    for (int digits = low; digits > 9; digits /= 10) {
+      ++letters;
+    }
+    if (low != high) {
+      letters += 2;
+      for (int digits = high; digits > 9; digits /= 10) {
+        ++letters;
+      }
+    }
+    return letters;
+  }
+
+  /// A text of one character becomes a set, because loops over sets are fast.
+  constexpr piece as_set(piece made) noexcept {
+    const part &one = g.code[made.first];
+    if (one.kind != op::text || made.first != made.last || made.most != 1 ||
+        made.first != g.code_count - 1) {
+      return made;
+    }
+    const int code = read_character(g.pool_view(one.a, one.b), 0).code;
+    const int modes = one.modes;
+    --g.code_count;
+    begin_set();
+    add_item(code, code);
+    const piece set = end_set(false, modes);
+    made.first = set.first;
+    made.last = set.last;
+    return made;
+  }
+
+  /// Another terminal is part of this one.
+  constexpr piece make_reference(int symbol) noexcept {
+    if (g.syms[symbol].pattern < 0) {
+      g.fail("ctlark: reference to an undefined terminal", g.name_of(symbol));
+      return {};
+    }
+    return make_piece(g.syms[symbol].pattern, 0);
+  }
+
+  // Texts
+
+  /// The modes that say which letters are the same.
+  static constexpr int case_of(int modes) noexcept {
+    return (modes & folds) != 0 ? modes & (folds | only_ascii) : 0;
+  }
+
+  /// Lets a piece begin with a character, and with those that are the same.
+  static constexpr void begin_with(piece &made, int code,
+                                   bool any_case) noexcept {
+    int one = code;
+    do {
+      made.begins.add(one, one);
+      made.begins_beyond = made.begins_beyond || one >= 0x80;
+      one = next_case(one);
+    } while (any_case && one != code);
+  }
+
+  constexpr piece make_text(int node) noexcept {
+    const cnode &n = g.nodes[node];
+    const std::string_view text = g.pool_view(n.a, n.b);
+    piece made = only(add_part(op::text, n.a, n.b, 0, n.flags));
+    for (int at = 0; at < n.b; ++made.least) {
+      const character c = read_character(text, at);
+      at += c.size;
+      // Python's re.escape() puts a backslash before these.
+      constexpr std::string_view special = "()[]{}?*+-|^$\\.&~# \t\n\r\v\f";
+      made.regex += c.code < 0x80 && special.find(static_cast<char>(c.code)) !=
+                                         std::string_view::npos
+                        ? 2
+                        : 1;
+    }
+    begin_with(made, read_character(text, 0).code, n.flags != 0);
+    made.most = made.least;
+    made.value = made.least;
+    made.flag_count = n.flags != 0 ? 1 : 0;
+    made.regex += 5 * made.flag_count;
+    return made;
+  }
+
+  /// A character of a regex, which goes to the text before it, if there is one.
+  constexpr piece make_character(int code, int modes) noexcept {
+    const int from = g.pool_count;
+    g.pool_add_character(code);
+    piece made =
+        only(add_part(op::text, from, g.pool_count - from, 0, case_of(modes)));
+    begin_with(made, code, (modes & folds) != 0);
+    made.least = 1;
+    made.most = 1;
+    return made;
+  }
+
+  // Sets
+
+  constexpr void begin_set() noexcept {
+    if (g.set_count >= Tables::lim::sets) {
+      g.fail("ctlark: the terminals have too many sets");
+      g.set_count = 0;
+    }
+    g.set_items[g.set_count] = g.item_count;
+  }
+
+  constexpr void add_item(int low, int high) noexcept {
+    if (g.item_count >= Tables::lim::items) {
+      g.fail("ctlark: the sets of the terminals are too large");
+      return;
+    }
+    g.item_low[g.item_count] = low;
+    g.item_high[g.item_count++] = high;
+  }
+
+  constexpr ascii_set ascii_of_item(int item) const noexcept {
+    const int low = g.item_low[item];
+    const int high = g.item_high[item];
+    ascii_set found{};
+    if (low >= 0) {
+      found.add(low, high);
+      return found;
+    }
+    found =
+        ascii_of(static_cast<char_class>(-low), (high & class_only_ascii) != 0);
+    if ((high & class_negative) != 0) {
+      found.invert();
+    }
+    return found;
+  }
+
+  /// Ends a set that has all items since it began, or none of them.
+  constexpr piece end_set(bool is_negative, int modes) noexcept {
+    const int self = g.set_count++;
+    const bool any_case = (modes & folds) != 0;
+    const bool is_wide = case_of(modes) == folds;
+    g.set_items[self + 1] = g.item_count;
+    g.set_negative[self] = is_negative;
+    ascii_set &ascii = g.set_ascii[self];
+    bool goes_beyond = is_negative || any_case;
+    for (int i = g.set_items[self]; i < g.item_count; ++i) {
+      ascii.add(ascii_of_item(i));
+      goes_beyond = goes_beyond || g.item_low[i] < 0 || g.item_high[i] >= 0x80;
+    }
+    if (any_case) {
+      ascii.fold();
+    }
+    if (is_wide) {
+      fold_beyond_ascii(self);
+    }
+    if (is_negative) {
+      ascii.invert();
+    }
+    piece made = only(add_part(op::one_of, self, 0, 0, is_wide ? folds : 0));
+    made.begins = ascii;
+    made.begins_beyond = goes_beyond;
+    made.least = 1;
+    made.most = 1;
+    made.value = 5; // for [a-z]
+    made.regex = 5;
+    return made;
+  }
+
+  /// Four letters beyond ASCII are the same as some of ASCII but for the case.
+  constexpr void fold_beyond_ascii(int self) noexcept {
+    for (const int letter : {0x130, 0x131, 0x17F, 0x212A}) {
+      if (!g.view().names(self, letter, false)) {
+        continue;
+      }
+      for (int i = next_case(letter); i != letter; i = next_case(i)) {
+        g.set_ascii[self].add(i, i);
+      }
+    }
+  }
+
+  constexpr piece make_set(int node, int modes) noexcept {
+    const cnode &n = g.nodes[node];
+    begin_set();
+    bool is_negative = false;
+    if (n.kind == pk::dot) {
+      is_negative = true;
+      if ((modes & dot_all) == 0) {
+        add_item('\n', '\n');
+      }
+    } else if (n.kind == pk::set) {
+      is_negative = (n.flags & negative) != 0;
+      for (int child = n.child; child >= 0; child = g.nodes[child].sib) {
+        add_node(child, modes);
+      }
+    } else {
+      add_node(node, modes);
+    }
+    return end_set(is_negative, modes);
+  }
+
+  constexpr void add_node(int node, int modes) noexcept {
+    const cnode &n = g.nodes[node];
+    if (n.kind == pk::cls) {
+      add_item(-n.a, ((n.flags & negative) != 0 ? class_negative : 0) |
+                         ((modes & only_ascii) != 0 ? class_only_ascii : 0));
+    } else {
+      add_item(n.a, n.kind == pk::range ? n.b : n.a);
+    }
+  }
+
+  // Regexes
+
+  constexpr piece make_regex(int node) noexcept {
+    const regex_text &one = g.regexes[g.nodes[node].a];
+    if (one.asks && groups + one.groups > most_groups) {
+      g.fail("ctlark: a terminal has too many groups");
+      return {};
+    }
+    groups_before = one.asks ? groups : none;
+    piece made = make_piece(g.nodes[node].child, one.flags);
+    groups += one.asks ? one.groups : 0;
+    made.value = one.length != 0 ? one.length
+                                 : letters_of(g.pool_view(one.from, one.size));
+    made.flag_count = 0;
+    for (int left = one.flags; left != 0; left &= left - 1) {
+      ++made.flag_count;
+    }
+    made.regex = made.value + 5 * made.flag_count;
+    made.is_open =
+        one.flags == 0 && g.nodes[g.nodes[node].child].kind == pk::either;
+    return made;
+  }
+
+  static constexpr int letters_of(std::string_view text) noexcept {
+    int letters = 0;
+    for (int at = 0; at < static_cast<int>(text.size()); ++letters) {
+      at += read_character(text, at).size;
+    }
+    return letters;
+  }
+
+  constexpr piece make_group(int node, int modes) noexcept {
+    const int number = groups_before + g.nodes[node].a;
+    const bool is_kept = groups_before != none;
+    piece made = make_piece(g.nodes[node].child, modes);
+    if (is_kept) {
+      group_least[number] = made.least;
+      group_most[number] = made.most;
+      made.first = enclose(made, op::group, number);
+      made.last = made.first;
+    }
+    return made;
+  }
+
+  constexpr piece make_again(int number, int modes) noexcept {
+    piece made = only(add_part(op::again, number, 0, 0, case_of(modes)));
+    made.least = group_least[number];
+    made.most = group_most[number];
+    made.begins.invert();
+    made.begins_beyond = true;
+    return made;
+  }
+
+  constexpr piece make_look(int node, int modes) noexcept {
+    const int flags = g.nodes[node].flags;
+    piece inside = make_piece(g.nodes[node].child, modes);
+    if ((flags & behind) != 0) {
+      if (inside.least != inside.most) {
+        g.fail("ctlark: a look at what comes before needs a fixed length");
+      }
+      piece all = only(add_part(op::back, inside.least));
+      append(all, inside);
+      inside = all;
+    }
+    return only(enclose(inside, op::look, 0, 0, flags));
+  }
+
+  constexpr piece make_test(int node, int modes) noexcept {
+    const int number = groups_before + g.nodes[node].a;
+    const int first = g.nodes[node].child;
+    const int second = g.nodes[first].sib;
+    piece all = make_piece(first, modes);
+    const int yes = enclose(all, op::branch);
+    const piece other = second >= 0 ? make_piece(second, modes) : piece{};
+    const int no = second >= 0 ? enclose(other, op::branch) : none;
+    const int self = add_part(op::test, number);
+    g.code[self].first = yes;
+    g.code[yes].a = self;
+    g.code[yes].next = no != none ? no : ~self;
+    if (no != none) {
+      g.code[no].a = self;
+      g.code[no].next = ~self;
+    }
+    all = one_of_two(all, other);
+    all.first = self;
+    all.last = self;
+    return all;
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__READER__HPP
+#define CTLARK__READER__HPP
+
+#ifndef CTLARK__COMMON__HPP
+#define CTLARK__COMMON__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <string_view>
+#endif
+
+// The terminals of lark's common.lark that %import can name. The reader of the
+// grammar reads these regexes, too. They match what lark's own definitions
+// match, but have fewer ways to go back. Behind them is the length of lark's
+// regex where that is another one, because lark sorts by it.
+// tools/ask_lark.py compares it.
+
+namespace ctlark::detail {
+
+struct common_terminal {
+  std::string_view name;
+  std::string_view body;
+  int length = 0;
+};
+
+inline constexpr common_terminal common_terminals[]{
+    {"DIGIT", R"(/[0-9]/)"},
+    {"HEXDIGIT", R"(/[0-9a-fA-F]/)", 21},
+    {"INT", R"(/[0-9]+/)", 10},
+    {"SIGNED_INT", R"(/[+-]?[0-9]+/)", 24},
+    {"DECIMAL", R"(/(?:[0-9]+\.[0-9]*|\.[0-9]+)/)", 44},
+    {"_EXP", R"(/[eE][+-]?[0-9]+/)", 31},
+    {"FLOAT",
+     R"(/(?:[0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)",
+     126},
+    {"SIGNED_FLOAT",
+     R"(/[+-]?([0-9]+[eE][+-]?[0-9]+|([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)/)",
+     140},
+    {"NUMBER", R"(/([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)", 141},
+    {"SIGNED_NUMBER",
+     R"(/[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?/)", 155},
+    {"_STRING_INNER", R"(/.*?/)"},
+    {"_STRING_ESC_INNER", R"(/.*?(?<!\\)(\\\\)*?/)"},
+    {"ESCAPED_STRING", R"x(/"[^"\\\n]*(\\.[^"\\\n]*)*"/)x", 20},
+    {"LCASE_LETTER", R"(/[a-z]/)"},
+    {"UCASE_LETTER", R"(/[A-Z]/)"},
+    {"LETTER", R"(/[a-zA-Z]/)", 15},
+    {"WORD", R"(/[a-zA-Z]+/)", 20},
+    {"CNAME", R"(/[_a-zA-Z][_a-zA-Z0-9]*/)", 53},
+    {"WS_INLINE", R"(/[ \t]+/)", 13},
+    {"WS", R"(/[ \t\f\r\n]+/)", 12},
+    {"CR", R"(/\r/)"},
+    {"LF", R"(/\n/)"},
+    {"NEWLINE", R"(/(\r?\n)+/)", 12},
+    {"SH_COMMENT", R"(/#[^\n]*/)"},
+    {"CPP_COMMENT", R"(/\/\/[^\n]*/)"},
+    {"C_COMMENT", R"x(/\/\*(?s:.*?)\*\//)x", 13},
+    {"SQL_COMMENT", R"(/--[^\n]*/)"},
+};
+
+/// The definition of common.<name>, without a body when there is none.
+constexpr common_terminal find_common(std::string_view name) noexcept {
+  for (const common_terminal &one : common_terminals) {
+    if (one.name == name) {
+      return one;
+    }
+  }
+  return {};
+}
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK__REGEX_READER__HPP
+#define CTLARK__REGEX_READER__HPP
+
+
+// Reads a regex of a grammar into the nodes of ast.hpp. The syntax is that of
+// Python's re, because lark gives its regexes to that. The text is what is left
+// once lark has evaluated \n, \x41 and their like. An ordinary
+// recursive-descent parser:
+//
+//   alternatives   sequence | sequence | ...
+//   sequence       atoms, each with *  +  ?  {n}  {n,}  {,m}  or  {n,m},
+//                  and behind that a ? or a +
+//   atom           .  ^  $  \d  [a-z]  (...)  (?...)  or a character
+
+namespace ctlark::detail {
+
+/// How often something can come. A high of none stands for no limit.
+struct counts {
+  bool found;
+  int low;
+  int high;
+};
+
+/// Builder makes the nodes.
+template <typename Builder> struct regex_reader : cursor {
+  Builder &b;
+  bool spaced = false; ///< flag x: white space and comments mean nothing
+  int groups = 0;      ///< how many there are so far
+  bool asks = false;   ///< whether something asks for a group
+  int most_tested = 0; ///< the last group that a condition asks for
+  int tested_at = 0;   ///< and where it does
+
+  // For each group, its name and whether it has ended.
+  int name_at[static_cast<std::size_t>(most_groups) + 1]{};
+  int name_size[static_cast<std::size_t>(most_groups) + 1]{};
+  bool closed[static_cast<std::size_t>(most_groups) + 1]{};
+
+  constexpr int read() noexcept {
+    const int all = read_alternatives();
+    if (!ended()) {
+      fail("this ) has no (");
+    }
+    if (most_tested > groups) {
+      fail(no_such_group, at - tested_at);
+    }
+    return all;
+  }
+
+private:
+  static constexpr const char *no_such_group = "there is no such group";
+  static constexpr const char *nothing_to_repeat =
+      "there is nothing to repeat here";
+
+  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0,
+                     int flags = 0) noexcept {
+    const int self = b.add(kind, a, b_of_it, flags);
+    b.link(self, none, child);
+    return self;
+  }
+
+  constexpr int read_alternatives() noexcept {
+    int last = read_sequence();
+    if (peek() != '|') {
+      return last;
+    }
+    const int all = b.add(pk::either);
+    b.link(all, none, last);
+    while (ok() && take('|')) {
+      last = b.link(all, last, read_sequence());
+    }
+    return all;
+  }
+
+  constexpr int read_sequence() noexcept {
+    const int self = b.add(pk::seq);
+    int last = none;
+    skip_nothing();
+    while (ok() && !ended() && peek() != '|' && peek() != ')') {
+      last = b.link(self, last, read_quantified(read_atom()));
+      skip_nothing();
+    }
+    return self;
+  }
+
+  /// Goes behind comments, and with the flag x, behind white space.
+  constexpr void skip_nothing() noexcept {
+    while (ok()) {
+      const int from = at;
+      if (take("(?#")) {
+        skip_to(')');
+        close(')', from);
+      } else if (spaced && peek() == '#') {
+        skip_to('\n');
+      } else if (spaced &&
+                 (peek() == ' ' || (peek() >= '\t' && peek() <= '\r'))) {
+        ++at;
+      } else {
+        return;
+      }
+    }
+  }
+  constexpr void skip_to(char last) noexcept {
+    while (!ended() && peek() != last) {
+      ++at;
+    }
+  }
+
+  // Quantifiers
+
+  constexpr int read_quantified(int node) noexcept {
+    skip_nothing();
+    const int from = at;
+    const counts many = read_counts();
+    if (!ok() || !many.found) {
+      return node;
+    }
+    if (b.nodes[node].kind == pk::place) {
+      fail(nothing_to_repeat, at - from);
+    }
+    const int how = take('?') ? lazy : take('+') ? possessive : 0;
+    return wrap(pk::rep, node, many.low, many.high, how);
+  }
+
+  constexpr counts read_counts() noexcept {
+    switch (peek()) {
+    case '{':
+      return read_braces();
+    case '*':
+      ++at;
+      return {true, 0, none};
+    case '+':
+      ++at;
+      return {true, 1, none};
+    case '?':
+      ++at;
+      return {true, 0, 1};
+    default:
+      return {false, 0, 0};
+    }
+  }
+
+  /// Reads {n}, {n,}, {,m} or {n,m}. Other braces are only text.
+  constexpr counts read_braces() noexcept {
+    const int from = at++;
+    const int low = read_number();
+    const bool has_comma = take(',');
+    const int high = has_comma ? read_number() : low;
+    if ((low == none && !has_comma) || !take('}')) {
+      at = from;
+      return {false, 0, 0};
+    }
+    if (high != none && high < low) {
+      fail("the second number is less than the first one", at - from);
+    }
+    return {true, low == none ? 0 : low, high};
+  }
+
+  // Atoms
+
+  constexpr int read_atom() noexcept {
+    const character c = read_character(text, at);
+    at += c.size;
+    switch (c.code) {
+    case '\\':
+      return read_escape();
+    case '[':
+      return read_set();
+    case '(':
+      return read_group();
+    case '.':
+      return b.add(pk::dot);
+    case '^':
+      return add_place(op::line_begin);
+    case '$':
+      return add_place(op::line_end);
+    case '*':
+    case '+':
+    case '?':
+      fail(nothing_to_repeat, 1);
+      return 0;
+    case '{': {
+      const int from = --at;
+      if (read_counts().found) {
+        fail(nothing_to_repeat, at - from);
+      }
+      ++at;
+      break;
+    }
+    default:
+      break;
+    }
+    return b.add(pk::chr, c.code);
+  }
+
+  constexpr int add_place(op which, int flags = 0) noexcept {
+    return b.add(pk::place, static_cast<int>(which), 0, flags);
+  }
+
+  /// The class that the letter of an escape names, or 0.
+  static constexpr int class_of(char letter) noexcept {
+    switch (letter) {
+    case 'w':
+    case 'W':
+      return word;
+    case 'd':
+    case 'D':
+      return digit;
+    case 's':
+    case 'S':
+      return space;
+    default:
+      return 0;
+    }
+  }
+
+  /// Reads \d and its like. Gives none when there is something else.
+  constexpr int read_class() noexcept {
+    const char letter = peek();
+    const int which = class_of(letter);
+    if (which == 0) {
+      return none;
+    }
+    ++at;
+    return b.add(pk::cls, which, 0, is_upper(letter) ? negative : 0);
+  }
+
+  /// Reads what is behind a backslash.
+  constexpr int read_escape() noexcept {
+    const int found = read_class();
+    if (found != none) {
+      return found;
+    }
+    const char letter = peek();
+    if (letter >= '1' && letter <= '9') {
+      return read_reference();
+    }
+    switch (letter) {
+    case 'A':
+      ++at;
+      return add_place(op::text_begin);
+    case 'Z':
+    case 'z':
+      ++at;
+      return add_place(op::text_end);
+    case 'b':
+      ++at;
+      return add_place(op::word_edge);
+    case 'B':
+      ++at;
+      return add_place(op::word_edge, negative);
+    default:
+      return b.add(pk::chr, read_escaped());
+    }
+  }
+
+  /// Reads the rest of an escape that stands for one character.
+  constexpr int read_escaped() noexcept {
+    if (ended()) {
+      fail("something is missing behind the \\");
+      return 0;
+    }
+    if (peek() >= '0' && peek() <= '7') {
+      return read_octal();
+    }
+    --at;
+    const character same = next(); // \n, \x41 and their like
+    if (same.size > 1) {
+      at += same.size;
+      return same.code;
+    }
+    ++at;
+    const character c = read_character(text, at);
+    at += c.size;
+    if (c.code == 'a' || c.code == 'v') {
+      return c.code == 'a' ? 0x07 : 0x0B;
+    }
+    if (c.code < 0x80 && c.code != '_' && is_name(static_cast<char>(c.code))) {
+      fail("there is no such escape", 2);
+    }
+    return c.code;
+  }
+
+  /// Reads up to three digits.
+  constexpr int read_octal() noexcept {
+    const int from = at - 1;
+    int code = 0;
+    for (int i = 0; i < 3 && peek() >= '0' && peek() <= '7'; ++i) {
+      code = code * 8 + (peek() - '0');
+      ++at;
+    }
+    if (code > 0xFF) {
+      fail("this is not the number of a character", at - from);
+    }
+    return code;
+  }
+
+  /// Reads \1 and its like, or a character that three digits stand for.
+  constexpr int read_reference() noexcept {
+    const auto is_octal = [](char c) { return c >= '0' && c <= '7'; };
+    if (is_octal(peek()) && is_octal(peek(1)) && is_octal(peek(2))) {
+      return b.add(pk::chr, read_octal());
+    }
+    const int from = at - 1;
+    int number = peek() - '0';
+    ++at;
+    if (is_digit(peek())) {
+      number = number * 10 + (peek() - '0');
+      ++at;
+    }
+    return refer(number, from);
+  }
+
+  constexpr int refer(int number, int from) noexcept {
+    if (number == none || number > groups) {
+      fail(no_such_group, at - from);
+      return 0;
+    }
+    if (!closed[number]) {
+      fail("this group has not ended yet", at - from);
+    }
+    asks = true;
+    return b.add(pk::again, number);
+  }
+
+  // Sets
+
+  constexpr int read_set() noexcept {
+    const int from = at - 1;
+    const int self = b.add(pk::set, 0, 0, take('^') ? negative : 0);
+    int last = none;
+    while (ok() && (last == none || !take(']'))) {
+      if (ended()) {
+        fail("this is never closed", at - from);
+      }
+      last = b.link(self, last, read_range());
+    }
+    return self;
+  }
+
+  /// Reads a character or a class in a set, or two characters with a hyphen
+  /// between them.
+  constexpr int read_range() noexcept {
+    const int from = at;
+    const int low = read_set_item();
+    if (peek() != '-' || peek(1) == ']' ||
+        at + 1 == static_cast<int>(text.size())) { // or a hyphen at the end
+      return low;
+    }
+    ++at;
+    const int high = read_set_item();
+    if (!ok()) {
+      return low;
+    }
+    cnode &all = b.nodes[low];
+    if (all.kind != pk::chr || b.nodes[high].kind != pk::chr) {
+      fail("a class can't be the end of a range", at - from);
+    } else if (all.a > b.nodes[high].a) {
+      fail("this range ends before it begins", at - from);
+    }
+    all.kind = pk::range;
+    all.b = b.nodes[high].a;
+    return low;
+  }
+
+  constexpr int read_set_item() noexcept {
+    if (ended()) { // read_set() says so
+      return 0;
+    }
+    const character c = read_character(text, at);
+    at += c.size;
+    if (c.code != '\\') {
+      return b.add(pk::chr, c.code);
+    }
+    const int found = read_class();
+    return found != none ? found
+                         : b.add(pk::chr, take('b') ? '\b' : read_escaped());
+  }
+
+  // What begins with a parenthesis
+
+  constexpr int read_group() noexcept {
+    const int from = at - 1;
+    if (!take('?')) {
+      return read_capture(from, 0, 0);
+    }
+    if (take(':')) {
+      return read_inside(from);
+    }
+    if (take('=')) {
+      return wrap(pk::look, read_inside(from));
+    }
+    if (take('!')) {
+      return wrap(pk::look, read_inside(from), 0, 0, negative);
+    }
+    if (take("<=")) {
+      return wrap(pk::look, read_inside(from), 0, 0, behind);
+    }
+    if (take("<!")) {
+      return wrap(pk::look, read_inside(from), 0, 0, behind | negative);
+    }
+    if (take('>')) {
+      return wrap(pk::atomic, read_inside(from));
+    }
+    if (take('(')) {
+      return read_test(from);
+    }
+    if (take("P=")) {
+      const int name = at;
+      return refer(read_name(')'), name);
+    }
+    if (take("P<")) {
+      return read_named(from);
+    }
+    return read_flags(from);
+  }
+
+  /// Reads up to the end of a group.
+  constexpr int read_inside(int from) noexcept {
+    if (!enter()) {
+      return 0;
+    }
+    const bool was_spaced = spaced;
+    const int inside = read_alternatives();
+    close(')', from);
+    spaced = was_spaced;
+    --depth;
+    return inside;
+  }
+
+  constexpr int read_capture(int from, int at_name, int size) noexcept {
+    if (groups == most_groups) {
+      fail("this regex has too many groups");
+      return 0;
+    }
+    const int number = ++groups;
+    name_at[number] = at_name;
+    name_size[number] = size;
+    const int inside = read_inside(from);
+    closed[number] = true;
+    return wrap(pk::group, inside, number);
+  }
+
+  constexpr std::string_view name_of(int from, int size) const noexcept {
+    return text.substr(static_cast<std::size_t>(from),
+                       static_cast<std::size_t>(size));
+  }
+
+  /// Reads the name of a group. Gives its number, or none when there is no
+  /// group with that name yet.
+  constexpr int read_name(char last) noexcept {
+    const int from = at;
+    while (!ended() && (is_name(peek()) || byte_at(text, at) >= 0x80)) {
+      ++at;
+    }
+    const std::string_view name = name_of(from, at - from);
+    if (name.empty() || is_digit(name[0])) {
+      fail("the name of a group is missing here", at - from);
+    }
+    need(last, "the name has to end here");
+    int number = groups;
+    while (number > 0 && name_of(name_at[number], name_size[number]) != name) {
+      --number;
+    }
+    return number == 0 ? none : number;
+  }
+
+  constexpr int read_named(int from) noexcept {
+    const int name = at;
+    if (read_name('>') != none) {
+      fail("another group has this name", at - name);
+    }
+    return ok() ? read_capture(from, name, at - name - 1) : 0;
+  }
+
+  /// Reads (?(1)yes|no), whose first parentheses have been read.
+  constexpr int read_test(int from) noexcept {
+    const int name = at;
+    int number = read_number();
+    if (number == none) {
+      number = read_name(')');
+    } else {
+      need(')', "the number has to end here");
+    }
+    if (number == none || number == 0) {
+      fail(no_such_group, at - name);
+    }
+    asks = true;
+    if (number > most_tested) {
+      most_tested = number;
+      tested_at = name;
+    }
+    if (!enter()) {
+      return 0;
+    }
+    const int self = b.add(pk::test, number);
+    const int first = b.link(self, none, read_sequence());
+    if (take('|')) {
+      b.link(self, first, read_sequence());
+    }
+    if (peek() == '|') {
+      fail("a condition has only two branches");
+    }
+    close(')', from);
+    --depth;
+    return self;
+  }
+
+  // Flags
+
+  /// Reads (?i:...) or (?-i:...).
+  constexpr int read_flags(int from) noexcept {
+    const bool was_spaced = spaced;
+    int on = 0;
+    int off = 0;
+    bool is_off = false;
+    for (; ok() && peek() != ':' && peek() != ')'; ++at) {
+      const int one = flag_of(peek());
+      if (ended()) {
+        fail("this is never closed", at - from);
+      }
+      if (peek() == '-' && !is_off) {
+        is_off = true;
+      } else if (one == none ||
+                 (is_off && (one & (only_ascii | unicode)) != 0)) {
+        fail("there is no such group or flag");
+      } else {
+        (is_off ? off : on) |= one;
+      }
+    }
+    if (on == 0 && off == 0 && !is_off) {
+      fail("there is no such group or flag");
+    }
+    if (is_off && off == 0) {
+      fail("a flag is missing here");
+    }
+    if ((on & off) != 0 || ((on & only_ascii) != 0 && (on & unicode) != 0)) {
+      fail("these flags contradict each other");
+    }
+    need(':', "the flags of a whole regex go behind its last /");
+    spaced = (spaced || (on & verbose) != 0) && (off & verbose) == 0;
+    const int inside = read_inside(from);
+    spaced = was_spaced;
+    return wrap(pk::mode, inside, on,
+                (on & unicode) != 0 ? off | only_ascii : off);
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#endif
+
+// Reads the text of a grammar: rules, terminals, %ignore and %import. An
+// ordinary recursive-descent parser that hands what it finds to a builder
+// (grammar_tables in compile.hpp).
+//
+//   item         !?name.priority: expansions | %ignore ... | %import ...
+//   expansions   sequence -> alias | sequence ...   (| may start a line)
+//   sequence     atoms, each with *  +  ?  ~ n  or  ~ n..m
+//   atom         name  NAME  "text"i  "a".."z"  /regex/flags  (...)  [...]
+//
+// Comments start with // or #. Not read, so an error: %declare, %override,
+// %extend and templates name{...}.
+
+namespace ctlark::detail {
+
+template <typename Builder> struct reader : cursor {
+  Builder &b;
+
+  struct name_type {
+    std::string_view view{};
+    bool terminal = false;
+  };
+
+  /// Says whether the text is a grammar.
+  constexpr bool read() noexcept {
+    skip_blank();
+    while (ok() && !ended()) {
+      read_item();
+    }
+    return ok();
+  }
+
+private:
+  // Blanks
+
+  constexpr void skip_spaces() noexcept {
+    while (peek() == ' ' || peek() == '\t' || peek() == '\r') {
+      ++at;
+    }
+  }
+  constexpr bool at_comment() const noexcept {
+    return peek() == '#' || (peek() == '/' && peek(1) == '/');
+  }
+  constexpr bool at_line_end() const noexcept {
+    return ended() || peek() == '\n' || at_comment();
+  }
+
+  /// Goes behind spaces, line ends and comments.
+  constexpr void skip_blank() noexcept {
+    do {
+      skip_spaces();
+      const bool is_comment = at_comment();
+      while (is_comment && !ended() && peek() != '\n') {
+        ++at;
+      }
+    } while (take('\n'));
+  }
+
+  // Names and numbers
+
+  constexpr name_type read_name() noexcept {
+    const int from = at;
+    take('_');
+    const bool terminal = is_upper(peek());
+    if (!terminal && !is_lower(peek())) {
+      fail(peek() == '_' ? "names that begin with __ are reserved"
+                         : "a name is missing here",
+           at - from);
+      return {};
+    }
+    while (is_name(peek()) &&
+           !(terminal ? is_lower(peek()) : is_upper(peek()))) {
+      ++at;
+    }
+    return {text.substr(static_cast<std::size_t>(from),
+                        static_cast<std::size_t>(at - from)),
+            terminal};
+  }
+
+  constexpr int need_number() noexcept {
+    const bool is_below = take('-');
+    if (!is_below) {
+      take('+');
+    }
+    const int value = read_number();
+    if (value == none) {
+      fail("a number is missing here");
+    }
+    return is_below ? -value : value;
+  }
+
+  // Items
+
+  constexpr int wrap(pk kind, int child, int a = 0, int b_of_it = 0) noexcept {
+    const int self = b.add(kind, a, b_of_it);
+    b.link(self, none, child);
+    return self;
+  }
+
+  constexpr void read_item() noexcept {
+    if (take('%')) {
+      read_statement();
+      return;
+    }
+    const int from = at;
+    bool bang = take('!');
+    const bool cond = take('?');
+    bang = bang || (cond && take('!'));
+    const name_type defined = read_name();
+    if (defined.terminal && (bang || cond)) {
+      fail("only a rule can have ! or ?", at - from);
+    }
+    skip_spaces();
+    int priority = 0;
+    if (take('.')) {
+      priority = need_number();
+      skip_spaces();
+    }
+    if (!need(':', "a : is missing here")) {
+      return;
+    }
+    if (defined.terminal) {
+      b.def_term(defined.view, priority, read_pattern());
+    } else {
+      read_rule(b.def_rule(defined.view, bang, cond, priority));
+    }
+  }
+
+  constexpr void read_statement() noexcept {
+    if (take("ignore")) {
+      b.add_ignore(read_pattern());
+    } else if (take("import")) {
+      read_import();
+    } else {
+      fail("only %ignore and %import are supported", 1);
+    }
+  }
+
+  // %import
+
+  constexpr void read_import() noexcept {
+    if (peek() != ' ' && peek() != '\t') {
+      fail("a space is missing behind %import");
+    }
+    skip_spaces();
+    std::string_view library = read_name().view;
+    std::string_view last{};
+    bool known = library == "common";
+    while (ok() && take('.')) {
+      known = known && last.empty();
+      last = read_name().view;
+    }
+    skip_spaces();
+    const int from = at;
+    if (take('(')) {
+      known = known && last.empty();
+      do {
+        skip_spaces();
+        last = read_name().view;
+        import_one(known, last, last);
+        skip_spaces();
+      } while (ok() && take(','));
+      close(')', from);
+    } else if (take("->")) {
+      skip_spaces();
+      import_one(known, last, read_name().view);
+    } else {
+      import_one(known, last, last);
+    }
+    skip_spaces();
+    if (!at_line_end()) {
+      fail("the line has to end here");
+    }
+    skip_blank();
+  }
+
+  constexpr void import_one(bool known, std::string_view terminal,
+                            std::string_view alias) noexcept {
+    if (!ok()) {
+      return;
+    }
+    if (!known || terminal.empty()) {
+      b.fail("ctlark: %import supports only common.<NAME>");
+      return;
+    }
+    const common_terminal found = find_common(terminal);
+    if (found.body.empty()) {
+      b.fail("ctlark: %import: not a supported common.* terminal", terminal);
+      return;
+    }
+    reader imported{{found.body}, b};
+    const int root = imported.read_sequence();
+    if (ok()) {
+      b.regexes[b.nodes[b.unwrapped(root)].a].length = found.length;
+      b.def_import(alias, root);
+    }
+  }
+
+  // Expansions
+
+  /// Whether another alternative follows, maybe in the next line.
+  constexpr bool take_or(bool &line_over) noexcept {
+    line_over = at_line_end();
+    if (line_over) {
+      skip_blank();
+    }
+    return take('|');
+  }
+
+  constexpr void read_rule(int symbol) noexcept {
+    bool line_over = false;
+    do {
+      const int root = read_sequence();
+      const std::string_view alias = read_alias();
+      if (ok()) {
+        b.add_alternative(symbol, root, alias);
+      }
+    } while (take_or(line_over));
+    if (!line_over) {
+      fail("this fits nowhere");
+    }
+  }
+
+  /// Reads the alternatives of a terminal, or of what to ignore.
+  constexpr int read_pattern() noexcept {
+    bool line_over = false;
+    int all = none;
+    do {
+      all = b.add_way(all, read_sequence());
+      if (!read_alias().empty()) {
+        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
+      }
+    } while (take_or(line_over));
+    if (!line_over) {
+      fail("this fits nowhere");
+    }
+    return all;
+  }
+
+  constexpr std::string_view read_alias() noexcept {
+    if (!take("->")) {
+      return {};
+    }
+    skip_spaces();
+    const name_type alias = read_name();
+    if (alias.terminal) {
+      fail("an alias is written like a rule, in lower case",
+           static_cast<int>(alias.view.size()));
+    }
+    skip_spaces();
+    return alias.view;
+  }
+
+  constexpr bool at_atom() const noexcept {
+    const char c = peek();
+    return c == '"' || c == '(' || c == '[' || c == '_' || is_lower(c) ||
+           is_upper(c) || (c == '/' && !at_comment());
+  }
+
+  constexpr int read_sequence() noexcept {
+    const int self = b.add(pk::seq);
+    int last = none;
+    skip_spaces();
+    while (ok() && at_atom()) {
+      last = b.link(self, last, read_quantified(read_atom()));
+    }
+    return self;
+  }
+
+  constexpr int read_atom() noexcept {
+    if (peek() == '"') {
+      return read_literal();
+    }
+    if (take('/')) {
+      return read_regex();
+    }
+    if (take('(')) {
+      return read_group(')');
+    }
+    if (take('[')) {
+      return wrap(pk::rep, read_group(']'), 0, 1);
+    }
+    const name_type used = read_name();
+    return ok() ? b.add_ref(used.view, used.terminal) : 0;
+  }
+
+  /// Reads what follows an atom, and the spaces up to the next one.
+  constexpr int read_quantified(int node) noexcept {
+    skip_spaces();
+    if (take('*')) {
+      node = wrap(pk::rep, node, 0, none);
+    } else if (take('+')) {
+      node = wrap(pk::rep, node, 1, none);
+    } else if (take('?')) {
+      if (is_lower(peek())) { // lark takes this for the begin of a rule
+        fail("a space is missing behind this ?", 1);
+      }
+      node = wrap(pk::rep, node, 0, 1);
+    } else if (take('~')) {
+      node = read_counted(node);
+    }
+    skip_spaces();
+    return node;
+  }
+
+  /// Reads n or n..m behind a ~.
+  constexpr int read_counted(int node) noexcept {
+    skip_spaces();
+    const int from = at;
+    const int low = need_number();
+    int high = low;
+    if (take("..")) {
+      skip_spaces();
+      high = need_number();
+    }
+    if (low < 0 || high < low) {
+      fail("this is no range from a lower to a higher number", at - from);
+    }
+    return wrap(pk::rep, node, low, high);
+  }
+
+  /// Reads the alternatives behind a ( or a [.
+  constexpr int read_group(char last_of_it) noexcept {
+    const int from = at - 1;
+    if (!enter()) {
+      return 0;
+    }
+    const int all = b.add(pk::alt);
+    int last = none;
+    int count = 0;
+    bool line_over = false;
+    do {
+      last = b.link(all, last, read_sequence());
+      ++count;
+    } while (ok() && take_or(line_over));
+    if (line_over || ended()) {
+      fail("this is never closed", at - from);
+    }
+    need(last_of_it, "this fits nowhere");
+    --depth;
+    return count == 1 ? last : all;
+  }
+
+  // Texts and regexes
+
+  /// The characters between two quotation marks. They go to the pool.
+  struct quoted {
+    int from;
+    int count;
+    int last; ///< the last character
+  };
+
+  constexpr quoted read_quoted() noexcept {
+    const int from = at;
+    quoted made{b.pool_count, 0, 0};
+    need('"', "a \" is missing here");
+    while (ok() && !take('"')) {
+      character c = next();
+      if (ended() || peek() == '\n') {
+        fail("this is never closed", at - from);
+      }
+      if (c.code == '\\' && c.size == 1 &&
+          (peek(1) == '\\' || peek(1) == '"')) {
+        c = {peek(1), 2};
+      }
+      at += c.size;
+      b.pool_add_character(c.code);
+      made.last = c.code;
+      ++made.count;
+    }
+    if (made.count == 0) {
+      fail("a text can't be empty", 2);
+    }
+    return made;
+  }
+
+  /// Reads "text", "text"i or "a".."z".
+  constexpr int read_literal() noexcept {
+    const int from = at;
+    const quoted low = read_quoted();
+    const int size = b.pool_count - low.from;
+    const bool any_case = take('i');
+    if (!take("..")) {
+      return b.add(pk::str, low.from, size, any_case ? folds : 0);
+    }
+    skip_spaces();
+    const quoted high = read_quoted();
+    if (any_case || low.count != 1 || high.count != 1 || low.last > high.last) {
+      fail("this is no range from a lower to a higher character", at - from);
+    }
+    return make_range(low.last, high.last);
+  }
+
+  /// lark makes the regex [a-z] of "a".."z".
+  constexpr int make_range(int low, int high) noexcept {
+    const int from = b.pool_count;
+    b.pool_push('[');
+    b.pool_add_character(low);
+    b.pool_push('-');
+    b.pool_add_character(high);
+    b.pool_push(']');
+    return wrap(pk::rx, b.add(pk::range, low, high),
+                b.add_regex({from, b.pool_count - from, 0, 0, false, 0}));
+  }
+
+  /// Reads a regex behind its first slash. It ends at the first slash that has
+  /// no backslash before it.
+  constexpr int read_regex() noexcept {
+    const int from = at;
+    const int in_pool = b.pool_count;
+    bool has_lines = false;
+    while (ok() && !ended() && peek() != '/') {
+      has_lines = has_lines || peek() == '\n';
+      copy_evaluated();
+    }
+    close('/', from - 1);
+    const int size = b.pool_count - in_pool;
+    const int flags = read_flags();
+    if (has_lines && (flags & verbose) == 0) {
+      fail("only a regex with the flag x can have more than one line",
+           at - from + 1);
+    }
+    regex_reader<Builder> inside{
+        {b.pool_view(in_pool, size)}, b, (flags & verbose) != 0};
+    const int all = ok() ? inside.read() : 0;
+    if (!inside.ok()) {
+      at = from;
+      while (b.pool_count - in_pool - size < inside.problem_at && b.ok) {
+        copy_evaluated(); // up to the same place
+      }
+      fail(inside.problem);
+    }
+    return wrap(
+        pk::rx, all,
+        b.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
+  }
+
+  /// Reads a character of a regex, or an escape, and adds what lark makes of it
+  /// to the pool.
+  constexpr void copy_evaluated() noexcept {
+    character c = next();
+    at += c.size;
+    if (c.code == '\\' && c.size == 1) {
+      if (peek() != '"') {
+        b.pool_push('\\');
+      }
+      c = read_character(text, at);
+      at += c.size;
+    }
+    if (c.size > 0) {
+      b.pool_add_character(c.code);
+    }
+  }
+
+  constexpr int read_flags() noexcept {
+    int flags = 0;
+    for (; peek() != 'a' && flag_of(peek()) != none; ++at) {
+      flags |= flag_of(peek());
+    }
+    if (peek() == 'l') {
+      fail("Python takes the flag l only for bytes");
+    }
+    return flags;
+  }
+};
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#endif
+
+// Lowering the nodes of a grammar (reader.hpp) into constexpr tables:
+//
+//   * symbols (rules and terminals) interned by name; texts and regexes
+//     in rule bodies become terminals with the names that lark gives
+//     them, unless a terminal with the same pattern is there
+//   * quantifiers, groups and alternations inside rule bodies are
+//     desugared into synthetic helper rules marked splice, so the
+//     productions Earley sees are a plain CFG
+//   * every terminal that the rules or %ignore use becomes a program for
+//     the machine in machine.hpp (program_maker.hpp)
+//
+// Everything is plain constexpr evaluation - by the time Earley runs
+// (earley.hpp) the grammar is data, not types. Errors set ok=false
+// and a static message; the entry points static_assert on ok.
+
+namespace ctlark::detail {
+
+// capacities, derived from the grammar text length
+template <std::size_t N> struct climits {
+  static constexpr int nodes = static_cast<int>(4 * N + 320);
+  static constexpr int pool = static_cast<int>(4 * N + 512);
+  static constexpr int syms = static_cast<int>(N + 64);
+  static constexpr int ignored = syms;
+  static constexpr int alts = static_cast<int>(N + 32);
+  static constexpr int prods = static_cast<int>(4 * N + 64);
+  static constexpr int rhs = static_cast<int>(8 * N + 128);
+  static constexpr int code = static_cast<int>(2 * N + 512);
+  static constexpr int sets = static_cast<int>(N + 128);
+  static constexpr int items = static_cast<int>(2 * N + 256);
+  static constexpr int regexes = static_cast<int>(N / 3 + 64);
+  static constexpr int parts = static_cast<int>(N + 256);
+  static constexpr int max_depth = 64;
+};
+
+/// A symbol in a production.
+struct cpart {
+  int sym;
+  /// Whether its token is left out of the tree. That is so for a text in a rule
+  /// and for _NAMES, but not for the same terminal by another name.
+  bool dropped;
+};
+
+struct calt {
+  int sym;
+  int root;
+  int alias_off;
+  int alias_len;
+};
+
+/// The tables while they are made.
+template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
+  using lim = climits<N>;
+  using base = grammar_arrays<lim>;
+  using base::ignored;
+  using base::ignored_count;
+  using base::pool;
+  using base::pool_count;
+  using base::prod_count;
+  using base::prods;
+  using base::rhs_count;
+  using base::rhs_dropped;
+  using base::rhs_pool;
+  using base::sym_count;
+  using base::syms;
+
+  bool ok = true;
+  char error[128]{};
+  bool text_ok = true;           // is the text a grammar at all?
+  std::size_t text_error_at = 0; // if not: where it stops being one,
+  const char *text_error = "";   // and why
+
+  cnode nodes[static_cast<std::size_t>(lim::nodes)]{};
+  int node_count = 0;
+
+  calt alts[static_cast<std::size_t>(lim::alts)]{};
+  int alt_count = 0;
+
+  /// For each rule: 1 + its last production.
+  int last_prod[static_cast<std::size_t>(lim::syms)]{};
+
+  regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
+  int regex_count = 0;
+
+  int ignore_count = 0; // the %ignore statements
+  int anon_count = 0;
+  int helper_count = 0;
+
+  // --- error handling
+
+  constexpr void fail(std::string_view msg) noexcept {
+    if (!ok) {
+      return;
+    }
+    ok = false;
+    std::size_t i = 0;
+    for (; i < msg.size() && i + 1 < sizeof(error); ++i) {
+      error[i] = msg[i];
+    }
+    error[i] = '\0';
+  }
+  // the same, naming the offending symbol: "<msg> '<subject>'"
+  constexpr void fail(std::string_view msg, std::string_view subject) noexcept {
+    if (!ok) {
+      return;
+    }
+    ok = false;
+    std::size_t i = 0;
+    const auto append = [&](std::string_view s) {
+      for (std::size_t k = 0; k < s.size() && i + 1 < sizeof(error); ++k) {
+        error[i++] = s[k];
+      }
+    };
+    append(msg);
+    append(" '");
+    append(subject);
+    append("'");
+    error[i] = '\0';
+  }
+  constexpr std::string_view error_view() const noexcept {
+    std::size_t n = 0;
+    while (n < sizeof(error) && error[n] != '\0') {
+      ++n;
+    }
+    return std::string_view{error, n};
+  }
+
+  // --- pools
+
+  constexpr int pool_add(std::string_view s) noexcept {
+    if (pool_count + static_cast<int>(s.size()) > lim::pool) {
+      fail("ctlark: grammar too large (string pool)");
+      return 0;
+    }
+    const int off = pool_count;
+    for (const char c : s) {
+      pool[static_cast<std::size_t>(pool_count++)] = c;
+    }
+    return off;
+  }
+  constexpr void pool_push(char c) noexcept {
+    if (pool_count >= lim::pool) {
+      fail("ctlark: grammar too large (string pool)");
+      return;
+    }
+    pool[pool_count++] = c;
+  }
+  /// Adds a character as UTF-8. A byte that isn't UTF-8 is a character, too.
+  constexpr void pool_add_character(int letter) noexcept {
+    if (letter >= 0xDC80 && letter <= 0xDCFF) {
+      pool_push(static_cast<char>(letter - 0xDC00));
+      return;
+    }
+    const int size = letter < 0x80      ? 1
+                     : letter < 0x800   ? 2
+                     : letter < 0x10000 ? 3
+                                        : 4;
+    constexpr int marks[]{0, 0, 0xC0, 0xE0, 0xF0};
+    int shift = 6 * (size - 1);
+    pool_push(static_cast<char>(marks[size] | letter >> shift));
+    while (shift > 0) {
+      shift -= 6;
+      pool_push(static_cast<char>(0x80 | (letter >> shift & 0x3F)));
+    }
+  }
+  constexpr std::string_view pool_view(int off, int len) const noexcept {
+    return std::string_view{pool + off, static_cast<std::size_t>(len)};
+  }
+  constexpr std::string_view name_of(int sym) const noexcept {
+    return pool_view(syms[sym].name_off, syms[sym].name_len);
+  }
+
+  // --- what the reader calls
+
+  constexpr int add(pk kind, int a = 0, int b = 0, int flags = 0) noexcept {
+    if (node_count >= lim::nodes) {
+      fail("ctlark: grammar too large (node pool)");
+      return 0;
+    }
+    nodes[node_count] = {kind, static_cast<std::uint8_t>(flags), a, b, -1, -1};
+    return node_count++;
+  }
+  constexpr int link(int parent, int last, int child) noexcept {
+    if (!ok) {
+      return child;
+    }
+    if (last < 0) {
+      nodes[parent].child = child;
+    } else {
+      nodes[last].sib = child;
+    }
+    return child;
+  }
+  constexpr int add_regex(const regex_text &one) noexcept {
+    if (regex_count >= lim::regexes) {
+      fail("ctlark: grammar too large (regexes)");
+      return 0;
+    }
+    regexes[regex_count] = one;
+    return regex_count++;
+  }
+  constexpr int intern(std::string_view name, bool terminal) noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (syms[i].terminal == terminal && name_of(i) == name) {
+        return i;
+      }
+    }
+    if (sym_count >= lim::syms) {
+      fail("ctlark: grammar too large (symbols)");
+      return 0;
+    }
+    csym s{};
+    s.name_off = pool_add(name);
+    s.name_len = static_cast<int>(name.size());
+    s.terminal = terminal;
+    s.lit_off = -1;
+    s.pattern = -1;
+    s.program = -1;
+    s.inlined = !terminal && !name.empty() && name[0] == '_';
+    syms[sym_count] = s;
+    return sym_count++;
+  }
+  constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+    return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
+  }
+  constexpr int def_rule(std::string_view name, bool bang, bool cond,
+                         int prio) noexcept {
+    const int s = intern(name, false);
+    if (syms[s].defined) {
+      fail("ctlark: duplicate rule definition", name);
+    }
+    syms[s].defined = true;
+    syms[s].bang = bang;
+    syms[s].cond = cond;
+    syms[s].prio = prio;
+    return s;
+  }
+  constexpr void def_term(std::string_view name, int prio,
+                          int pattern) noexcept {
+    const int s = intern(name, true);
+    if (syms[s].defined) {
+      fail("ctlark: duplicate terminal definition", name);
+    }
+    syms[s].defined = true;
+    syms[s].prio = prio;
+    syms[s].pattern = pattern;
+  }
+  constexpr void add_alternative(int sym, int root,
+                                 std::string_view alias) noexcept {
+    if (alt_count >= lim::alts) {
+      fail("ctlark: grammar too large (alternatives)");
+      return;
+    }
+    const int aoff = alias.empty() ? -1 : pool_add(alias);
+    alts[alt_count++] = calt{sym, root, aoff, static_cast<int>(alias.size())};
+  }
+  /// Adds an alternative to the pattern of a terminal. Gives the new pattern.
+  constexpr int add_way(int pattern, int more) noexcept {
+    if (pattern == none || !ok) {
+      return more;
+    }
+    if (nodes[pattern].kind != pk::alt) {
+      const int all = add(pk::alt);
+      link(all, none, pattern);
+      nodes[all].b = pattern; // the last one
+      pattern = all;
+    }
+    nodes[pattern].b = link(pattern, nodes[pattern].b, more);
+    return pattern;
+  }
+
+  /// Ignores a terminal, or a pattern without a name.
+  constexpr void add_ignore(int pattern) noexcept {
+    const int number = ignore_count++;
+    const int first = nodes[pattern].child;
+    const bool is_name = nodes[pattern].kind == pk::seq && first >= 0 &&
+                         nodes[first].kind == pk::tref && nodes[first].sib < 0;
+    const int symbol =
+        is_name ? nodes[first].a
+                : define(numbered_name{"__IGNORE_", number}.view(), pattern);
+    syms[symbol].ignored = true;
+  }
+
+  /// Importing the same terminal twice is fine.
+  constexpr void def_import(std::string_view alias, int root) noexcept {
+    const int s = intern(alias, true);
+    if (syms[s].defined &&
+        !(syms[s].imported &&
+          is_same_pattern(unwrapped(syms[s].pattern), unwrapped(root)))) {
+      fail("ctlark: duplicate terminal definition (%import)", alias);
+      return;
+    }
+    syms[s].defined = true;
+    syms[s].imported = true;
+    syms[s].pattern = root;
+  }
+
+  // --- lowering rule bodies to productions
+
+  // The symbols of the productions that are being made. Those of a group come
+  // after those of the rule around it. They are members, because Visual Studio
+  // takes a reference to a local variable of another call of lower() for the
+  // variable of the same name in this one.
+  cpart parts[static_cast<std::size_t>(lim::parts)]{};
+  int part_count = 0;
+
+  constexpr void add_part(cpart one) noexcept {
+    if (part_count >= lim::parts) {
+      fail("ctlark: rule alternative too long");
+      return;
+    }
+    parts[part_count++] = one;
+  }
+
+  /// Makes a production of the parts from `begin` on.
+  constexpr void add_prod(int lhs, int begin, int alias_off = -1,
+                          int alias_len = 0) noexcept {
+    const int len = part_count - begin;
+    if (prod_count >= lim::prods || rhs_count + len >= lim::rhs) {
+      fail("ctlark: grammar too large (productions)");
+      return;
+    }
+    const int off = rhs_count;
+    for (int i = begin; i < part_count; ++i) {
+      rhs_pool[rhs_count] = parts[i].sym;
+      rhs_dropped[rhs_count++] = parts[i].dropped;
+    }
+    rhs_pool[rhs_count++] = ~prod_count;
+    prods[prod_count++] = cprod{lhs, off, len, alias_off, alias_len, 0};
+    if (last_prod[lhs] == 0) {
+      syms[lhs].first_prod = prod_count;
+    } else {
+      prods[last_prod[lhs] - 1].next = prod_count;
+    }
+    last_prod[lhs] = prod_count;
+  }
+
+  constexpr int new_helper() noexcept {
+    const int s = intern(numbered_name{"__h", helper_count++}.view(), false);
+    syms[s].defined = true;
+    syms[s].splice = true;
+    return s;
+  }
+
+  // --- terminals for the patterns in rules
+
+  /// The pattern that a node stands for, without what is around it: a row of
+  /// one part, and the names of terminals.
+  constexpr int unwrapped(int node) const noexcept {
+    for (int steps = 0; steps < lim::max_depth; ++steps) {
+      const cnode &n = nodes[node];
+      if (n.kind == pk::seq && n.child >= 0 && nodes[n.child].sib < 0) {
+        node = n.child;
+      } else if (n.kind == pk::tref && syms[n.a].pattern >= 0) {
+        node = syms[n.a].pattern;
+      } else {
+        break;
+      }
+    }
+    return node;
+  }
+
+  /// Whether lark takes two patterns for the same one: two texts or two
+  /// regexes, with the same characters and flags.
+  constexpr bool is_same_pattern(int one, int other) const noexcept {
+    const cnode &a = nodes[one];
+    const cnode &b = nodes[other];
+    if (a.kind != b.kind || (a.kind != pk::str && a.kind != pk::rx)) {
+      return false;
+    }
+    const regex_text x = written(a);
+    const regex_text y = written(b);
+    return x.flags == y.flags && x.length == y.length &&
+           pool_view(x.from, x.size) == pool_view(y.from, y.size);
+  }
+  constexpr regex_text written(const cnode &n) const noexcept {
+    return n.kind == pk::rx ? regexes[n.a]
+                            : regex_text{n.a, n.b, n.flags, 0, false, 0};
+  }
+
+  /// The terminal for a pattern in a rule. That is the last one that is defined
+  /// as the same pattern, or else a new one.
+  constexpr int terminal_for(int node) noexcept {
+    int found = none;
+    for (int i = 0; i < sym_count; ++i) {
+      const int pattern = syms[i].pattern;
+      if (syms[i].terminal && pattern >= 0 &&
+          (found == none || pattern > syms[found].pattern) &&
+          is_same_pattern(unwrapped(pattern), node)) {
+        found = i;
+      }
+    }
+    return found != none ? found : define(name_for(node), node);
+  }
+
+  constexpr int define(std::string_view name, int pattern) noexcept {
+    const int s = intern(name, true);
+    syms[s].defined = true;
+    syms[s].pattern = pattern;
+    syms[s].keyword = nodes[unwrapped(pattern)].kind == pk::str;
+    return s;
+  }
+
+  /// The name that lark gives to a pattern in a rule.
+  constexpr std::string_view name_for(int node) noexcept {
+    std::string_view name{};
+    if (nodes[node].kind == pk::str) {
+      const auto text = pool_view(nodes[node].a, nodes[node].b);
+      name = name_of_sign(text);
+      if (name.empty() && is_word(text)) {
+        name = upper(text);
+      }
+    }
+    if (!name.empty() && !is_taken(name)) {
+      return name;
+    }
+    const numbered_name other{"__ANON_", anon_count++};
+    return pool_view(pool_add(other.view()), static_cast<int>(other.size));
+  }
+
+  /// A word in upper case, in the pool.
+  constexpr std::string_view upper(std::string_view text) noexcept {
+    const int from = pool_add(text);
+    for (int i = from; i < pool_count; ++i) {
+      pool[i] =
+          is_lower(pool[i]) ? static_cast<char>(pool[i] - 'a' + 'A') : pool[i];
+    }
+    return pool_view(from, pool_count - from);
+  }
+
+  constexpr bool is_taken(std::string_view name) const noexcept {
+    for (int i = 0; i < sym_count; ++i) {
+      if (name_of(i) == name) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Adds the parts that one node stands for.
+  constexpr void lower(int node, int depth) noexcept {
+    if (!ok) {
+      return;
+    }
+    if (depth > lim::max_depth) {
+      fail("ctlark: rule body too deeply nested");
+      return;
+    }
+    const cnode &n = nodes[node];
+    switch (n.kind) {
+    case pk::seq:
+      for (int c = n.child; c >= 0; c = nodes[c].sib) {
+        lower(c, depth + 1);
+      }
+      return;
+    case pk::rref:
+      return add_part({n.a, false});
+    case pk::tref:
+      return add_part({n.a, name_of(n.a)[0] == '_'});
+    case pk::alt:
+      return lower_group(node, depth);
+    case pk::rep:
+      return n.b == none || (n.a == 0 && n.b == 1) ? lower_group(node, depth)
+                                                   : lower_repeat(node, depth);
+    default: // a text or a regex
+      return add_part({terminal_for(node), n.kind == pk::str});
+    }
+  }
+
+  /// A group is a rule of its own, whose children go to the rule around it.
+  constexpr void lower_group(int node, int depth) noexcept {
+    const bool is_loop = nodes[node].kind == pk::rep && nodes[node].b == none;
+    const bool can_be_empty = nodes[node].kind == pk::rep && nodes[node].a == 0;
+    const int rule = new_helper();
+    const int begin = part_count;
+    if (is_loop) {
+      add_part({rule, false}); // read it once more
+    }
+    for (int c = nodes[node].child; c >= 0; c = nodes[c].sib) {
+      lower(c, depth + 1);
+      add_prod(rule, begin);
+      if (is_loop && !can_be_empty) {
+        add_prod(rule, begin + 1);
+      }
+      part_count = begin;
+    }
+    if (can_be_empty) {
+      add_prod(rule, begin);
+    }
+    add_part({rule, false});
+  }
+
+  /// x~2..4 becomes x x y y, where y is an x that can be left out.
+  constexpr void lower_repeat(int node, int depth) noexcept {
+    const int low = nodes[node].a;
+    const int high = nodes[node].b;
+    const int begin = part_count;
+    lower(nodes[node].child, depth + 1);
+    const int end = part_count;
+    int maybe = 0;
+    if (high > low) {
+      maybe = new_helper();
+      add_prod(maybe, begin);
+      add_prod(maybe, end);
+    }
+    part_count = begin;
+    for (int copy = 0; copy < low && ok; ++copy) {
+      for (int i = begin; i < end; ++i) {
+        add_part(parts[i]);
+      }
+    }
+    for (int copy = low; copy < high && ok; ++copy) {
+      add_part({maybe, false});
+    }
+  }
+
+  // --- programs of the terminals
+
+  constexpr void make_programs() noexcept {
+    bool used[static_cast<std::size_t>(lim::syms)]{};
+    for (int i = 0; i < rhs_count; ++i) {
+      if (rhs_pool[i] >= 0) {
+        used[rhs_pool[i]] = true;
+      }
+    }
+    program_maker<grammar_tables> maker{*this};
+    for (int s = 0; s < sym_count && ok; ++s) {
+      if (!syms[s].terminal || !(used[s] || syms[s].ignored)) {
+        continue;
+      }
+      const cnode &all = nodes[unwrapped(syms[s].pattern)];
+      if (all.kind == pk::str) {
+        syms[s].lit_off = all.a;
+        syms[s].lit_len = all.b;
+      }
+      maker.make(s);
+      if (syms[s].ignored) {
+        ignored[ignored_count++] = s;
+      }
+    }
+  }
+
+  // --- checks
+
+  constexpr void validate() noexcept {
+    for (int i = 0; i < sym_count && ok; ++i) {
+      if (!syms[i].defined) {
+        fail(syms[i].terminal ? "ctlark: reference to an undefined terminal"
+                              : "ctlark: reference to an undefined rule",
+             name_of(i));
+      }
+    }
+  }
+
+  // --- the driver
+
+  constexpr void finish() noexcept {
+    if (!ok) {
+      return;
+    }
+    for (int i = 0; i < alt_count && ok; ++i) {
+      if (alts[i].alias_off >= 0 && syms[alts[i].sym].inlined) {
+        fail("ctlark: a rule with _ can't have an alias", name_of(alts[i].sym));
+      }
+      part_count = 0;
+      lower(alts[i].root, 0);
+      add_prod(alts[i].sym, 0, alts[i].alias_off, alts[i].alias_len);
+    }
+    validate();
+    make_programs();
+  }
+};
+
+// build the tables from the text of a grammar
+template <std::size_t N>
+constexpr auto compile_tables(std::string_view text) noexcept {
+  grammar_tables<N> g{};
+  reader<grammar_tables<N>> r{{text}, g};
+  if (r.read()) {
+    g.finish();
+  } else {
+    g.fail("ctlark: the grammar text is not valid Lark");
+    g.text_ok = false;
+    g.text_error_at = static_cast<std::size_t>(r.problem_at);
+    g.text_error = r.problem;
+  }
+  return g;
+}
+
+} // namespace ctlark::detail
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#endif
+
+// What becomes of a grammar and of a text that are template arguments. Each is
+// a constant, which the compiler makes once.
+
+namespace ctlark {
+
+/// The rule that a text has to match, as in lark.
+inline constexpr ctll::fixed_string default_start_rule = "start";
+
+namespace detail {
+
+/// The tables of a grammar.
+template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
+#if CTLL_CNTTP_COMPILER_CHECK
+  static constexpr auto text = grammar_text;
+#else
+  static constexpr auto &text = grammar_text;
+#endif
+
+  static constexpr auto make() noexcept {
+    const auto bytes = bytes_of<text>::made; // GCC 9 would copy it for each
+    return compile_tables<text.size()>(bytes.view());
+  }
+  static constexpr auto made = make();
+  static constexpr bool ok = made.ok;
+  static constexpr bool text_ok = made.text_ok;
+  /// Where the text stops being a grammar. 0 when it is one.
+  static constexpr std::size_t text_error_pos = made.text_error_at;
+
+  static constexpr auto tables = exact_tables<made>();
+  static constexpr grammar_view view = tables.view();
+};
+
+/// One try to parse, with the usual sizes of memory or with the largest.
+template <typename Grammar, const auto &In, int Start, bool IsUsual>
+struct attempt {
+  static constexpr parse_sizes sizes =
+      sizes_for(Grammar::view, In.size(), IsUsual);
+  static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
+};
+
+/// The first try that had enough memory, or else the last one.
+template <typename Grammar, const auto &In, int Start>
+using best_attempt =
+    attempt<Grammar, In, Start,
+            attempt<Grammar, In, Start, true>::made.failure.kind !=
+                perr::overflow>;
+
+/// The tree of a text, or the reason why it has none.
+template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
+          CTLARK_STRING_INPUT start>
+struct parse_def {
+  using def = grammar_def<grammar_text>;
+#if CTLL_CNTTP_COMPILER_CHECK
+  static constexpr auto in = input;
+  static constexpr auto start_name = start;
+#else
+  static constexpr auto &in = input;
+  static constexpr auto &start_name = start;
+#endif
+
+  static constexpr int start_sym =
+      def::view.find_rule(bytes_of<start_name>::view);
+
+  static constexpr auto make() noexcept {
+    if constexpr (!def::ok || start_sym < 0) {
+      return parse_result<1>{}; // ok = false
+    } else {
+      return exact_result<best_attempt<def, in, start_sym>::made>();
+    }
+  }
+  static constexpr auto result = make();
+};
+
+} // namespace detail
+
+} // namespace ctlark
+
+#endif
 #ifndef CTLL__TYPE_STACK__HPP
 #define CTLL__TYPE_STACK__HPP
 
@@ -6629,76 +6714,6 @@ template <typename T, typename... Ts> constexpr auto remove_item(T, list<Ts...>)
 // filtering and -> aliases.
 
 namespace ctlark {
-
-// the default start rule, like lark's
-inline constexpr ctll::fixed_string default_start_rule = "start";
-
-namespace detail {
-
-// one instantiation per grammar text
-template <CTLARK_STRING_INPUT grammar_text> struct grammar_def {
-#if CTLL_CNTTP_COMPILER_CHECK
-  static constexpr auto text = grammar_text;
-#else
-  static constexpr auto &text = grammar_text;
-#endif
-
-  static constexpr auto make() noexcept {
-    const auto bytes = bytes_of<text>::made; // GCC 9 would copy it for each
-    return compile_tables<text.size()>(bytes.view());
-  }
-  static constexpr auto made = make();
-  static constexpr bool ok = made.ok;
-  static constexpr bool text_ok = made.text_ok;
-  // where the text stops being a grammar (0 when it is one)
-  static constexpr std::size_t text_error_pos = made.text_error_at;
-
-  static constexpr auto tables = exact_tables<made>();
-  static constexpr grammar_view view = tables.view();
-};
-
-/// One try to parse, with the usual sizes of memory or with the largest.
-template <typename Grammar, const auto &In, int Start, bool IsUsual>
-struct attempt {
-  static constexpr parse_sizes sizes =
-      sizes_for(Grammar::view, In.size(), IsUsual);
-  static constexpr auto made = parse_within<Grammar, In, sizes>(Start);
-};
-
-/// The first try that had enough memory, or else the last one.
-template <typename Grammar, const auto &In, int Start>
-using best_attempt =
-    attempt<Grammar, In, Start,
-            attempt<Grammar, In, Start, true>::made.failure.kind !=
-                perr::overflow>;
-
-// one instantiation per (grammar, input, start): the flat parse
-template <CTLARK_STRING_INPUT grammar_text, CTLARK_STRING_INPUT input,
-          CTLARK_STRING_INPUT start>
-struct parse_def {
-  using def = grammar_def<grammar_text>;
-#if CTLL_CNTTP_COMPILER_CHECK
-  static constexpr auto in = input;
-  static constexpr auto start_name = start;
-#else
-  static constexpr auto &in = input;
-  static constexpr auto &start_name = start;
-#endif
-
-  static constexpr int start_sym =
-      def::view.find_rule(bytes_of<start_name>::view);
-
-  static constexpr auto make() noexcept {
-    if constexpr (!def::ok || start_sym < 0) {
-      return parse_result<1>{}; // ok = false
-    } else {
-      return exact_result<best_attempt<def, in, start_sym>::made>();
-    }
-  }
-  static constexpr auto result = make();
-};
-
-} // namespace detail
 
 // does the grammar text parse and lower to a usable grammar?
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar>
@@ -6838,14 +6853,13 @@ constexpr bool verbose_report() noexcept {
 }
 #endif
 
-// parse the input into a Tree/Token type; any failure is a compile
-// error with a static_assert naming the stage that failed and the
-// query to run for the details (define CTLARK_VERBOSE_ERRORS to also
-// get the kind, line and column embedded in the compiler's backtrace)
-CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
-                      CTLARK_STRING_INPUT start = default_start_rule>
-constexpr auto parse() noexcept {
-  using pd = detail::parse_def<grammar, input, start>;
+namespace detail {
+
+/// Lets a compiler stop with the reason when a text can't be parsed.
+template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+          CTLARK_STRING_INPUT start>
+constexpr void has_to_parse() noexcept {
+  using pd = parse_def<grammar, input, start>;
   static_assert(pd::def::text_ok,
                 "ctlark: the grammar text is not valid Lark - print "
                 "ctlark::grammar_error_info<grammar>() for the line and column "
@@ -6856,23 +6870,35 @@ constexpr auto parse() noexcept {
   static_assert(!pd::def::ok || pd::start_sym >= 0,
                 "ctlark: the start rule is not defined in the grammar");
   static_assert(
-      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::lex,
+      pd::start_sym < 0 || pd::result.failure.kind != perr::lex,
       "ctlark: lexical error - no expected terminal matches the input; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(
-      pd::start_sym < 0 || pd::result.failure.kind != detail::perr::parse,
+      pd::start_sym < 0 || pd::result.failure.kind != perr::parse,
       "ctlark: syntax error - the input does not match the grammar; print "
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
-  static_assert(pd::start_sym < 0 ||
-                    pd::result.failure.kind != detail::perr::overflow,
+  static_assert(pd::start_sym < 0 || pd::result.failure.kind != perr::overflow,
                 "ctlark: an internal pool overflowed - the input is too large "
                 "for the compiled "
                 "limits (see the README section on constexpr budgets)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif
+}
+
+} // namespace detail
+
+// parse the input into a Tree/Token type; any failure is a compile
+// error with a static_assert naming the stage that failed and the
+// query to run for the details (define CTLARK_VERBOSE_ERRORS to also
+// get the kind, line and column embedded in the compiler's backtrace)
+CTLL_EXPORT template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT input,
+                      CTLARK_STRING_INPUT start = default_start_rule>
+constexpr auto parse() noexcept {
+  using pd = detail::parse_def<grammar, input, start>;
+  detail::has_to_parse<grammar, input, start>();
   if constexpr (pd::result.ok) {
     return typename detail::lift_node<pd::def::tables, pd::in, pd::result,
                                       pd::result.root()>::type{};
@@ -6902,7 +6928,7 @@ CTLL_EXPORT template <CTLARK_STRING_INPUT grammar_text> struct lark {
 
 } // namespace ctlark
 
-// the debugging toolbox builds on grammar_def/parse_def above
+// This builds on what is above.
 #ifndef CTLARK__DEBUG__HPP
 #define CTLARK__DEBUG__HPP
 
