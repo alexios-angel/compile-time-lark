@@ -10317,9 +10317,9 @@ inline constexpr int wrap_bits = 12;
 inline constexpr int wrap_mask = (1 << wrap_bits) - 1;
 
 /// What the lexer does with a class of characters. Below 2^24, it is the next
-/// row: 0 for no match, and the one after it for having to look closer. Above
-/// that are these:
+/// row, or 0 for no match. Besides, there are these:
 enum lexer_cell : std::uint32_t {
+  cell_wide = 1, ///< the character is beyond ASCII, so somebody has to read it
   cell_row = 0xFFFFFF,
   cell_run = 0x1000000,     ///< times 1 + the number of a run that begins there
   cell_runs = 0x3F000000,   ///< all bits of that number
@@ -10429,10 +10429,8 @@ struct dfa_room {
 inline constexpr int most_counted = 64;
 
 struct lexer_maker : dfa_room {
-  /// States that are always there: nothing matches any more, and a character
-  /// beyond ASCII has to be read before anybody knows.
+  /// The first state is always there: nothing matches any more.
   static constexpr int dead = 0;
-  static constexpr int look_closer = 1;
 
   const grammar_view &g;
   const int *symbol_of; ///< the symbol of each terminal for the parser, or 0
@@ -10454,10 +10452,8 @@ struct lexer_maker : dfa_room {
   constexpr void begin() noexcept {
     classes.make();
     width = automaton_view::first_class + classes.count;
-    for (int i = 0; i < 2; ++i) {
-      states.add(-i);
-      states.finish();
-    }
+    states.add(0);
+    states.finish();
     for (int i = 0; i < g.sym_count && !overflow; ++i) {
       if (g.syms[i].terminal && g.syms[i].program >= 0) {
         first_list[i] = is_regular(g.syms[i].program) ? make_ways(i) : none;
@@ -10488,7 +10484,7 @@ struct lexer_maker : dfa_room {
 
   /// Makes all states that follow from those that are there.
   constexpr void go_on() noexcept {
-    for (int i = look_closer + 1; i < states.count && !overflow; ++i) {
+    for (int i = dead + 1; i < states.count && !overflow; ++i) {
       go_on_from(i);
     }
     for (int i = 0; i < edge_count && !overflow; ++i) {
@@ -10854,7 +10850,7 @@ private:
     }
     if (has_wide(edge.with)) {
       // What comes first of such a character is one byte of it.
-      columns[0] = static_cast<std::uint32_t>(look_closer * width);
+      columns[0] = cell_wide;
     }
   }
   constexpr std::uint32_t match_number(int terminal) const noexcept {
@@ -12274,10 +12270,11 @@ template <typename Grammar, int Start> const automaton_view *find_tables() {
 // have come there.
 //
 // All that it needs for a token is in the variables of one function, and nobody
-// else has a pointer to them. That lets the compiler keep them in registers. So
+// else has a pointer to them. That lets the compiler keep them in registers. A
+// processor has few of those, so there are no more variables than needed, and
 // what is rarely needed stands in functions of their own, which get copies.
 
-#if defined(__GNUC__)
+#ifdef __GNUC__
 #define CTPARSING_RARE __attribute__((noinline, cold))
 #elif defined(_MSC_VER)
 #define CTPARSING_RARE __declspec(noinline)
@@ -12287,11 +12284,24 @@ template <typename Grammar, int Start> const automaton_view *find_tables() {
 
 namespace ctparsing::detail {
 
+/// Gives a value that a compiler knows nothing about, and only where the
+/// program comes by. In one way of a branch, that keeps the branch from
+/// becoming a calculation. A processor guesses a branch and goes on at once,
+/// but for a calculation it waits until all that goes into it is there. In a
+/// loop where each step needs the last one, the waiting takes longer than the
+/// work.
+template <typename T> CTLL_FORCE_INLINE inline T guess(T value) noexcept {
+#ifdef __GNUC__
+  __asm__ volatile("" : "+r"(value));
+#endif
+  return value;
+}
+
 /// A symbol on the stack.
 struct stacked {
-  int row;   ///< the state of the parser behind it
-  int begin; ///< where it begins in the text
-  int first; ///< the first node that it leaves
+  int row;            ///< the state of the parser behind it
+  int begin;          ///< where it begins in the text
+  stored_node *first; ///< the first node that it leaves
 };
 
 /// How many elements of each kind.
@@ -12301,7 +12311,7 @@ struct stack_counts {
   int nodes;
 };
 
-/// The memory of the fast parser.
+/// The memory of the fast parser. The stack has room for one symbol at least.
 struct stack_room {
   stacked *stack;
   stored_node *kids; ///< the nodes that don't have a parent yet
@@ -12339,18 +12349,21 @@ struct token_finder {
     begin = here;
     std::uint32_t row = static_cast<std::uint32_t>(first_row);
     while (here != end) {
-      const std::uint32_t cell = take_one(row);
-      if (cell == 0) {
+      step one{1,
+               a.lexer[row + a.column_of[static_cast<unsigned char>(*here)]]};
+      if (one.cell <= cell_wide) {
+        one = one.cell == 0 ? one : take_wide(*tables, *g, row, here, end);
+      }
+      if (one.cell == 0) {
         break;
       }
-      row = cell & cell_row;
-      if (cell < cell_run) {
-        continue;
-      }
-      if (cell >= cell_last) {
+      here += one.size;
+      row = one.cell & cell_row;
+      if (one.cell >= cell_last) {
         return static_cast<int>(row);
       }
-      if (!is_constant_evaluated() && take_run(cell)) {
+      if (one.cell >= cell_run && !is_constant_evaluated() &&
+          take_run(one.cell)) {
         break;
       }
     }
@@ -12359,9 +12372,9 @@ struct token_finder {
   }
 
 private:
-  /// A character beyond ASCII.
-  struct wide_step {
-    int size; ///< 0 if nothing fits
+  /// A character, and what the table says about it.
+  struct step {
+    int size;
     std::uint32_t cell;
   };
   struct shorter_match {
@@ -12369,37 +12382,30 @@ private:
     const char *end;
   };
 
-  CTLL_FORCE_INLINE constexpr std::uint32_t
-  column_of(char letter) const noexcept {
-    return a.column_of[static_cast<unsigned char>(letter)];
-  }
-
-  /// Goes over a character, and gives what the table says about it. If nothing
-  /// fits, that is 0, and this stays where it is.
-  CTLL_FORCE_INLINE constexpr std::uint32_t
-  take_one(std::uint32_t row) noexcept {
-    const std::uint32_t cell = a.lexer[row + column_of(*here)];
-    if (cell > static_cast<std::uint32_t>(a.lexer_width)) {
-      ++here;
-      return cell;
-    }
-    if (cell == 0) {
-      return 0;
-    }
-    const wide_step step = take_wide(*tables, *g, row, here, end);
-    here += step.size;
-    return step.cell;
-  }
-
   /// Goes over the run that begins here. Says whether the match ends with it.
   CTLL_FORCE_INLINE bool take_run(std::uint32_t cell) noexcept {
     const run_end stop =
-        go_over(a.runs[(cell & cell_runs) / cell_run - 1], here, end);
+        go_over(*find_run((cell & cell_runs) / cell_run), here, end);
     here = stop.here;
     return stop.is_known && (cell & cell_closed) != 0;
   }
+  CTLL_FORCE_INLINE const byte_run *find_run(std::uint32_t number) noexcept {
+    switch (number) {
+    case 1:
+      return guess(a.runs);
+    case 2:
+      return guess(a.runs + 1);
+    case 3:
+      return guess(a.runs + 2);
+    case 4:
+      return guess(a.runs + 3);
+    default:
+      return a.runs + (number - 1);
+    }
+  }
 
-  CTPARSING_RARE static constexpr wide_step
+  /// Looks at a character beyond ASCII.
+  CTPARSING_RARE static constexpr step
   take_wide(const automaton_view &a, const grammar_view &g, std::uint32_t row,
             const char *here, const char *end) noexcept {
     const std::string_view rest{here, static_cast<std::size_t>(end - here)};
@@ -12408,7 +12414,7 @@ private:
         a.lexer[row +
                 static_cast<std::uint32_t>(automaton_view::first_class +
                                            a.wide->class_of(g, one.code))];
-    return {cell == 0 ? 0 : one.size, cell};
+    return {one.size, cell};
   }
 
   /// Something has begun to match and then did not. This goes the same way
@@ -12419,13 +12425,13 @@ private:
     shorter_match last{0, begin};
     std::uint32_t row = static_cast<std::uint32_t>(first_row);
     for (const char *here = begin; here != stop;) {
-      wide_step step{
-          1, a.lexer[row + a.column_of[static_cast<unsigned char>(*here)]]};
-      if (step.cell == static_cast<std::uint32_t>(a.lexer_width)) {
-        step = take_wide(a, g, row, here, stop);
+      step one{1,
+               a.lexer[row + a.column_of[static_cast<unsigned char>(*here)]]};
+      if (one.cell == cell_wide) {
+        one = take_wide(a, g, row, here, stop);
       }
-      here += step.size;
-      row = step.cell & cell_row;
+      here += one.size;
+      row = one.cell & cell_row;
       if (a.lexer[row] != 0) {
         last = {static_cast<int>(a.lexer[row]), here};
       }
@@ -12443,33 +12449,39 @@ private:
 template <typename Room> struct shift_reduce : token_finder {
   Room *room;
   stack_room memory;
-  stack_counts used{0, 0, 0};
-  int row = 0;        ///< the state of the parser
-  int then = 0;       ///< what comes next, as in parser_cell
-  int last_end = 0;   ///< where the last token ends that has been read
-  int next_begin = 0; ///< and where the next one begins
+  stacked *last;         ///< where the last symbol can be
+  stored_node *kids_end; ///< behind the last place for one of them
+  stacked *top;          ///< the last symbol
+  stored_node *kid;      ///< behind the last node that has no parent yet
+  int node_count = 0;
+  int row = 0;      ///< the state of the parser
+  int then = 0;     ///< what comes next, as in parser_cell
+  int last_end = 0; ///< where the last token ends that has been read
   int last_production = 0;
   bool gave_up = false; ///< because there is no more memory
 
   constexpr shift_reduce(const automaton_view &automaton,
                          const grammar_view &grammar, std::string_view of,
                          Room &with) noexcept
-      : token_finder{automaton, grammar, of}, room{&with}, memory{with} {}
+      : token_finder{automaton, grammar, of}, room{&with}, memory{with},
+        last{with.stack + with.most.stacked - 1},
+        kids_end{with.kids + with.most.kids}, top{with.stack}, kid{with.kids} {}
 
   /// Reads the text and makes its tree. Gives false if it can't.
   CTLL_FORCE_INLINE constexpr bool run() {
     int symbol = 0; ///< of a token that has been found, but not read yet
-    push({0, 0, 0});
+    *top = {0, 0, kid};
     then = a.parser[0].then >> wrap_bits;
-    while (!gave_up) {
+    while (then >= 0 || reduce(~then)) {
       if (then < 0) {
-        reduce(~then);
         continue;
       }
       symbol = symbol != 0 ? symbol : find_token();
       const parser_cell cell = a.parser[row + symbol];
+      if (cell.to > 0 && !shift(symbol, cell)) {
+        return false;
+      }
       if (cell.to > 0) {
-        shift(symbol, cell);
         symbol = 0;
       } else if (cell.to < ~0) {
         then = cell.to;
@@ -12481,163 +12493,180 @@ template <typename Room> struct shift_reduce : token_finder {
   }
 
 private:
+  CTLL_FORCE_INLINE constexpr int place_of(const char *where) const noexcept {
+    return static_cast<int>(where - text);
+  }
+
   /// Finds the next token that the parser can use, and gives its symbol. At the
   /// end of the text, that is the end. Gives 0 if nothing fits.
   CTLL_FORCE_INLINE constexpr int find_token() noexcept {
     int found = 0;
     do {
       if (here == end) {
-        next_begin = static_cast<int>(here - text);
+        begin = here;
         return a.end_of_text;
       }
       found = match(then);
     } while (found % 2 != 0 && a.parser[row + found / 2].to == 0);
-    next_begin = static_cast<int>(begin - text);
     return found / 2;
   }
 
-  CTLL_FORCE_INLINE constexpr void get_room(stack_counts more) {
+  /// Gets more memory. Gives false if there isn't any.
+  CTLL_FORCE_INLINE constexpr bool get_room(stack_counts more) {
+    const stack_counts used{static_cast<int>(top - memory.stack) + 1,
+                            static_cast<int>(kid - memory.kids), node_count};
     memory = room->grow(used, more);
-    gave_up = memory.most.stacked - used.stacked < more.stacked ||
-              memory.most.kids - used.kids < more.kids ||
-              memory.most.nodes - used.nodes < more.nodes;
-  }
-
-  CTLL_FORCE_INLINE constexpr void push(const stacked &one) {
-    if (used.stacked == memory.most.stacked) {
-      get_room({1, 0, 0});
-      if (gave_up) {
-        return;
-      }
-    }
-    memory.stack[used.stacked++] = one;
+    last = memory.stack + memory.most.stacked - 1;
+    kids_end = memory.kids + memory.most.kids;
+    top = memory.stack + used.stacked - 1;
+    kid = memory.kids + used.kids;
+    gave_up = last - top < more.stacked || kids_end - kid < more.kids ||
+              memory.most.nodes - node_count < more.nodes;
+    return !gave_up;
   }
 
   /// Reads a token. A rule that has nothing else makes its tree at once.
-  CTLL_FORCE_INLINE constexpr void shift(int symbol, parser_cell cell) {
+  CTLL_FORCE_INLINE constexpr bool shift(int symbol, parser_cell cell) {
+    if ((top == last || kid == kids_end ||
+         memory.most.nodes - node_count < 2) &&
+        !get_room({1, 1, 2})) {
+      return false;
+    }
+    const int from = place_of(begin);
+    const int kept = cell.to % 2;
+    const int wrap = cell.then & wrap_mask;
     row = cell.to >> 1;
     then = cell.then >> wrap_bits;
-    push({row, next_begin, used.kids});
-    last_end = static_cast<int>(here - text);
-    if (cell.to % 2 != 0) {
-      add_kid({a.terminals[symbol], next_begin, last_end, 0, 0, none});
+    last_end = place_of(here);
+    *++top = {row, from, kid};
+    if (wrap != 0) {
+      if (kept != 0) {
+        memory.nodes[node_count] = token(symbol, from);
+      }
+      *kid++ = {~a.reductions[wrap].production,
+                from,
+                last_end,
+                node_count,
+                kept,
+                none};
+      node_count += kept;
+    } else if (kept != 0) {
+      *kid++ = token(symbol, from);
     }
-    if ((cell.then & wrap_mask) != 0) {
-      last_production = a.reductions[cell.then & wrap_mask].production;
-      add_tree(next_begin, used.kids - cell.to % 2);
-    }
+    return true;
+  }
+  CTLL_FORCE_INLINE constexpr stored_node token(int symbol,
+                                                int from) const noexcept {
+    return {a.terminals[symbol], from, last_end, 0, 0, none};
   }
 
   /// A rule takes the place of its symbols.
-  CTLL_FORCE_INLINE constexpr void reduce(int number) {
+  CTLL_FORCE_INLINE constexpr bool reduce(int number) {
     const reduction one = a.reductions[number];
     if (one.length == 0) {
-      push({0, next_begin, used.kids});
+      if (top == last && !get_room({1, 0, 0})) {
+        return false;
+      }
+      *++top = {0, place_of(begin), kid};
     } else {
-      used.stacked -= one.length - 1;
+      take_symbols(one.length - 1);
     }
-    if (one.gap_count != 0) {
-      fill_gaps(a.first_gap[number], one);
+    if (one.gap_count != 0 && !fill_gaps(a.first_gap[number], one)) {
+      return false;
     }
-    if (gave_up) {
-      return;
-    }
-    stacked &self = memory.stack[used.stacked - 1];
     last_production = one.production;
-    if (one.what == leaves::tree ||
-        (one.what == leaves::one && used.kids - self.first != 1)) {
-      add_tree(self.begin, self.first);
+    if ((one.what == leaves::tree ||
+         (one.what == leaves::one && kid - top->first != 1)) &&
+        !add_tree()) {
+      return false;
     }
-    const parser_cell cell =
-        a.parser[memory.stack[used.stacked - 2].row + one.rule];
+    const parser_cell cell = a.parser[(top - 1)->row + one.rule];
     row = cell.to >> 1;
     then = cell.then >> wrap_bits;
-    self.row = row;
+    top->row = row;
+    return true;
+  }
+
+  /// Takes symbols from the stack. Most rules are short.
+  CTLL_FORCE_INLINE constexpr void take_symbols(int count) noexcept {
+    if (is_constant_evaluated() || count > 2) {
+      top -= count;
+    } else if (count == 2) {
+      top = guess(top - 2);
+    } else if (count == 1) {
+      top = guess(top - 1);
+    }
   }
 
   // The tree
 
-  CTLL_FORCE_INLINE constexpr void add_kid(const stored_node &kid) {
-    if (used.kids == memory.most.kids) {
-      get_room({0, 1, 0});
-      if (gave_up) {
-        return;
-      }
-    }
-    memory.kids[used.kids++] = kid;
-  }
-
-  /// The nodes from `first` on become the children of a tree from the last
+  /// The nodes of the last symbol become the children of a tree from the last
   /// production.
-  CTLL_FORCE_INLINE constexpr void add_tree(int from, int first) {
-    const int count = used.kids - first;
-    const int first_node = used.nodes;
+  CTLL_FORCE_INLINE constexpr bool add_tree() {
+    const auto count = static_cast<int>(kid - top->first);
     // One more is for the root.
-    if (memory.most.nodes - used.nodes <= count) {
-      get_room({0, 0, count + 1});
-      if (gave_up) {
-        return;
-      }
+    if ((memory.most.nodes - node_count <= count || kid == kids_end) &&
+        !get_room({0, 1, count + 1})) {
+      return false;
     }
-    for (int i = first; i < used.kids; ++i) {
-      place(memory.kids[i]);
+    const int first_node = node_count;
+    for (const stored_node *one = top->first; one != kid; ++one) {
+      place(*one);
     }
-    used.kids = first;
-    add_kid({~last_production, from, from < last_end ? last_end : from,
-             first_node, count, none});
+    const int from = top->begin;
+    kid = top->first;
+    *kid++ = {~last_production, from,  from < last_end ? last_end : from,
+              first_node,       count, none};
+    return true;
   }
 
   /// Gives a node its place, which is what its children need to know.
-  CTLL_FORCE_INLINE constexpr void place(const stored_node &kid) noexcept {
-    for (int i = 0; i < kid.count; ++i) {
-      memory.nodes[kid.first + i].parent = used.nodes;
+  CTLL_FORCE_INLINE constexpr void place(const stored_node &one) noexcept {
+    for (int i = 0; i < one.count; ++i) {
+      memory.nodes[one.first + i].parent = node_count;
     }
-    memory.nodes[used.nodes++] = kid;
+    memory.nodes[node_count++] = one;
   }
 
   /// Puts a None wherever an optional part isn't there, and takes out the
   /// tokens that only other productions want.
-  CTLL_FORCE_INLINE constexpr void fill_gaps(int first_gap,
+  CTLL_FORCE_INLINE constexpr bool fill_gaps(int first_gap,
                                              const reduction &one) {
-    for (int i = one.gap_count - 1; i >= 0 && !gave_up; --i) {
+    for (int i = one.gap_count - 1; i >= 0; --i) {
       const lr_gap gap = a.gaps[first_gap + i];
-      const stacked next = gap.at == one.length
-                               ? stacked{0, next_begin, used.kids}
-                               : memory.stack[used.stacked - 1 + gap.at];
-      if (memory.most.kids - used.kids < gap.nones) {
-        get_room({0, gap.nones, 0});
+      if (kids_end - kid < gap.nones && !get_room({0, gap.nones, 0})) {
+        return false;
       }
-      if (!gave_up) {
-        fill_gap(memory.kids, used.kids, next, gap.nones);
-        used.kids += gap.nones;
-      }
+      const stacked next =
+          gap.at == one.length ? stacked{0, place_of(begin), kid} : top[gap.at];
+      fill_gap(next, kid, gap.nones);
+      kid += gap.nones;
     }
+    return true;
   }
   /// Puts some None in front of the nodes that a symbol leaves. If that is less
   /// than none, it takes the token out.
   CTPARSING_RARE static constexpr void
-  fill_gap(stored_node *kids, int count, stacked symbol, int nones) noexcept {
-    for (int i = symbol.first + 1; nones < 0 && i < count; ++i) {
-      kids[i - 1] = kids[i];
+  fill_gap(stacked symbol, stored_node *kid, int nones) noexcept {
+    for (stored_node *to = symbol.first; nones < 0 && to + 1 != kid; ++to) {
+      *to = *(to + 1);
     }
-    for (int i = count - 1; nones > 0 && i >= symbol.first; --i) {
-      kids[i + nones] = kids[i];
+    for (stored_node *from = kid; nones > 0 && from != symbol.first;) {
+      --from;
+      *(from + nones) = *from;
     }
     for (int i = 0; i < nones; ++i) {
-      kids[symbol.first + i] = {no_part, symbol.begin, symbol.begin, 0,
-                                0,       none};
+      symbol.first[i] = {no_part, symbol.begin, symbol.begin, 0, 0, none};
     }
   }
 
   /// A start rule that left its children, or none at all, is a tree as well.
   CTLL_FORCE_INLINE constexpr bool finish() {
-    if (used.kids != 1) {
-      add_tree(memory.stack[1].begin, 0);
+    if (kid - top->first != 1 && !add_tree()) {
+      return false;
     }
-    if (!gave_up) {
-      place(memory.kids[0]);
-    }
-    return !gave_up;
+    place(memory.kids[0]);
+    return true;
   }
 };
 
@@ -12648,7 +12677,7 @@ constexpr int read_fast(const automaton_view &a, const grammar_view &g,
                         std::string_view text, Room &room) {
   shift_reduce<Room> parser{a, g, text, room};
   const bool is_right = parser.run();
-  return is_right ? parser.used.nodes : parser.gave_up ? none : 0;
+  return is_right ? parser.node_count : parser.gave_up ? none : 0;
 }
 
 } // namespace ctparsing::detail
@@ -12692,29 +12721,36 @@ struct growing_room : stack_room {
   growing_room(const growing_room &) = delete;
   growing_room &operator=(const growing_room &) = delete;
 
-  stack_room grow(stack_counts used, stack_counts more) {
+  CTPARSING_RARE stack_room grow(stack_counts used, stack_counts more) {
     make_room(more_stacked, stack, most.stacked, used.stacked, more.stacked);
-    make_room(more_kids, kids, most.kids, used.kids, more.kids);
     make_room(tree, nodes, most.nodes, used.nodes, more.nodes);
+    const stored_node *const before = kids;
+    const heap_array<stored_node> old =
+        make_room(more_kids, kids, most.kids, used.kids, more.kids);
+    for (int i = 0; kids != before && i < used.stacked; ++i) {
+      stack[i].first = kids + (stack[i].first - before);
+    }
     return *this;
   }
 
 private:
   /// Makes an array twice as long as it has to be, if it is too short and ints
-  /// can still count its elements.
+  /// can still count its elements. Gives the array that was there before.
   template <typename T>
-  static void make_room(heap_array<T> &longer, T *&all, int &size, int used,
-                        int more) {
+  static heap_array<T> make_room(heap_array<T> &longer, T *&all, int &size,
+                                 int used, int more) {
     const std::size_t wanted =
         2 * (static_cast<std::size_t>(used) + static_cast<std::size_t>(more));
     if (size - used >= more || wanted > most_ints) {
-      return;
+      return {};
     }
     heap_array<T> made(wanted);
     made.copy(all, static_cast<std::size_t>(used));
-    longer = static_cast<heap_array<T> &&>(made);
-    all = longer.data();
+    all = made.data();
     size = static_cast<int>(wanted);
+    heap_array<T> old = static_cast<heap_array<T> &&>(longer);
+    longer = static_cast<heap_array<T> &&>(made);
+    return old;
   }
 };
 

@@ -48,9 +48,9 @@ inline constexpr int wrap_bits = 12;
 inline constexpr int wrap_mask = (1 << wrap_bits) - 1;
 
 /// What the lexer does with a class of characters. Below 2^24, it is the next
-/// row: 0 for no match, and the one after it for having to look closer. Above
-/// that are these:
+/// row, or 0 for no match. Besides, there are these:
 enum lexer_cell : std::uint32_t {
+  cell_wide = 1, ///< the character is beyond ASCII, so somebody has to read it
   cell_row = 0xFFFFFF,
   cell_run = 0x1000000,     ///< times 1 + the number of a run that begins there
   cell_runs = 0x3F000000,   ///< all bits of that number

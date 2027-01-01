@@ -77,10 +77,8 @@ struct dfa_room {
 inline constexpr int most_counted = 64;
 
 struct lexer_maker : dfa_room {
-  /// States that are always there: nothing matches any more, and a character
-  /// beyond ASCII has to be read before anybody knows.
+  /// The first state is always there: nothing matches any more.
   static constexpr int dead = 0;
-  static constexpr int look_closer = 1;
 
   const grammar_view &g;
   const int *symbol_of; ///< the symbol of each terminal for the parser, or 0
@@ -102,10 +100,8 @@ struct lexer_maker : dfa_room {
   constexpr void begin() noexcept {
     classes.make();
     width = automaton_view::first_class + classes.count;
-    for (int i = 0; i < 2; ++i) {
-      states.add(-i);
-      states.finish();
-    }
+    states.add(0);
+    states.finish();
     for (int i = 0; i < g.sym_count && !overflow; ++i) {
       if (g.syms[i].terminal && g.syms[i].program >= 0) {
         first_list[i] = is_regular(g.syms[i].program) ? make_ways(i) : none;
@@ -136,7 +132,7 @@ struct lexer_maker : dfa_room {
 
   /// Makes all states that follow from those that are there.
   constexpr void go_on() noexcept {
-    for (int i = look_closer + 1; i < states.count && !overflow; ++i) {
+    for (int i = dead + 1; i < states.count && !overflow; ++i) {
       go_on_from(i);
     }
     for (int i = 0; i < edge_count && !overflow; ++i) {
@@ -502,7 +498,7 @@ private:
     }
     if (has_wide(edge.with)) {
       // What comes first of such a character is one byte of it.
-      columns[0] = static_cast<std::uint32_t>(look_closer * width);
+      columns[0] = cell_wide;
     }
   }
   constexpr std::uint32_t match_number(int terminal) const noexcept {

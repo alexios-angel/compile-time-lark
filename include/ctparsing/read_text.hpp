@@ -45,29 +45,36 @@ struct growing_room : stack_room {
   growing_room(const growing_room &) = delete;
   growing_room &operator=(const growing_room &) = delete;
 
-  stack_room grow(stack_counts used, stack_counts more) {
+  CTPARSING_RARE stack_room grow(stack_counts used, stack_counts more) {
     make_room(more_stacked, stack, most.stacked, used.stacked, more.stacked);
-    make_room(more_kids, kids, most.kids, used.kids, more.kids);
     make_room(tree, nodes, most.nodes, used.nodes, more.nodes);
+    const stored_node *const before = kids;
+    const heap_array<stored_node> old =
+        make_room(more_kids, kids, most.kids, used.kids, more.kids);
+    for (int i = 0; kids != before && i < used.stacked; ++i) {
+      stack[i].first = kids + (stack[i].first - before);
+    }
     return *this;
   }
 
 private:
   /// Makes an array twice as long as it has to be, if it is too short and ints
-  /// can still count its elements.
+  /// can still count its elements. Gives the array that was there before.
   template <typename T>
-  static void make_room(heap_array<T> &longer, T *&all, int &size, int used,
-                        int more) {
+  static heap_array<T> make_room(heap_array<T> &longer, T *&all, int &size,
+                                 int used, int more) {
     const std::size_t wanted =
         2 * (static_cast<std::size_t>(used) + static_cast<std::size_t>(more));
     if (size - used >= more || wanted > most_ints) {
-      return;
+      return {};
     }
     heap_array<T> made(wanted);
     made.copy(all, static_cast<std::size_t>(used));
-    longer = static_cast<heap_array<T> &&>(made);
-    all = longer.data();
+    all = made.data();
     size = static_cast<int>(wanted);
+    heap_array<T> old = static_cast<heap_array<T> &&>(longer);
+    longer = static_cast<heap_array<T> &&>(made);
+    return old;
   }
 };
 
