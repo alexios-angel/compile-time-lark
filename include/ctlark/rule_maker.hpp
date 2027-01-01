@@ -12,7 +12,8 @@
 //
 // A production is a row of symbols. Everything else that a rule can have, such
 // as groups, choices and repetitions, becomes a rule of its own, whose children
-// go to the rule around it.
+// go to the rule around it. A template is no rule yet. Each use of it with
+// other arguments makes one, which has its name.
 
 namespace ctlark::detail {
 
@@ -23,13 +24,24 @@ struct cpart {
   bool dropped;
 };
 
+/// A rule that a template made.
+struct cinstance {
+  int sym;
+  int of;        ///< the symbol of the template
+  int arguments; ///< a row of names, one for each parameter
+};
+
 /// Tables is grammar_tables in compile.hpp.
 template <typename Tables> struct rule_maker {
   using lim = typename Tables::lim;
 
   Tables &g;
   int current_rule = 0; ///< whose productions are being made
+  int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
+
+  cinstance instances[static_cast<std::size_t>(lim::instances)]{};
+  int instance_count = 0;
 
   // The symbols of these productions. Those of a group come after those of the
   // rule around it. They are members, because Visual Studio takes a reference
@@ -42,22 +54,116 @@ template <typename Tables> struct rule_maker {
   int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   constexpr void make() noexcept {
-    for (int i = 0; i < g.alt_count && g.ok; ++i) {
-      if (g.alts[i].alias_off >= 0 && g.syms[g.alts[i].sym].inlined) {
-        g.fail("ctlark: a rule with _ can't have an alias",
-               g.name_of(g.alts[i].sym));
+    for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
+      if (!g.syms[g.alts[i].sym].is_template()) {
+        make_rule(g.alts[i].sym, i);
       }
-      if (i == 0 || g.alts[i].sym != current_rule) {
-        name_patterns(i);
-      }
-      part_count = 0;
-      current_rule = g.alts[i].sym;
-      lower(g.alts[i].root, 0);
-      add_prod(g.alts[i].sym, 0, g.alts[i].alias_off, g.alts[i].alias_len);
+    }
+    // While it reads them, they become more.
+    for (int i = 0; i < instance_count && g.ok; ++i) {
+      arguments = instances[i].arguments;
+      const int pattern = g.syms[instances[i].of].pattern;
+      make_rule(instances[i].sym, g.templates[pattern].first_alt);
     }
   }
 
 private:
+  /// The place behind the alternatives of a rule, of which one is at `i`.
+  constexpr int end_of_rule(int i) const noexcept {
+    const int rule = g.alts[i].sym;
+    while (i < g.alt_count && g.alts[i].sym == rule) {
+      ++i;
+    }
+    return i;
+  }
+
+  constexpr void make_rule(int rule, int first) noexcept {
+    current_rule = rule;
+    const int end = end_of_rule(first);
+    name_patterns(first, end);
+    for (int i = first; i < end && g.ok; ++i) {
+      if (g.alts[i].alias_off >= 0 && g.syms[rule].inlined) {
+        g.fail("ctlark: a rule with _ can't have an alias", g.name_of(rule));
+      }
+      part_count = 0;
+      lower(g.alts[i].root, 0);
+      add_prod(rule, 0, g.alts[i].alias_off, g.alts[i].alias_len);
+    }
+  }
+
+  // Templates
+
+  /// What the rule that is being made got for a parameter.
+  constexpr int argument(int number) const noexcept {
+    int node = g.nodes[arguments].child;
+    for (; number > 0; --number) {
+      node = g.nodes[node].sib;
+    }
+    return node;
+  }
+  /// The rule for a use of a template. lark tells two uses apart by the names
+  /// of their arguments. So of "a" and A, which are the same terminal, the one
+  /// that comes first says whether its tokens stay in the tree.
+  constexpr int rule_of(int use) noexcept {
+    const int param = g.nodes[use].b;
+    const int of = param == none ? g.nodes[use].a : g.nodes[argument(param)].a;
+    if (param != none) {
+      g.check_arguments(of, use);
+    }
+    for (int i = 0; i < instance_count && g.ok; ++i) {
+      if (instances[i].of == of && has_arguments(instances[i].arguments, use)) {
+        return instances[i].sym;
+      }
+    }
+    return add_instance(of, use);
+  }
+
+  constexpr bool has_arguments(int row, int use) noexcept {
+    int other = g.nodes[use].child;
+    for (int c = g.nodes[row].child; c >= 0; c = g.nodes[c].sib) {
+      if (g.nodes[c].a != named(other).a) {
+        return false;
+      }
+      other = g.nodes[other].sib;
+    }
+    return true;
+  }
+
+  /// An argument as the name of a rule or of a terminal.
+  constexpr cnode named(int node) noexcept {
+    cnode n = g.nodes[node];
+    if (n.kind == pk::param) {
+      return g.nodes[argument(n.a)];
+    }
+    if (n.kind == pk::use) {
+      n.a = rule_of(node);
+      n.kind = pk::rref;
+    }
+    return n;
+  }
+
+  constexpr int add_instance(int of, int use) noexcept {
+    const int row = g.add(pk::seq);
+    int last = none;
+    for (int c = g.nodes[use].child; c >= 0; c = g.nodes[c].sib) {
+      const cnode n = named(c);
+      last = g.link(row, last, g.add(n.kind, n.a, 0, n.flags));
+    }
+    if (g.sym_count >= lim::syms || instance_count >= lim::instances) {
+      g.fail("ctlark: grammar too large (uses of templates)");
+    }
+    if (!g.ok) {
+      return 0;
+    }
+    const int rule = g.sym_count++;
+    g.syms[rule] = g.syms[of];
+    g.syms[rule].pattern = none;
+    instances[instance_count++] = {rule, of, row};
+    return rule;
+  }
+
+  // Productions
+
   constexpr void add_part(cpart one) noexcept {
     if (part_count >= lim::parts) {
       g.fail("ctlark: rule alternative too long");
@@ -97,16 +203,12 @@ private:
     return s;
   }
 
-  /// Puts the names of terminals into the place of all texts and regexes in a
-  /// rule, whose alternatives begin with `first`. lark gives numbers to those
-  /// without a name from the innermost ones to the outermost ones, and there
-  /// from the left to the right. So this lists them from the outside to the
-  /// inside and from the right to the left, and then goes back.
-  constexpr void name_patterns(int first) noexcept {
-    int end = first;
-    while (end < g.alt_count && g.alts[end].sym == g.alts[first].sym) {
-      ++end;
-    }
+  /// Puts the names of terminals into the place of all texts and regexes in
+  /// some alternatives, and makes the rules of their templates. lark gives
+  /// numbers to those without a name from the innermost ones to the outermost
+  /// ones, and there from the left to the right. So this lists them from the
+  /// outside to the inside and from the right to the left, and then goes back.
+  constexpr void name_patterns(int first, int end) noexcept {
     part_count = 0;
     for (int i = end; i > first; --i) {
       add_part({g.alts[i - 1].root, g.alts[i - 1].alias_off >= 0});
@@ -120,10 +222,11 @@ private:
   }
 
   /// Lists what is inside of a part, from the right to the left. lark has one
-  /// more level in a group and below an alias. Such a part comes once more.
+  /// more level in a group, around arguments and below an alias. Such a part
+  /// comes once more.
   constexpr void list_inside(int node, bool comes_once_more) noexcept {
     const cnode &n = g.nodes[node];
-    if (n.kind == pk::seq && comes_once_more) {
+    if ((n.kind == pk::seq || n.kind == pk::use) && comes_once_more) {
       return add_part({node, false});
     }
     if (n.kind == pk::str || n.kind == pk::rx) {
@@ -131,7 +234,8 @@ private:
     }
     int from = part_count;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
-      if (g.nodes[c].kind != pk::rref && g.nodes[c].kind != pk::tref) {
+      const pk kind = g.nodes[c].kind;
+      if (kind != pk::rref && kind != pk::tref && kind != pk::param) {
         add_part({c, n.kind != pk::alt});
       }
     }
@@ -144,10 +248,13 @@ private:
 
   constexpr void name_pattern(int node) noexcept {
     const pk kind = g.nodes[node].kind;
-    if (kind == pk::str || kind == pk::rx) {
+    if (kind == pk::use) {
+      (void)rule_of(node);
+    } else if (kind == pk::str || kind == pk::rx) {
+      const bool is_kept = kind == pk::rx || g.syms[current_rule].bang;
       g.nodes[node].a = g.terminal_for(node);
       g.nodes[node].kind = pk::tref;
-      g.nodes[node].flags = kind == pk::str ? by_text : by_regex;
+      g.nodes[node].flags = is_kept ? kept : dropped;
     }
   }
 
@@ -168,7 +275,15 @@ private:
       }
       return;
     case pk::rref:
+      if (g.syms[n.a].is_template()) {
+        g.fail("ctlark: a rule with parameters needs arguments",
+               g.name_of(n.a));
+      }
       return add_part({n.a, false});
+    case pk::use:
+      return add_part({rule_of(node), false});
+    case pk::param:
+      return lower(argument(n.a), depth);
     case pk::tref:
       return add_part({n.a, is_dropped(n)});
     case pk::rep:
@@ -181,10 +296,9 @@ private:
     }
   }
 
-  /// Whether the token of a terminal is left out of the tree. That is so for a
-  /// text in a rule, and for a name with a _.
+  /// Whether the token of a terminal is left out of the tree.
   constexpr bool is_dropped(const cnode &n) const noexcept {
-    return n.flags == by_text ||
+    return n.flags == dropped ||
            (n.flags == by_name && g.name_of(n.a)[0] == '_');
   }
 
@@ -222,14 +336,16 @@ private:
 
   /// How many children a part leaves in the tree of its rule. lark counts a
   /// loop as none, and takes the longest one of some alternatives.
-  constexpr int most_children(int node) const noexcept {
+  constexpr int most_children(int node) noexcept {
     const cnode &n = g.nodes[node];
-    const bool keeps_all = g.syms[current_rule].bang;
-    if (n.kind == pk::rref) {
-      return g.syms[n.a].inlined ? 0 : 1;
+    if (n.kind == pk::param) {
+      return most_children(argument(n.a));
+    }
+    if (n.kind == pk::rref || n.kind == pk::use) {
+      return g.syms[n.kind == pk::use ? rule_of(node) : n.a].inlined ? 0 : 1;
     }
     if (n.kind == pk::tref) {
-      return keeps_all || !is_dropped(n) ? 1 : 0;
+      return g.syms[current_rule].bang || !is_dropped(n) ? 1 : 0;
     }
     int count = 0;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {

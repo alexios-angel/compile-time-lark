@@ -130,6 +130,10 @@ Grammar syntax:
 * optional parts `[ ... ]`, which leave a `None` for each child that isn't
   there, so that the others keep their places
 
+* templates, which are rules with parameters: after
+  `_list{item, comma}: item (comma item)*`, a rule can ask for
+  `_list{NUMBER, ","}`
+
 * `-> alias` on rule alternatives; terminal priorities `TERM.2:`
 
 * tree-shaping modifiers: `?rule` (inline when a single child),
@@ -153,10 +157,9 @@ regexes and of names stay, `?`/`_` inline, aliases rename (an alias
 beats `?` inlining), and token values are the matched input spans.
 
 **Not supported, by design** (grammar-text parse errors or diagnosed
-grammar errors): `%declare`, `%override`, `%extend`, rule templates
-`name{...}`, imports outside `common.*`, recursive terminals, rule
-references inside terminals, and in regexes: `\N{...}` and repeats
-above a million.
+grammar errors): `%declare`, `%override`, `%extend`, imports outside
+`common.*`, recursive terminals, rule references inside terminals, and
+in regexes: `\N{...}` and repeats above a million.
 
 **Documented divergences from lark:**
 

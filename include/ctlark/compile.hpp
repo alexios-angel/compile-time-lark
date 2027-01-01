@@ -43,7 +43,10 @@ template <std::size_t N> struct climits {
   static constexpr int sets = static_cast<int>(N + 128);
   static constexpr int items = static_cast<int>(2 * N + 256);
   static constexpr int regexes = static_cast<int>(N / 3 + 64);
-  static constexpr int parts = static_cast<int>(N + 256);
+  static constexpr int parts = static_cast<int>(2 * N + 256);
+  static constexpr int params = static_cast<int>(N / 2 + 1);    // all of a,
+  static constexpr int templates = static_cast<int>(N / 7 + 1); // and a{b}:b
+  static constexpr int instances = static_cast<int>(N + 32);
   static constexpr int max_depth = 64;
 };
 
@@ -52,6 +55,18 @@ struct calt {
   int root;
   int alias_off;
   int alias_len;
+};
+
+/// A rule with parameters.
+struct ctemplate {
+  int first_alt;
+  int param_count;
+};
+
+/// The name of a parameter, in the pool.
+struct cparam {
+  int name_off;
+  int name_len;
 };
 
 /// The tables while they are made.
@@ -84,6 +99,13 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
 
   regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
   int regex_count = 0;
+
+  ctemplate templates[static_cast<std::size_t>(lim::templates)]{};
+  int template_count = 0;
+  cparam params[static_cast<std::size_t>(lim::params)]{};
+  int param_count = 0;
+  int first_param = 0; ///< of the rule that is being read
+  int use_count = 0;   ///< of templates
 
   int ignore_count = 0; // the %ignore statements
   int anon_count = 0;
@@ -223,8 +245,40 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     return sym_count++;
   }
   constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+    const int param = terminal ? none : find_param(name);
+    if (param != none) {
+      return add(pk::param, param);
+    }
     return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
   }
+  /// The arguments become its children.
+  constexpr int add_use(std::string_view name) noexcept {
+    ++use_count;
+    const int param = find_param(name);
+    return add(pk::use, param == none ? intern(name, false) : none, param);
+  }
+
+  constexpr void forget_params() noexcept { first_param = param_count; }
+  constexpr void add_param(std::string_view name) noexcept {
+    if (find_param(name) != none) {
+      fail("ctlark: two parameters have the same name", name);
+      return;
+    }
+    params[param_count++] = {pool_add(name), static_cast<int>(name.size())};
+  }
+  constexpr std::string_view name_of_param(int number) const noexcept {
+    return pool_view(params[number].name_off, params[number].name_len);
+  }
+  /// The number of a parameter of the rule that is being read.
+  constexpr int find_param(std::string_view name) const noexcept {
+    for (int i = first_param; i < param_count; ++i) {
+      if (name_of_param(i) == name) {
+        return i - first_param;
+      }
+    }
+    return none;
+  }
+
   constexpr int def_rule(std::string_view name, bool bang, bool cond,
                          int prio) noexcept {
     const int s = intern(name, false);
@@ -235,6 +289,10 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     syms[s].bang = bang;
     syms[s].cond = cond;
     syms[s].prio = prio;
+    if (param_count > first_param && ok) {
+      syms[s].pattern = template_count;
+      templates[template_count++] = {alt_count, param_count - first_param};
+    }
     return s;
   }
   constexpr void def_term(std::string_view name, int prio,
@@ -433,6 +491,29 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
              name_of(i));
       }
     }
+    for (int i = 0; i < param_count && ok; ++i) {
+      if (is_taken(name_of_param(i))) {
+        fail("ctlark: a parameter has the name of a rule", name_of_param(i));
+      }
+    }
+    for (int i = 0; i < node_count && use_count > 0 && ok; ++i) {
+      if (nodes[i].kind == pk::use && nodes[i].b == none) {
+        check_arguments(nodes[i].a, i);
+      }
+    }
+  }
+
+  /// A rule has to get as many arguments as it has parameters.
+  constexpr void check_arguments(int rule, int use) noexcept {
+    int missing = syms[rule].is_template()
+                      ? templates[syms[rule].pattern].param_count
+                      : 0;
+    for (int c = nodes[use].child; c >= 0; c = nodes[c].sib) {
+      --missing;
+    }
+    if (missing != 0) {
+      fail("ctlark: wrong number of arguments for the rule", name_of(rule));
+    }
   }
 
   // --- the driver
@@ -441,9 +522,9 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     if (!ok) {
       return;
     }
+    validate();
     rule_maker<grammar_tables> rules{*this};
     rules.make();
-    validate();
     make_programs();
   }
 };

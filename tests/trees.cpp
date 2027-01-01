@@ -1442,65 +1442,568 @@ static constexpr ctll::fixed_string grammar_54 =
     "%import common.WORD -> A\n";
 CHECK(!ctlark::grammar_valid<grammar_54>);
 
-// a rule with _ can't have an alias
+// a template is a rule for each of its uses
 static constexpr ctll::fixed_string grammar_55 =
+    "start: _sep{item, \",\"} | \"1\" list{A} | \"2\" two{A} two{B} | \"3\" two{two{A}} | \"4\" more{A} | \"5\" two{A}* two{B}\? [two{C}] | \"6\" swap{A, B}\n"
+    "_sep{x, s}: x (s x)*\n"
+    "item: /[x-z]/ | \"[\" start \"]\"\n"
+    "list{x}: \"[\" [_sep{x, \";\"}] \"]\"\n"
+    "two{x}: x x -> pair | \"-\" x\n"
+    "more{x}: x | more{x} \",\" x\n"
+    "swap { x , y } : y x | \"-\" two { y }\n"
+    "A: \"a\"\n"
+    "B: \"b\"\n"
+    "C: \"c\"\n";
+CHECK(ctlark::grammar_valid<grammar_55>);
+static constexpr ctll::fixed_string text_55_0 = "x";
+CHECK(ctlark::parse<grammar_55, text_55_0>().repr() == "Tree('start', [Tree('item', [Token('__ANON_6', 'x')])])");
+CHECK(ctlark::parse<grammar_55, text_55_0>().pretty() == "start\n  item\011x\n");
+CHECK(is_same_as_type<grammar_55, text_55_0>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_0>()) == "0-1@1:1-1:2 0-1@1:1-1:2 0-1@1:1-1:2");
+static constexpr ctll::fixed_string text_55_1 = "x,y,z";
+CHECK(ctlark::parse<grammar_55, text_55_1>().repr() == "Tree('start', [Tree('item', [Token('__ANON_6', 'x')]), Tree('item', [Token('__ANON_6', 'y')]), Tree('item', [Token('__ANON_6', 'z')])])");
+CHECK(ctlark::parse<grammar_55, text_55_1>().pretty() == "start\n  item\011x\n  item\011y\n  item\011z\n");
+CHECK(is_same_as_type<grammar_55, text_55_1>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_1>()) == "0-5@1:1-1:6 0-1@1:1-1:2 0-1@1:1-1:2 2-3@1:3-1:4 2-3@1:3-1:4 4-5@1:5-1:6 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_2 = "[x,y],z";
+CHECK(ctlark::parse<grammar_55, text_55_2>().repr() == "Tree('start', [Tree('item', [Tree('start', [Tree('item', [Token('__ANON_6', 'x')]), Tree('item', [Token('__ANON_6', 'y')])])]), Tree('item', [Token('__ANON_6', 'z')])])");
+CHECK(ctlark::parse<grammar_55, text_55_2>().pretty() == "start\n  item\n    start\n      item\011x\n      item\011y\n  item\011z\n");
+CHECK(is_same_as_type<grammar_55, text_55_2>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_2>()) == "0-7@1:1-1:8 0-5@1:1-1:6 1-4@1:2-1:5 1-2@1:2-1:3 1-2@1:2-1:3 3-4@1:4-1:5 3-4@1:4-1:5 6-7@1:7-1:8 6-7@1:7-1:8");
+static constexpr ctll::fixed_string text_55_3 = "1[]";
+CHECK(ctlark::parse<grammar_55, text_55_3>().repr() == "Tree('start', [Tree('list', [])])");
+CHECK(ctlark::parse<grammar_55, text_55_3>().pretty() == "start\n  list\n");
+CHECK(is_same_as_type<grammar_55, text_55_3>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_3>()) == "0-3@1:1-1:4 1-3@1:2-1:4");
+static constexpr ctll::fixed_string text_55_4 = "1[a]";
+CHECK(ctlark::parse<grammar_55, text_55_4>().repr() == "Tree('start', [Tree('list', [Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_55, text_55_4>().pretty() == "start\n  list\011a\n");
+CHECK(is_same_as_type<grammar_55, text_55_4>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_4>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_55_5 = "1[a;a]";
+CHECK(ctlark::parse<grammar_55, text_55_5>().repr() == "Tree('start', [Tree('list', [Token('A', 'a'), Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_55, text_55_5>().pretty() == "start\n  list\n    a\n    a\n");
+CHECK(is_same_as_type<grammar_55, text_55_5>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_5>()) == "0-6@1:1-1:7 1-6@1:2-1:7 2-3@1:3-1:4 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_6 = "2aabb";
+CHECK(ctlark::parse<grammar_55, text_55_6>().repr() == "Tree('start', [Tree('pair', [Token('A', 'a'), Token('A', 'a')]), Tree('pair', [Token('B', 'b'), Token('B', 'b')])])");
+CHECK(ctlark::parse<grammar_55, text_55_6>().pretty() == "start\n  pair\n    a\n    a\n  pair\n    b\n    b\n");
+CHECK(is_same_as_type<grammar_55, text_55_6>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_6>()) == "0-5@1:1-1:6 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_7 = "2-a-b";
+CHECK(ctlark::parse<grammar_55, text_55_7>().repr() == "Tree('start', [Tree('two', [Token('A', 'a')]), Tree('two', [Token('B', 'b')])])");
+CHECK(ctlark::parse<grammar_55, text_55_7>().pretty() == "start\n  two\011a\n  two\011b\n");
+CHECK(is_same_as_type<grammar_55, text_55_7>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_7>()) == "0-5@1:1-1:6 1-3@1:2-1:4 2-3@1:3-1:4 3-5@1:4-1:6 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_8 = "2aab";
+CHECK(is_refused<grammar_55, text_55_8>());
+static constexpr ctll::fixed_string text_55_9 = "3aaaa";
+CHECK(ctlark::parse<grammar_55, text_55_9>().repr() == "Tree('start', [Tree('pair', [Tree('pair', [Token('A', 'a'), Token('A', 'a')]), Tree('pair', [Token('A', 'a'), Token('A', 'a')])])])");
+CHECK(ctlark::parse<grammar_55, text_55_9>().pretty() == "start\n  pair\n    pair\n      a\n      a\n    pair\n      a\n      a\n");
+CHECK(is_same_as_type<grammar_55, text_55_9>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_9>()) == "0-5@1:1-1:6 1-5@1:2-1:6 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_10 = "3-aa";
+CHECK(ctlark::parse<grammar_55, text_55_10>().repr() == "Tree('start', [Tree('two', [Tree('pair', [Token('A', 'a'), Token('A', 'a')])])])");
+CHECK(ctlark::parse<grammar_55, text_55_10>().pretty() == "start\n  two\n    pair\n      a\n      a\n");
+CHECK(is_same_as_type<grammar_55, text_55_10>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_10>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-4@1:3-1:5 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_55_11 = "3--a";
+CHECK(ctlark::parse<grammar_55, text_55_11>().repr() == "Tree('start', [Tree('two', [Tree('two', [Token('A', 'a')])])])");
+CHECK(ctlark::parse<grammar_55, text_55_11>().pretty() == "start\n  two\n    two\011a\n");
+CHECK(is_same_as_type<grammar_55, text_55_11>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_11>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-4@1:3-1:5 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_55_12 = "4a";
+CHECK(ctlark::parse<grammar_55, text_55_12>().repr() == "Tree('start', [Tree('more', [Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_55, text_55_12>().pretty() == "start\n  more\011a\n");
+CHECK(is_same_as_type<grammar_55, text_55_12>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_12>()) == "0-2@1:1-1:3 1-2@1:2-1:3 1-2@1:2-1:3");
+static constexpr ctll::fixed_string text_55_13 = "4a,a,a";
+CHECK(ctlark::parse<grammar_55, text_55_13>().repr() == "Tree('start', [Tree('more', [Tree('more', [Tree('more', [Token('A', 'a')]), Token('A', 'a')]), Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_55, text_55_13>().pretty() == "start\n  more\n    more\n      more\011a\n      a\n    a\n");
+CHECK(is_same_as_type<grammar_55, text_55_13>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_13>()) == "0-6@1:1-1:7 1-6@1:2-1:7 1-4@1:2-1:5 1-2@1:2-1:3 1-2@1:2-1:3 3-4@1:4-1:5 5-6@1:6-1:7");
+static constexpr ctll::fixed_string text_55_14 = "5";
+CHECK(ctlark::parse<grammar_55, text_55_14>().repr() == "Tree('start', [None])");
+CHECK(ctlark::parse<grammar_55, text_55_14>().pretty() == "start\011None\n");
+CHECK(is_same_as_type<grammar_55, text_55_14>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_14>()) == "0-1@1:1-1:2 -");
+static constexpr ctll::fixed_string text_55_15 = "5aaaabb";
+CHECK(ctlark::parse<grammar_55, text_55_15>().repr() == "Tree('start', [Tree('pair', [Token('A', 'a'), Token('A', 'a')]), Tree('pair', [Token('A', 'a'), Token('A', 'a')]), Tree('pair', [Token('B', 'b'), Token('B', 'b')]), None])");
+CHECK(ctlark::parse<grammar_55, text_55_15>().pretty() == "start\n  pair\n    a\n    a\n  pair\n    a\n    a\n  pair\n    b\n    b\n  None\n");
+CHECK(is_same_as_type<grammar_55, text_55_15>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_15>()) == "0-7@1:1-1:8 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6 5-7@1:6-1:8 5-6@1:6-1:7 6-7@1:7-1:8 -");
+static constexpr ctll::fixed_string text_55_16 = "5cc";
+CHECK(ctlark::parse<grammar_55, text_55_16>().repr() == "Tree('start', [Tree('pair', [Token('C', 'c'), Token('C', 'c')])])");
+CHECK(ctlark::parse<grammar_55, text_55_16>().pretty() == "start\n  pair\n    c\n    c\n");
+CHECK(is_same_as_type<grammar_55, text_55_16>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_16>()) == "0-3@1:1-1:4 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_55_17 = "5bbcc";
+CHECK(ctlark::parse<grammar_55, text_55_17>().repr() == "Tree('start', [Tree('pair', [Token('B', 'b'), Token('B', 'b')]), Tree('pair', [Token('C', 'c'), Token('C', 'c')])])");
+CHECK(ctlark::parse<grammar_55, text_55_17>().pretty() == "start\n  pair\n    b\n    b\n  pair\n    c\n    c\n");
+CHECK(is_same_as_type<grammar_55, text_55_17>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_17>()) == "0-5@1:1-1:6 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_55_18 = "6ba";
+CHECK(ctlark::parse<grammar_55, text_55_18>().repr() == "Tree('start', [Tree('swap', [Token('B', 'b'), Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_55, text_55_18>().pretty() == "start\n  swap\n    b\n    a\n");
+CHECK(is_same_as_type<grammar_55, text_55_18>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_18>()) == "0-3@1:1-1:4 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_55_19 = "6-bb";
+CHECK(ctlark::parse<grammar_55, text_55_19>().repr() == "Tree('start', [Tree('swap', [Tree('pair', [Token('B', 'b'), Token('B', 'b')])])])");
+CHECK(ctlark::parse<grammar_55, text_55_19>().pretty() == "start\n  swap\n    pair\n      b\n      b\n");
+CHECK(is_same_as_type<grammar_55, text_55_19>());
+CHECK(places(ctlark::lark<grammar_55>::parse<text_55_19>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-4@1:3-1:5 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_55_20 = "6ab";
+CHECK(is_refused<grammar_55, text_55_20>());
+
+// the modifiers and the priority of a template
+static constexpr ctll::fixed_string grammar_56 =
+    "start: maybe{A} B | \"1\" all{\"a\", \",\"} | \"2\" _hidden{A} | \"3\" all{_D, B} | late{A}\n"
+    "\?maybe{x}: x | x x\n"
+    "!all{x, s}: x (s x)* \";\" [_D x]\n"
+    "_hidden{x}: x x B\n"
+    "late{x}.2: x\n"
+    "A: \"a\"\n"
+    "B: \"b\"\n"
+    "_D: \"-\"\n";
+CHECK(ctlark::grammar_valid<grammar_56>);
+static constexpr ctll::fixed_string text_56_0 = "ab";
+CHECK(ctlark::parse<grammar_56, text_56_0>().repr() == "Tree('start', [Token('A', 'a'), Token('B', 'b')])");
+CHECK(ctlark::parse<grammar_56, text_56_0>().pretty() == "start\n  a\n  b\n");
+CHECK(is_same_as_type<grammar_56, text_56_0>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_0>()) == "0-2@1:1-1:3 0-1@1:1-1:2 1-2@1:2-1:3");
+static constexpr ctll::fixed_string text_56_1 = "aab";
+CHECK(ctlark::parse<grammar_56, text_56_1>().repr() == "Tree('start', [Tree('maybe', [Token('A', 'a'), Token('A', 'a')]), Token('B', 'b')])");
+CHECK(ctlark::parse<grammar_56, text_56_1>().pretty() == "start\n  maybe\n    a\n    a\n  b\n");
+CHECK(is_same_as_type<grammar_56, text_56_1>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_1>()) == "0-3@1:1-1:4 0-2@1:1-1:3 0-1@1:1-1:2 1-2@1:2-1:3 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_56_2 = "1a,a;";
+CHECK(ctlark::parse<grammar_56, text_56_2>().repr() == "Tree('start', [Tree('all', [Token('A', 'a'), Token('COMMA', ','), Token('A', 'a'), Token('SEMICOLON', ';'), None, None])])");
+CHECK(ctlark::parse<grammar_56, text_56_2>().pretty() == "start\n  all\n    a\n    ,\n    a\n    ;\n    None\n    None\n");
+CHECK(is_same_as_type<grammar_56, text_56_2>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_2>()) == "0-5@1:1-1:6 1-5@1:2-1:6 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6 - -");
+static constexpr ctll::fixed_string text_56_3 = "1a;-a";
+CHECK(ctlark::parse<grammar_56, text_56_3>().repr() == "Tree('start', [Tree('all', [Token('A', 'a'), Token('SEMICOLON', ';'), Token('_D', '-'), Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_56, text_56_3>().pretty() == "start\n  all\n    a\n    ;\n    -\n    a\n");
+CHECK(is_same_as_type<grammar_56, text_56_3>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_3>()) == "0-5@1:1-1:6 1-5@1:2-1:6 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_56_4 = "2aab";
+CHECK(ctlark::parse<grammar_56, text_56_4>().repr() == "Tree('start', [Token('A', 'a'), Token('A', 'a'), Token('B', 'b')])");
+CHECK(ctlark::parse<grammar_56, text_56_4>().pretty() == "start\n  a\n  a\n  b\n");
+CHECK(is_same_as_type<grammar_56, text_56_4>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_4>()) == "0-4@1:1-1:5 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_56_5 = "3-b-;";
+CHECK(ctlark::parse<grammar_56, text_56_5>().repr() == "Tree('start', [Tree('all', [Token('_D', '-'), Token('B', 'b'), Token('_D', '-'), Token('SEMICOLON', ';'), None, None])])");
+CHECK(ctlark::parse<grammar_56, text_56_5>().pretty() == "start\n  all\n    -\n    b\n    -\n    ;\n    None\n    None\n");
+CHECK(is_same_as_type<grammar_56, text_56_5>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_5>()) == "0-5@1:1-1:6 1-5@1:2-1:6 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6 - -");
+static constexpr ctll::fixed_string text_56_6 = "3-;--";
+CHECK(ctlark::parse<grammar_56, text_56_6>().repr() == "Tree('start', [Tree('all', [Token('_D', '-'), Token('SEMICOLON', ';'), Token('_D', '-'), Token('_D', '-')])])");
+CHECK(ctlark::parse<grammar_56, text_56_6>().pretty() == "start\n  all\n    -\n    ;\n    -\n    -\n");
+CHECK(is_same_as_type<grammar_56, text_56_6>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_6>()) == "0-5@1:1-1:6 1-5@1:2-1:6 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_56_7 = "a";
+CHECK(ctlark::parse<grammar_56, text_56_7>().repr() == "Tree('start', [Tree('late', [Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_56, text_56_7>().pretty() == "start\n  late\011a\n");
+CHECK(is_same_as_type<grammar_56, text_56_7>());
+CHECK(places(ctlark::lark<grammar_56>::parse<text_56_7>()) == "0-1@1:1-1:2 0-1@1:1-1:2 0-1@1:1-1:2");
+
+// a text that ! keeps is kept in a template, too, and a _TERMINAL is not
+static constexpr ctll::fixed_string grammar_57 =
+    "!start: _sep{\"a\", \",\"} | _sep{_D, \";\"} | \"1\" _sep{B, \":\"}\n"
+    "_sep{x, s}: x (s x)* \"!\"\n"
+    "B: \"b\"\n"
+    "_D: \"-\"\n";
+CHECK(ctlark::grammar_valid<grammar_57>);
+static constexpr ctll::fixed_string text_57_0 = "a,a!";
+CHECK(ctlark::parse<grammar_57, text_57_0>().repr() == "Tree('start', [Token('A', 'a'), Token('COMMA', ','), Token('A', 'a')])");
+CHECK(ctlark::parse<grammar_57, text_57_0>().pretty() == "start\n  a\n  ,\n  a\n");
+CHECK(is_same_as_type<grammar_57, text_57_0>());
+CHECK(places(ctlark::lark<grammar_57>::parse<text_57_0>()) == "0-4@1:1-1:5 0-1@1:1-1:2 1-2@1:2-1:3 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_57_1 = "-;-!";
+CHECK(ctlark::parse<grammar_57, text_57_1>().repr() == "Tree('start', [Token('SEMICOLON', ';')])");
+CHECK(ctlark::parse<grammar_57, text_57_1>().pretty() == "start\011;\n");
+CHECK(is_same_as_type<grammar_57, text_57_1>());
+CHECK(places(ctlark::lark<grammar_57>::parse<text_57_1>()) == "0-4@1:1-1:5 1-2@1:2-1:3");
+static constexpr ctll::fixed_string text_57_2 = "1b:b!";
+CHECK(ctlark::parse<grammar_57, text_57_2>().repr() == "Tree('start', [Token('__ANON_0', '1'), Token('B', 'b'), Token('COLON', ':'), Token('B', 'b')])");
+CHECK(ctlark::parse<grammar_57, text_57_2>().pretty() == "start\n  1\n  b\n  :\n  b\n");
+CHECK(is_same_as_type<grammar_57, text_57_2>());
+CHECK(places(ctlark::lark<grammar_57>::parse<text_57_2>()) == "0-5@1:1-1:6 0-1@1:1-1:2 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+
+// of two uses that are the same the first one counts: a text
+static constexpr ctll::fixed_string grammar_58 =
+    "start: two{\"a\"} \"|\" two{A}\n"
+    "two{x}: x x\n"
+    "A: \"a\"\n";
+CHECK(ctlark::grammar_valid<grammar_58>);
+static constexpr ctll::fixed_string text_58_0 = "aa|aa";
+CHECK(ctlark::parse<grammar_58, text_58_0>().repr() == "Tree('start', [Tree('two', []), Tree('two', [])])");
+CHECK(ctlark::parse<grammar_58, text_58_0>().pretty() == "start\n  two\n  two\n");
+CHECK(is_same_as_type<grammar_58, text_58_0>());
+CHECK(places(ctlark::lark<grammar_58>::parse<text_58_0>()) == "0-5@1:1-1:6 0-2@1:1-1:3 3-5@1:4-1:6");
+
+// of two uses that are the same the first one counts: a name
+static constexpr ctll::fixed_string grammar_59 =
+    "start: two{A} \"|\" two{\"a\"}\n"
+    "two{x}: x x\n"
+    "A: \"a\"\n";
+CHECK(ctlark::grammar_valid<grammar_59>);
+static constexpr ctll::fixed_string text_59_0 = "aa|aa";
+CHECK(ctlark::parse<grammar_59, text_59_0>().repr() == "Tree('start', [Tree('two', [Token('A', 'a'), Token('A', 'a')]), Tree('two', [Token('A', 'a'), Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_59, text_59_0>().pretty() == "start\n  two\n    a\n    a\n  two\n    a\n    a\n");
+CHECK(is_same_as_type<grammar_59, text_59_0>());
+CHECK(places(ctlark::lark<grammar_59>::parse<text_59_0>()) == "0-5@1:1-1:6 0-2@1:1-1:3 0-1@1:1-1:2 1-2@1:2-1:3 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6");
+
+// a template as an argument
+static constexpr ctll::fixed_string grammar_60 =
+    "start: both{two} | \"1\" both{three}\n"
+    "both{t}: t{A} \",\" t{B}\n"
+    "two{x}: x x\n"
+    "three{x}: x x x\n"
+    "A: \"a\"\n"
+    "B: \"b\"\n";
+CHECK(ctlark::grammar_valid<grammar_60>);
+static constexpr ctll::fixed_string text_60_0 = "aa,bb";
+CHECK(ctlark::parse<grammar_60, text_60_0>().repr() == "Tree('start', [Tree('both', [Tree('two', [Token('A', 'a'), Token('A', 'a')]), Tree('two', [Token('B', 'b'), Token('B', 'b')])])])");
+CHECK(ctlark::parse<grammar_60, text_60_0>().pretty() == "start\n  both\n    two\n      a\n      a\n    two\n      b\n      b\n");
+CHECK(is_same_as_type<grammar_60, text_60_0>());
+CHECK(places(ctlark::lark<grammar_60>::parse<text_60_0>()) == "0-5@1:1-1:6 0-5@1:1-1:6 0-2@1:1-1:3 0-1@1:1-1:2 1-2@1:2-1:3 3-5@1:4-1:6 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_60_1 = "1aaa,bbb";
+CHECK(ctlark::parse<grammar_60, text_60_1>().repr() == "Tree('start', [Tree('both', [Tree('three', [Token('A', 'a'), Token('A', 'a'), Token('A', 'a')]), Tree('three', [Token('B', 'b'), Token('B', 'b'), Token('B', 'b')])])])");
+CHECK(ctlark::parse<grammar_60, text_60_1>().pretty() == "start\n  both\n    three\n      a\n      a\n      a\n    three\n      b\n      b\n      b\n");
+CHECK(is_same_as_type<grammar_60, text_60_1>());
+CHECK(places(ctlark::lark<grammar_60>::parse<text_60_1>()) == "0-8@1:1-1:9 1-8@1:2-1:9 1-4@1:2-1:5 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 5-8@1:6-1:9 5-6@1:6-1:7 6-7@1:7-1:8 7-8@1:8-1:9");
+static constexpr ctll::fixed_string text_60_2 = "aa,b";
+CHECK(is_refused<grammar_60, text_60_2>());
+
+// patterns without a name as arguments, and in templates
+static constexpr ctll::fixed_string grammar_61 =
+    "start: /q/ two{two{/x/}} (/r/) | two{/u/} /v/ | \"1\" two{/w/} | \"2\" three{\"0\"..\"9\"} three{/a+/i}\n"
+    "two{x}: x /y/ x\n"
+    "three{x}: /z/ (x \";\")+\n";
+CHECK(ctlark::grammar_valid<grammar_61>);
+static constexpr ctll::fixed_string text_61_0 = "qxyxyxyxr";
+CHECK(ctlark::parse<grammar_61, text_61_0>().repr() == "Tree('start', [Token('__ANON_6', 'q'), Tree('two', [Tree('two', [Token('__ANON_0', 'x'), Token('__ANON_10', 'y'), Token('__ANON_0', 'x')]), Token('__ANON_10', 'y'), Tree('two', [Token('__ANON_0', 'x'), Token('__ANON_10', 'y'), Token('__ANON_0', 'x')])]), Token('__ANON_1', 'r')])");
+CHECK(ctlark::parse<grammar_61, text_61_0>().pretty() == "start\n  q\n  two\n    two\n      x\n      y\n      x\n    y\n    two\n      x\n      y\n      x\n  r\n");
+CHECK(is_same_as_type<grammar_61, text_61_0>());
+CHECK(places(ctlark::lark<grammar_61>::parse<text_61_0>()) == "0-9@1:1-1:10 0-1@1:1-1:2 1-8@1:2-1:9 1-4@1:2-1:5 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6 5-8@1:6-1:9 5-6@1:6-1:7 6-7@1:7-1:8 7-8@1:8-1:9 8-9@1:9-1:10");
+static constexpr ctll::fixed_string text_61_1 = "uyuv";
+CHECK(ctlark::parse<grammar_61, text_61_1>().repr() == "Tree('start', [Tree('two', [Token('__ANON_2', 'u'), Token('__ANON_10', 'y'), Token('__ANON_2', 'u')]), Token('__ANON_7', 'v')])");
+CHECK(ctlark::parse<grammar_61, text_61_1>().pretty() == "start\n  two\n    u\n    y\n    u\n  v\n");
+CHECK(is_same_as_type<grammar_61, text_61_1>());
+CHECK(places(ctlark::lark<grammar_61>::parse<text_61_1>()) == "0-4@1:1-1:5 0-3@1:1-1:4 0-1@1:1-1:2 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_61_2 = "1wyw";
+CHECK(ctlark::parse<grammar_61, text_61_2>().repr() == "Tree('start', [Tree('two', [Token('__ANON_3', 'w'), Token('__ANON_10', 'y'), Token('__ANON_3', 'w')])])");
+CHECK(ctlark::parse<grammar_61, text_61_2>().pretty() == "start\n  two\n    w\n    y\n    w\n");
+CHECK(is_same_as_type<grammar_61, text_61_2>());
+CHECK(places(ctlark::lark<grammar_61>::parse<text_61_2>()) == "0-4@1:1-1:5 1-4@1:2-1:5 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_61_3 = "2z1;2;zaa;A;";
+CHECK(ctlark::parse<grammar_61, text_61_3>().repr() == "Tree('start', [Tree('three', [Token('__ANON_11', 'z'), Token('__ANON_4', '1'), Token('__ANON_4', '2')]), Tree('three', [Token('__ANON_11', 'z'), Token('__ANON_5', 'aa'), Token('__ANON_5', 'A')])])");
+CHECK(ctlark::parse<grammar_61, text_61_3>().pretty() == "start\n  three\n    z\n    1\n    2\n  three\n    z\n    aa\n    A\n");
+CHECK(is_same_as_type<grammar_61, text_61_3>());
+CHECK(places(ctlark::lark<grammar_61>::parse<text_61_3>()) == "0-12@1:1-1:13 1-6@1:2-1:7 1-2@1:2-1:3 2-3@1:3-1:4 4-5@1:5-1:6 6-12@1:7-1:13 6-7@1:7-1:8 7-9@1:8-1:10 10-11@1:11-1:12");
+
+// the None of an optional part with templates and parameters
+static constexpr ctll::fixed_string grammar_62 =
+    "start: [_two{A} B] C | \"1\" maybe{A} | \"2\" maybe{\"a\"} | \"3\" maybe{_b} | \"4\" maybe{two{A}} | \"5\" [two{A} A] C | \"6\" all{\"b\"}\n"
+    "maybe{x}: \"(\" [x] \")\"\n"
+    "!all{x}: \"(\" [x] \")\"\n"
+    "_two{x}: x x\n"
+    "two{x}: x x\n"
+    "_b: B\n"
+    "A: \"a\"\n"
+    "B: \"b\"\n"
+    "C: \"c\"\n";
+CHECK(ctlark::grammar_valid<grammar_62>);
+static constexpr ctll::fixed_string text_62_0 = "c";
+CHECK(ctlark::parse<grammar_62, text_62_0>().repr() == "Tree('start', [None, Token('C', 'c')])");
+CHECK(ctlark::parse<grammar_62, text_62_0>().pretty() == "start\n  None\n  c\n");
+CHECK(is_same_as_type<grammar_62, text_62_0>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_0>()) == "0-1@1:1-1:2 - 0-1@1:1-1:2");
+static constexpr ctll::fixed_string text_62_1 = "aabc";
+CHECK(ctlark::parse<grammar_62, text_62_1>().repr() == "Tree('start', [Token('A', 'a'), Token('A', 'a'), Token('B', 'b'), Token('C', 'c')])");
+CHECK(ctlark::parse<grammar_62, text_62_1>().pretty() == "start\n  a\n  a\n  b\n  c\n");
+CHECK(is_same_as_type<grammar_62, text_62_1>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_1>()) == "0-4@1:1-1:5 0-1@1:1-1:2 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_62_2 = "1()";
+CHECK(ctlark::parse<grammar_62, text_62_2>().repr() == "Tree('start', [Tree('maybe', [None])])");
+CHECK(ctlark::parse<grammar_62, text_62_2>().pretty() == "start\n  maybe\011None\n");
+CHECK(is_same_as_type<grammar_62, text_62_2>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_2>()) == "0-3@1:1-1:4 1-3@1:2-1:4 -");
+static constexpr ctll::fixed_string text_62_3 = "1(a)";
+CHECK(ctlark::parse<grammar_62, text_62_3>().repr() == "Tree('start', [Tree('maybe', [Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_62, text_62_3>().pretty() == "start\n  maybe\011a\n");
+CHECK(is_same_as_type<grammar_62, text_62_3>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_3>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_62_4 = "2()";
+CHECK(ctlark::parse<grammar_62, text_62_4>().repr() == "Tree('start', [Tree('maybe', [None])])");
+CHECK(ctlark::parse<grammar_62, text_62_4>().pretty() == "start\n  maybe\011None\n");
+CHECK(is_same_as_type<grammar_62, text_62_4>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_4>()) == "0-3@1:1-1:4 1-3@1:2-1:4 -");
+static constexpr ctll::fixed_string text_62_5 = "2(a)";
+CHECK(ctlark::parse<grammar_62, text_62_5>().repr() == "Tree('start', [Tree('maybe', [Token('A', 'a')])])");
+CHECK(ctlark::parse<grammar_62, text_62_5>().pretty() == "start\n  maybe\011a\n");
+CHECK(is_same_as_type<grammar_62, text_62_5>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_5>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_62_6 = "3()";
+CHECK(ctlark::parse<grammar_62, text_62_6>().repr() == "Tree('start', [Tree('maybe', [])])");
+CHECK(ctlark::parse<grammar_62, text_62_6>().pretty() == "start\n  maybe\n");
+CHECK(is_same_as_type<grammar_62, text_62_6>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_6>()) == "0-3@1:1-1:4 1-3@1:2-1:4");
+static constexpr ctll::fixed_string text_62_7 = "3(b)";
+CHECK(ctlark::parse<grammar_62, text_62_7>().repr() == "Tree('start', [Tree('maybe', [Token('B', 'b')])])");
+CHECK(ctlark::parse<grammar_62, text_62_7>().pretty() == "start\n  maybe\011b\n");
+CHECK(is_same_as_type<grammar_62, text_62_7>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_7>()) == "0-4@1:1-1:5 1-4@1:2-1:5 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_62_8 = "4()";
+CHECK(ctlark::parse<grammar_62, text_62_8>().repr() == "Tree('start', [Tree('maybe', [None])])");
+CHECK(ctlark::parse<grammar_62, text_62_8>().pretty() == "start\n  maybe\011None\n");
+CHECK(is_same_as_type<grammar_62, text_62_8>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_8>()) == "0-3@1:1-1:4 1-3@1:2-1:4 -");
+static constexpr ctll::fixed_string text_62_9 = "4(aa)";
+CHECK(ctlark::parse<grammar_62, text_62_9>().repr() == "Tree('start', [Tree('maybe', [Tree('two', [Token('A', 'a'), Token('A', 'a')])])])");
+CHECK(ctlark::parse<grammar_62, text_62_9>().pretty() == "start\n  maybe\n    two\n      a\n      a\n");
+CHECK(is_same_as_type<grammar_62, text_62_9>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_9>()) == "0-5@1:1-1:6 1-5@1:2-1:6 2-4@1:3-1:5 2-3@1:3-1:4 3-4@1:4-1:5");
+static constexpr ctll::fixed_string text_62_10 = "5c";
+CHECK(ctlark::parse<grammar_62, text_62_10>().repr() == "Tree('start', [None, None, Token('C', 'c')])");
+CHECK(ctlark::parse<grammar_62, text_62_10>().pretty() == "start\n  None\n  None\n  c\n");
+CHECK(is_same_as_type<grammar_62, text_62_10>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_10>()) == "0-2@1:1-1:3 - - 1-2@1:2-1:3");
+static constexpr ctll::fixed_string text_62_11 = "5aaac";
+CHECK(ctlark::parse<grammar_62, text_62_11>().repr() == "Tree('start', [Tree('two', [Token('A', 'a'), Token('A', 'a')]), Token('A', 'a'), Token('C', 'c')])");
+CHECK(ctlark::parse<grammar_62, text_62_11>().pretty() == "start\n  two\n    a\n    a\n  a\n  c\n");
+CHECK(is_same_as_type<grammar_62, text_62_11>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_11>()) == "0-5@1:1-1:6 1-3@1:2-1:4 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5 4-5@1:5-1:6");
+static constexpr ctll::fixed_string text_62_12 = "6()";
+CHECK(ctlark::parse<grammar_62, text_62_12>().repr() == "Tree('start', [Tree('all', [Token('LPAR', '('), None, Token('RPAR', ')')])])");
+CHECK(ctlark::parse<grammar_62, text_62_12>().pretty() == "start\n  all\n    (\n    None\n    )\n");
+CHECK(is_same_as_type<grammar_62, text_62_12>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_12>()) == "0-3@1:1-1:4 1-3@1:2-1:4 1-2@1:2-1:3 - 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_62_13 = "6(b)";
+CHECK(ctlark::parse<grammar_62, text_62_13>().repr() == "Tree('start', [Tree('all', [Token('LPAR', '('), Token('B', 'b'), Token('RPAR', ')')])])");
+CHECK(ctlark::parse<grammar_62, text_62_13>().pretty() == "start\n  all\n    (\n    b\n    )\n");
+CHECK(is_same_as_type<grammar_62, text_62_13>());
+CHECK(places(ctlark::lark<grammar_62>::parse<text_62_13>()) == "0-4@1:1-1:5 1-4@1:2-1:5 1-2@1:2-1:3 2-3@1:3-1:4 3-4@1:4-1:5");
+
+// refused: templates and their uses that can't be
+// lark: Using an undefined rule: NonTerminal('two')
+static constexpr ctll::fixed_string grammar_63_0 =
+    "start: two\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_0>);
+// lark: Wrong number of template arguments used for two (expected 1, got 2) (in rule start)
+static constexpr ctll::fixed_string grammar_63_1 =
+    "start: two{A, A}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_1>);
+// lark: Wrong number of template arguments used for two (expected 0, got 1) (in rule start)
+static constexpr ctll::fixed_string grammar_63_2 =
+    "start: two{A}\n"
+    "two: A A\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_2>);
+// lark: Template 'two' used but not defined (in rule start)
+static constexpr ctll::fixed_string grammar_63_3 =
+    "start: two{A}\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_3>);
+// lark: Unexpected colon, at line 1 column 9
+static constexpr ctll::fixed_string grammar_63_4 =
+    "start: A{A}\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_4>);
+// lark: Template 'three' used but not defined (in rule two)
+static constexpr ctll::fixed_string grammar_63_5 =
+    "start: A\n"
+    "two{x}: x three{x}\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_5>);
+// lark: Wrong number of template arguments used for two (expected 1, got 2) (in rule two)
+static constexpr ctll::fixed_string grammar_63_6 =
+    "start: A\n"
+    "two{x}: x two{x, x}\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_6>);
+// lark: Rule 'nothing' used but not defined (in rule two)
+static constexpr ctll::fixed_string grammar_63_7 =
+    "start: A\n"
+    "two{x}: x nothing\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_7>);
+// lark: Duplicate Template Parameter x (in template two)
+static constexpr ctll::fixed_string grammar_63_8 =
+    "start: two{A, A}\n"
+    "two{x, x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_8>);
+// lark: Template Parameter conflicts with rule start (in template two)
+static constexpr ctll::fixed_string grammar_63_9 =
+    "start: two{A}\n"
+    "two{start}: start start\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_9>);
+// lark: Rule 'x' used but not defined (in rule start)
+static constexpr ctll::fixed_string grammar_63_10 =
+    "start: two{A} x\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_10>);
+// lark: Unexpected token Token('TERMINAL', 'X') at line 2, column 5.
+static constexpr ctll::fixed_string grammar_63_11 =
+    "start: two{A}\n"
+    "two{X}: X X\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_11>);
+// lark: Expecting a value, at line 1 column 12
+static constexpr ctll::fixed_string grammar_63_12 =
+    "start: two{}\n"
+    "two{}: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_12>);
+// lark: Unexpected token Token('_COLON', ':') at line 2, column 6.
+static constexpr ctll::fixed_string grammar_63_13 =
+    "start: two{A}\n"
+    "two{x: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_13>);
+// lark: Unexpected token Token('_NL', '\n') at line 1, column 13.
+static constexpr ctll::fixed_string grammar_63_14 =
+    "start: two{A\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_14>);
+// lark: Expecting a value, at line 1 column 14
+static constexpr ctll::fixed_string grammar_63_15 =
+    "start: two{A,}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_15>);
+// lark: Expecting a value, at line 1 column 12
+static constexpr ctll::fixed_string grammar_63_16 =
+    "start: two{(A A)}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_16>);
+// lark: Expecting a value, at line 1 column 12
+static constexpr ctll::fixed_string grammar_63_17 =
+    "start: two{[A]}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_17>);
+// lark: Unexpected token Token('OP', '*') at line 1, column 13.
+static constexpr ctll::fixed_string grammar_63_18 =
+    "start: two{A*}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_18>);
+// lark: Expecting a value, at line 1 column 14
+static constexpr ctll::fixed_string grammar_63_19 =
+    "start: two{A,\n"
+    " A}\n"
+    "two{x, y}: x y\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_19>);
+// lark: Tree('template_usage', [NonTerminal('two'), 'a'])
+static constexpr ctll::fixed_string grammar_63_20 =
+    "start: A\n"
+    "A: two{\"a\"}\n"
+    "two{x}: x x";
+CHECK(!ctlark::grammar_valid<grammar_63_20>);
+// lark: Error trying to process rule "template_usage":
+static constexpr ctll::fixed_string grammar_63_21 =
+    "start: both{two}\n"
+    "both{t}: t{A, A}\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_21>);
+// lark: Error trying to process rule "template_usage":
+static constexpr ctll::fixed_string grammar_63_22 =
+    "start: both{A}\n"
+    "both{t}: t{A}\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_22>);
+// lark: Using an undefined rule: NonTerminal('two')
+static constexpr ctll::fixed_string grammar_63_23 =
+    "start: both{two}\n"
+    "both{t}: t\n"
+    "two{x}: x x\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_23>);
+// lark: Rule _two{A} is marked for expansion (it starts with an underscore) and isn't allowed to have aliases (alias=pair)
+static constexpr ctll::fixed_string grammar_63_24 =
+    "start: _two{A}\n"
+    "_two{x}: x x -> pair\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_24>);
+// lark: Rule 'two' defined more than once
+static constexpr ctll::fixed_string grammar_63_25 =
+    "start: two{A}\n"
+    "two{x}: x x\n"
+    "two: A\n"
+    "A: \"a\"";
+CHECK(!ctlark::grammar_valid<grammar_63_25>);
+
+// a rule with _ can't have an alias
+static constexpr ctll::fixed_string grammar_64 =
     "start: _x\n"
     "_x: \"a\" -> y\n";
-CHECK(!ctlark::grammar_valid<grammar_55>);
+CHECK(!ctlark::grammar_valid<grammar_64>);
 
 // a terminal that can match nothing
-static constexpr ctll::fixed_string grammar_56 =
+static constexpr ctll::fixed_string grammar_65 =
     "start: A\n"
     "A: /a*/\n";
-CHECK(!ctlark::grammar_valid<grammar_56>);
+CHECK(!ctlark::grammar_valid<grammar_65>);
 
 // an alias in a terminal
-static constexpr ctll::fixed_string grammar_57 =
+static constexpr ctll::fixed_string grammar_66 =
     "start: A\n"
     "A: \"a\" -> b\n";
-CHECK(!ctlark::grammar_valid<grammar_57>);
+CHECK(!ctlark::grammar_valid<grammar_66>);
 
 // names that nothing defines
-static constexpr ctll::fixed_string grammar_58 =
+static constexpr ctll::fixed_string grammar_67 =
     "start: A b\n"
     "A: \"a\"\n";
-CHECK(!ctlark::grammar_valid<grammar_58>);
+CHECK(!ctlark::grammar_valid<grammar_67>);
 
 // a terminal defined by itself
-static constexpr ctll::fixed_string grammar_59 =
+static constexpr ctll::fixed_string grammar_68 =
     "start: A\n"
     "A: \"a\" A\n";
-CHECK(!ctlark::grammar_valid<grammar_59>);
+CHECK(!ctlark::grammar_valid<grammar_68>);
 
 // a range from high to low
-static constexpr ctll::fixed_string grammar_60 =
+static constexpr ctll::fixed_string grammar_69 =
     "start: /[z-a]/\n";
-CHECK(!ctlark::grammar_valid<grammar_60>);
+CHECK(!ctlark::grammar_valid<grammar_69>);
 
 // a count from high to low
-static constexpr ctll::fixed_string grammar_61 =
+static constexpr ctll::fixed_string grammar_70 =
     "start: \"a\" ~ 3..2\n";
-CHECK(!ctlark::grammar_valid<grammar_61>);
+CHECK(!ctlark::grammar_valid<grammar_70>);
 
 // two quantifiers in a regex
-static constexpr ctll::fixed_string grammar_62 =
+static constexpr ctll::fixed_string grammar_71 =
     "start: /a**/\n";
-CHECK(!ctlark::grammar_valid<grammar_62>);
+CHECK(!ctlark::grammar_valid<grammar_71>);
 
 // a group that never closes
-static constexpr ctll::fixed_string grammar_63 =
+static constexpr ctll::fixed_string grammar_72 =
     "start: (\"a\" \"b\"\n";
-CHECK(!ctlark::grammar_valid<grammar_63>);
+CHECK(!ctlark::grammar_valid<grammar_72>);
 
 // a rule inside a terminal
-static constexpr ctll::fixed_string grammar_64 =
+static constexpr ctll::fixed_string grammar_73 =
     "start: A\n"
     "A: b \"a\"\n"
     "b: \"b\"\n";
-CHECK(!ctlark::grammar_valid<grammar_64>);
+CHECK(!ctlark::grammar_valid<grammar_73>);
 
 // how repr() and pretty() print
-static constexpr ctll::fixed_string grammar_65 =
+static constexpr ctll::fixed_string grammar_74 =
     "start: one | pair | none | ANY\n"
     "one: WORD\n"
     "pair: one one \".\"\n"
@@ -1508,49 +2011,49 @@ static constexpr ctll::fixed_string grammar_65 =
     "WORD: /[\\w'\"\\\\\\n\\t\\x01\\x7f]+/\n"
     "ANY: /=.*/\n"
     "%ignore \" \"\n";
-CHECK(ctlark::grammar_valid<grammar_65>);
-static constexpr ctll::fixed_string text_65_0 = "a b .";
-CHECK(ctlark::parse<grammar_65, text_65_0>().repr() == "Tree('start', [Tree('pair', [Tree('one', [Token('WORD', 'a')]), Tree('one', [Token('WORD', 'b')])])])");
-CHECK(ctlark::parse<grammar_65, text_65_0>().pretty() == "start\n  pair\n    one\011a\n    one\011b\n");
-CHECK(is_same_as_type<grammar_65, text_65_0>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_0>()) == "0-5@1:1-1:6 0-5@1:1-1:6 0-1@1:1-1:2 0-1@1:1-1:2 2-3@1:3-1:4 2-3@1:3-1:4");
-static constexpr ctll::fixed_string text_65_1 = "#";
-CHECK(ctlark::parse<grammar_65, text_65_1>().repr() == "Tree('start', [Tree('none', [])])");
-CHECK(ctlark::parse<grammar_65, text_65_1>().pretty() == "start\n  none\n");
-CHECK(is_same_as_type<grammar_65, text_65_1>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_1>()) == "0-1@1:1-1:2 0-1@1:1-1:2");
-static constexpr ctll::fixed_string text_65_2 = "it's";
-CHECK(ctlark::parse<grammar_65, text_65_2>().repr() == "Tree('start', [Tree('one', [Token('WORD', \"it's\")])])");
-CHECK(ctlark::parse<grammar_65, text_65_2>().pretty() == "start\n  one\011it's\n");
-CHECK(is_same_as_type<grammar_65, text_65_2>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_2>()) == "0-4@1:1-1:5 0-4@1:1-1:5 0-4@1:1-1:5");
-static constexpr ctll::fixed_string text_65_3 = "say\"x";
-CHECK(ctlark::parse<grammar_65, text_65_3>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'say\"x')])])");
-CHECK(ctlark::parse<grammar_65, text_65_3>().pretty() == "start\n  one\011say\"x\n");
-CHECK(is_same_as_type<grammar_65, text_65_3>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_3>()) == "0-5@1:1-1:6 0-5@1:1-1:6 0-5@1:1-1:6");
-static constexpr ctll::fixed_string text_65_4 = "both'\"";
-CHECK(ctlark::parse<grammar_65, text_65_4>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'both\\'\"')])])");
-CHECK(ctlark::parse<grammar_65, text_65_4>().pretty() == "start\n  one\011both'\"\n");
-CHECK(is_same_as_type<grammar_65, text_65_4>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_4>()) == "0-6@1:1-1:7 0-6@1:1-1:7 0-6@1:1-1:7");
-static constexpr ctll::fixed_string text_65_5 = "b\\c";
-CHECK(ctlark::parse<grammar_65, text_65_5>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'b\\\\c')])])");
-CHECK(ctlark::parse<grammar_65, text_65_5>().pretty() == "start\n  one\011b\\c\n");
-CHECK(is_same_as_type<grammar_65, text_65_5>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_5>()) == "0-3@1:1-1:4 0-3@1:1-1:4 0-3@1:1-1:4");
-static constexpr ctll::fixed_string text_65_6 = "tab\011line\nx";
-CHECK(ctlark::parse<grammar_65, text_65_6>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'tab\\tline\\nx')])])");
-CHECK(ctlark::parse<grammar_65, text_65_6>().pretty() == "start\n  one\011tab\011line\nx\n");
-CHECK(is_same_as_type<grammar_65, text_65_6>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_6>()) == "0-10@1:1-2:2 0-10@1:1-2:2 0-10@1:1-2:2");
-static constexpr ctll::fixed_string text_65_7 = "\001\177";
-CHECK(ctlark::parse<grammar_65, text_65_7>().repr() == "Tree('start', [Tree('one', [Token('WORD', '\\x01\\x7f')])])");
-CHECK(ctlark::parse<grammar_65, text_65_7>().pretty() == "start\n  one\011\001\177\n");
-CHECK(is_same_as_type<grammar_65, text_65_7>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_7>()) == "0-2@1:1-1:3 0-2@1:1-1:3 0-2@1:1-1:3");
-static constexpr ctll::fixed_string text_65_8 = "=\303\251\?";
-CHECK(ctlark::parse<grammar_65, text_65_8>().repr() == "Tree('start', [Token('ANY', '=\303\251\?')])");
-CHECK(ctlark::parse<grammar_65, text_65_8>().pretty() == "start\011=\303\251\?\n");
-CHECK(is_same_as_type<grammar_65, text_65_8>());
-CHECK(places(ctlark::lark<grammar_65>::parse<text_65_8>()) == "0-4@1:1-1:4 0-4@1:1-1:4");
+CHECK(ctlark::grammar_valid<grammar_74>);
+static constexpr ctll::fixed_string text_74_0 = "a b .";
+CHECK(ctlark::parse<grammar_74, text_74_0>().repr() == "Tree('start', [Tree('pair', [Tree('one', [Token('WORD', 'a')]), Tree('one', [Token('WORD', 'b')])])])");
+CHECK(ctlark::parse<grammar_74, text_74_0>().pretty() == "start\n  pair\n    one\011a\n    one\011b\n");
+CHECK(is_same_as_type<grammar_74, text_74_0>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_0>()) == "0-5@1:1-1:6 0-5@1:1-1:6 0-1@1:1-1:2 0-1@1:1-1:2 2-3@1:3-1:4 2-3@1:3-1:4");
+static constexpr ctll::fixed_string text_74_1 = "#";
+CHECK(ctlark::parse<grammar_74, text_74_1>().repr() == "Tree('start', [Tree('none', [])])");
+CHECK(ctlark::parse<grammar_74, text_74_1>().pretty() == "start\n  none\n");
+CHECK(is_same_as_type<grammar_74, text_74_1>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_1>()) == "0-1@1:1-1:2 0-1@1:1-1:2");
+static constexpr ctll::fixed_string text_74_2 = "it's";
+CHECK(ctlark::parse<grammar_74, text_74_2>().repr() == "Tree('start', [Tree('one', [Token('WORD', \"it's\")])])");
+CHECK(ctlark::parse<grammar_74, text_74_2>().pretty() == "start\n  one\011it's\n");
+CHECK(is_same_as_type<grammar_74, text_74_2>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_2>()) == "0-4@1:1-1:5 0-4@1:1-1:5 0-4@1:1-1:5");
+static constexpr ctll::fixed_string text_74_3 = "say\"x";
+CHECK(ctlark::parse<grammar_74, text_74_3>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'say\"x')])])");
+CHECK(ctlark::parse<grammar_74, text_74_3>().pretty() == "start\n  one\011say\"x\n");
+CHECK(is_same_as_type<grammar_74, text_74_3>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_3>()) == "0-5@1:1-1:6 0-5@1:1-1:6 0-5@1:1-1:6");
+static constexpr ctll::fixed_string text_74_4 = "both'\"";
+CHECK(ctlark::parse<grammar_74, text_74_4>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'both\\'\"')])])");
+CHECK(ctlark::parse<grammar_74, text_74_4>().pretty() == "start\n  one\011both'\"\n");
+CHECK(is_same_as_type<grammar_74, text_74_4>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_4>()) == "0-6@1:1-1:7 0-6@1:1-1:7 0-6@1:1-1:7");
+static constexpr ctll::fixed_string text_74_5 = "b\\c";
+CHECK(ctlark::parse<grammar_74, text_74_5>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'b\\\\c')])])");
+CHECK(ctlark::parse<grammar_74, text_74_5>().pretty() == "start\n  one\011b\\c\n");
+CHECK(is_same_as_type<grammar_74, text_74_5>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_5>()) == "0-3@1:1-1:4 0-3@1:1-1:4 0-3@1:1-1:4");
+static constexpr ctll::fixed_string text_74_6 = "tab\011line\nx";
+CHECK(ctlark::parse<grammar_74, text_74_6>().repr() == "Tree('start', [Tree('one', [Token('WORD', 'tab\\tline\\nx')])])");
+CHECK(ctlark::parse<grammar_74, text_74_6>().pretty() == "start\n  one\011tab\011line\nx\n");
+CHECK(is_same_as_type<grammar_74, text_74_6>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_6>()) == "0-10@1:1-2:2 0-10@1:1-2:2 0-10@1:1-2:2");
+static constexpr ctll::fixed_string text_74_7 = "\001\177";
+CHECK(ctlark::parse<grammar_74, text_74_7>().repr() == "Tree('start', [Tree('one', [Token('WORD', '\\x01\\x7f')])])");
+CHECK(ctlark::parse<grammar_74, text_74_7>().pretty() == "start\n  one\011\001\177\n");
+CHECK(is_same_as_type<grammar_74, text_74_7>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_7>()) == "0-2@1:1-1:3 0-2@1:1-1:3 0-2@1:1-1:3");
+static constexpr ctll::fixed_string text_74_8 = "=\303\251\?";
+CHECK(ctlark::parse<grammar_74, text_74_8>().repr() == "Tree('start', [Token('ANY', '=\303\251\?')])");
+CHECK(ctlark::parse<grammar_74, text_74_8>().pretty() == "start\011=\303\251\?\n");
+CHECK(is_same_as_type<grammar_74, text_74_8>());
+CHECK(places(ctlark::lark<grammar_74>::parse<text_74_8>()) == "0-4@1:1-1:4 0-4@1:1-1:4");

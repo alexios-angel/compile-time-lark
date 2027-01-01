@@ -722,6 +722,131 @@ start: A
 '''
 
 [[trees]]
+about = "a template is a rule for each of its uses"
+grammar = '''
+start: _sep{item, ","} | "1" list{A} | "2" two{A} two{B} | "3" two{two{A}} | "4" more{A} | "5" two{A}* two{B}? [two{C}] | "6" swap{A, B}
+_sep{x, s}: x (s x)*
+item: /[x-z]/ | "[" start "]"
+list{x}: "[" [_sep{x, ";"}] "]"
+two{x}: x x -> pair | "-" x
+more{x}: x | more{x} "," x
+swap { x , y } : y x | "-" two { y }
+A: "a"
+B: "b"
+C: "c"
+'''
+texts = ["x", "x,y,z", "[x,y],z", "1[]", "1[a]", "1[a;a]", "2aabb", "2-a-b", "2aab", "3aaaa", "3-aa", "3--a", "4a", "4a,a,a", "5", "5aaaabb", "5cc", "5bbcc", "6ba", "6-bb", "6ab"]
+
+[[trees]]
+about = "the modifiers and the priority of a template"
+grammar = '''
+start: maybe{A} B | "1" all{"a", ","} | "2" _hidden{A} | "3" all{_D, B} | late{A}
+?maybe{x}: x | x x
+!all{x, s}: x (s x)* ";" [_D x]
+_hidden{x}: x x B
+late{x}.2: x
+A: "a"
+B: "b"
+_D: "-"
+'''
+texts = ["ab", "aab", "1a,a;", "1a;-a", "2aab", "3-b-;", "3-;--", "a"]
+
+[[trees]]
+about = "a text that ! keeps is kept in a template, too, and a _TERMINAL is not"
+grammar = '''
+!start: _sep{"a", ","} | _sep{_D, ";"} | "1" _sep{B, ":"}
+_sep{x, s}: x (s x)* "!"
+B: "b"
+_D: "-"
+'''
+texts = ["a,a!", "-;-!", "1b:b!"]
+
+[[trees]]
+about = "of two uses that are the same the first one counts: a text"
+grammar = '''
+start: two{"a"} "|" two{A}
+two{x}: x x
+A: "a"
+'''
+texts = ["aa|aa"]
+
+[[trees]]
+about = "of two uses that are the same the first one counts: a name"
+grammar = '''
+start: two{A} "|" two{"a"}
+two{x}: x x
+A: "a"
+'''
+texts = ["aa|aa"]
+
+[[trees]]
+about = "a template as an argument"
+grammar = '''
+start: both{two} | "1" both{three}
+both{t}: t{A} "," t{B}
+two{x}: x x
+three{x}: x x x
+A: "a"
+B: "b"
+'''
+texts = ["aa,bb", "1aaa,bbb", "aa,b"]
+
+[[trees]]
+about = "patterns without a name as arguments, and in templates"
+grammar = '''
+start: /q/ two{two{/x/}} (/r/) | two{/u/} /v/ | "1" two{/w/} | "2" three{"0".."9"} three{/a+/i}
+two{x}: x /y/ x
+three{x}: /z/ (x ";")+
+'''
+texts = ["qxyxyxyxr", "uyuv", "1wyw", "2z1;2;zaa;A;"]
+
+[[trees]]
+about = "the None of an optional part with templates and parameters"
+grammar = '''
+start: [_two{A} B] C | "1" maybe{A} | "2" maybe{"a"} | "3" maybe{_b} | "4" maybe{two{A}} | "5" [two{A} A] C | "6" all{"b"}
+maybe{x}: "(" [x] ")"
+!all{x}: "(" [x] ")"
+_two{x}: x x
+two{x}: x x
+_b: B
+A: "a"
+B: "b"
+C: "c"
+'''
+texts = ["c", "aabc", "1()", "1(a)", "2()", "2(a)", "3()", "3(b)", "4()", "4(aa)", "5c", "5aaac", "6()", "6(b)"]
+
+[[trees]]
+about = "templates and their uses that can't be"
+grammars = [
+  "start: two\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A, A}\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A}\ntwo: A A\nA: \"a\"",
+  "start: two{A}\nA: \"a\"",
+  "start: A{A}\nA: \"a\"",
+  "start: A\ntwo{x}: x three{x}\nA: \"a\"",
+  "start: A\ntwo{x}: x two{x, x}\nA: \"a\"",
+  "start: A\ntwo{x}: x nothing\nA: \"a\"",
+  "start: two{A, A}\ntwo{x, x}: x x\nA: \"a\"",
+  "start: two{A}\ntwo{start}: start start\nA: \"a\"",
+  "start: two{A} x\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A}\ntwo{X}: X X\nA: \"a\"",
+  "start: two{}\ntwo{}: \"a\"",
+  "start: two{A}\ntwo{x: x x\nA: \"a\"",
+  "start: two{A\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A,}\ntwo{x}: x x\nA: \"a\"",
+  "start: two{(A A)}\ntwo{x}: x x\nA: \"a\"",
+  "start: two{[A]}\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A*}\ntwo{x}: x x\nA: \"a\"",
+  "start: two{A,\n A}\ntwo{x, y}: x y\nA: \"a\"",
+  "start: A\nA: two{\"a\"}\ntwo{x}: x x",
+  "start: both{two}\nboth{t}: t{A, A}\ntwo{x}: x x\nA: \"a\"",
+  "start: both{A}\nboth{t}: t{A}\nA: \"a\"",
+  "start: both{two}\nboth{t}: t\ntwo{x}: x x\nA: \"a\"",
+  "start: _two{A}\n_two{x}: x x -> pair\nA: \"a\"",
+  "start: two{A}\ntwo{x}: x x\ntwo: A\nA: \"a\"",
+]
+
+[[trees]]
 about = "a rule with _ can't have an alias"
 grammar = '''
 start: _x

@@ -1077,6 +1077,7 @@ struct csym {
   int lit_len;
   int prio;
   int pattern;        // terminals: root node id (-1 = not defined)
+                      // rules: number of the template (-1 = is none)
   bool bang;          // rules: ! keep all tokens
   bool cond;          // rules: ? inline when a single child
   bool inlined;       // rules: name starts with _
@@ -1086,6 +1087,10 @@ struct csym {
   ascii_set begins;   // terminals in use: what a match can begin with
   bool begins_beyond; // the same for characters beyond ASCII
 
+  /// Whether this is a rule with parameters. Only what is made of it can match.
+  constexpr bool is_template() const noexcept {
+    return !terminal && pattern >= 0;
+  }
   /// Whether a match of this terminal can begin with a byte.
   constexpr bool can_begin(int byte) const noexcept {
     return byte < 0x80 ? begins.has(byte) : begins_beyond;
@@ -1138,7 +1143,7 @@ struct grammar_view {
   constexpr int find_rule(std::string_view name) const noexcept {
     for (int i = 0; i < sym_count; ++i) {
       if (!syms[i].terminal && name_of(i) == name) {
-        return i;
+        return syms[i].is_template() ? none : i;
       }
     }
     return none;
@@ -4102,7 +4107,9 @@ enum class pk : std::uint8_t {
   str,   // a text: b bytes from a on in the pool. The flag is folds
   rx,    // regex number a. The child is what it matches
   rref,  // rule a
-  tref,  // terminal a. The flag says how it is named
+  tref,  // terminal a. The flag says what becomes of its token
+  use,   // the rule that template a, or parameter b, makes of the children
+  param, // what the rule gets for its parameter number a
 
   // In regexes only.
   either, // children are alternatives, of which the first ones count first
@@ -4123,8 +4130,9 @@ enum class pk : std::uint8_t {
 /// In a terminal it means nothing.
 inline constexpr int leaves_none = 128;
 
-/// How a rule names a terminal: by its name, or by what it matches.
-enum naming : std::uint8_t { by_name, by_text, by_regex };
+/// Whether the token of a terminal stays in the tree: a text in a rule goes, a
+/// regex stays, and for a name its first character decides.
+enum token_fate : std::uint8_t { by_name, dropped, kept };
 
 struct cnode {
   pk kind;
@@ -4577,6 +4585,7 @@ private:
     case pk::tref:
       return make_reference(n.a);
     case pk::rref:
+    case pk::use:
       g.fail("ctlark: rule reference inside a terminal");
       return {};
     default:
@@ -5653,13 +5662,15 @@ private:
 // ordinary recursive-descent parser that hands what it finds to a builder
 // (grammar_tables in compile.hpp).
 //
-//   item         !?name.priority: expansions | %ignore ... | %import ...
+//   item         !?name{a, b}.priority: expansions | %ignore ... | %import ...
 //   expansions   sequence -> alias | sequence ...   (| may start a line)
 //   sequence     atoms, each with *  +  ?  ~ n  or  ~ n..m
-//   atom         name  NAME  "text"i  "a".."z"  /regex/flags  (...)  [...]
+//   atom         argument  (...)  [...]
+//   argument     name  NAME  name{argument, ...}  "text"i  "a".."z"
+//                /regex/flags
 //
-// Comments start with // or #. Not read, so an error: %declare, %override,
-// %extend and templates name{...}.
+// Comments start with // or #. Not read, so an error: %declare, %override and
+// %extend.
 
 namespace ctlark::detail {
 
@@ -5748,6 +5759,7 @@ private:
   }
 
   constexpr void read_item() noexcept {
+    b.forget_params();
     if (take('%')) {
       read_statement();
       return;
@@ -5761,6 +5773,9 @@ private:
       fail("only a rule can have ! or ?", at - from);
     }
     skip_spaces();
+    if (!defined.terminal && take('{')) {
+      read_params();
+    }
     int priority = 0;
     if (take('.')) {
       priority = need_number();
@@ -5774,6 +5789,23 @@ private:
     } else {
       read_rule(b.def_rule(defined.view, bang, cond, priority));
     }
+  }
+
+  /// Reads the parameters of a rule behind a {.
+  constexpr void read_params() noexcept {
+    const int from = at - 1;
+    do {
+      skip_spaces();
+      const name_type param = read_name();
+      if (param.terminal) {
+        fail("a parameter is written like a rule, in lower case",
+             static_cast<int>(param.view.size()));
+      }
+      b.add_param(param.view);
+      skip_spaces();
+    } while (ok() && take(','));
+    close('}', from);
+    skip_spaces();
   }
 
   constexpr void read_statement() noexcept {
@@ -5901,10 +5933,13 @@ private:
     return alias.view;
   }
 
-  constexpr bool at_atom() const noexcept {
+  constexpr bool at_argument() const noexcept {
     const char c = peek();
-    return c == '"' || c == '(' || c == '[' || c == '_' || is_lower(c) ||
-           is_upper(c) || (c == '/' && !at_comment());
+    return c == '"' || c == '_' || is_lower(c) || is_upper(c) ||
+           (c == '/' && !at_comment());
+  }
+  constexpr bool at_atom() const noexcept {
+    return peek() == '(' || peek() == '[' || at_argument();
   }
 
   constexpr int read_sequence() noexcept {
@@ -5918,12 +5953,6 @@ private:
   }
 
   constexpr int read_atom() noexcept {
-    if (peek() == '"') {
-      return read_literal();
-    }
-    if (take('/')) {
-      return read_regex();
-    }
     if (take('(')) {
       return read_group(')');
     }
@@ -5932,8 +5961,45 @@ private:
       b.link(self, none, read_group(']'));
       return self;
     }
+    return read_argument();
+  }
+
+  /// Reads what can stand for a parameter: a name, a text or a regex.
+  constexpr int read_argument() noexcept {
+    if (peek() == '"') {
+      return read_literal();
+    }
+    if (take('/')) {
+      return read_regex();
+    }
     const name_type used = read_name();
+    skip_spaces();
+    if (!used.terminal && take('{')) {
+      return read_use(used.view);
+    }
     return ok() ? b.add_ref(used.view, used.terminal) : 0;
+  }
+
+  /// Reads the arguments of a template behind a {.
+  constexpr int read_use(std::string_view name) noexcept {
+    const int from = at - 1;
+    if (!enter()) {
+      return 0;
+    }
+    const int self = b.add_use(name);
+    int last = none;
+    do {
+      skip_spaces();
+      if (!at_argument()) {
+        fail("an argument is a name, a text or a regex");
+        return 0;
+      }
+      last = b.link(self, last, read_argument());
+      skip_spaces();
+    } while (ok() && take(','));
+    close('}', from);
+    --depth;
+    return self;
   }
 
   /// Reads what follows an atom, and the spaces up to the next one.
@@ -6130,7 +6196,8 @@ private:
 //
 // A production is a row of symbols. Everything else that a rule can have, such
 // as groups, choices and repetitions, becomes a rule of its own, whose children
-// go to the rule around it.
+// go to the rule around it. A template is no rule yet. Each use of it with
+// other arguments makes one, which has its name.
 
 namespace ctlark::detail {
 
@@ -6141,13 +6208,24 @@ struct cpart {
   bool dropped;
 };
 
+/// A rule that a template made.
+struct cinstance {
+  int sym;
+  int of;        ///< the symbol of the template
+  int arguments; ///< a row of names, one for each parameter
+};
+
 /// Tables is grammar_tables in compile.hpp.
 template <typename Tables> struct rule_maker {
   using lim = typename Tables::lim;
 
   Tables &g;
   int current_rule = 0; ///< whose productions are being made
+  int arguments = none; ///< those of this rule, if a template made it
   int helper_count = 0; ///< the rules that no grammar names
+
+  cinstance instances[static_cast<std::size_t>(lim::instances)]{};
+  int instance_count = 0;
 
   // The symbols of these productions. Those of a group come after those of the
   // rule around it. They are members, because Visual Studio takes a reference
@@ -6160,22 +6238,116 @@ template <typename Tables> struct rule_maker {
   int last_prod[static_cast<std::size_t>(lim::syms)]{};
 
   constexpr void make() noexcept {
-    for (int i = 0; i < g.alt_count && g.ok; ++i) {
-      if (g.alts[i].alias_off >= 0 && g.syms[g.alts[i].sym].inlined) {
-        g.fail("ctlark: a rule with _ can't have an alias",
-               g.name_of(g.alts[i].sym));
+    for (int i = 0; i < g.alt_count && g.ok; i = end_of_rule(i)) {
+      if (!g.syms[g.alts[i].sym].is_template()) {
+        make_rule(g.alts[i].sym, i);
       }
-      if (i == 0 || g.alts[i].sym != current_rule) {
-        name_patterns(i);
-      }
-      part_count = 0;
-      current_rule = g.alts[i].sym;
-      lower(g.alts[i].root, 0);
-      add_prod(g.alts[i].sym, 0, g.alts[i].alias_off, g.alts[i].alias_len);
+    }
+    // While it reads them, they become more.
+    for (int i = 0; i < instance_count && g.ok; ++i) {
+      arguments = instances[i].arguments;
+      const int pattern = g.syms[instances[i].of].pattern;
+      make_rule(instances[i].sym, g.templates[pattern].first_alt);
     }
   }
 
 private:
+  /// The place behind the alternatives of a rule, of which one is at `i`.
+  constexpr int end_of_rule(int i) const noexcept {
+    const int rule = g.alts[i].sym;
+    while (i < g.alt_count && g.alts[i].sym == rule) {
+      ++i;
+    }
+    return i;
+  }
+
+  constexpr void make_rule(int rule, int first) noexcept {
+    current_rule = rule;
+    const int end = end_of_rule(first);
+    name_patterns(first, end);
+    for (int i = first; i < end && g.ok; ++i) {
+      if (g.alts[i].alias_off >= 0 && g.syms[rule].inlined) {
+        g.fail("ctlark: a rule with _ can't have an alias", g.name_of(rule));
+      }
+      part_count = 0;
+      lower(g.alts[i].root, 0);
+      add_prod(rule, 0, g.alts[i].alias_off, g.alts[i].alias_len);
+    }
+  }
+
+  // Templates
+
+  /// What the rule that is being made got for a parameter.
+  constexpr int argument(int number) const noexcept {
+    int node = g.nodes[arguments].child;
+    for (; number > 0; --number) {
+      node = g.nodes[node].sib;
+    }
+    return node;
+  }
+  /// The rule for a use of a template. lark tells two uses apart by the names
+  /// of their arguments. So of "a" and A, which are the same terminal, the one
+  /// that comes first says whether its tokens stay in the tree.
+  constexpr int rule_of(int use) noexcept {
+    const int param = g.nodes[use].b;
+    const int of = param == none ? g.nodes[use].a : g.nodes[argument(param)].a;
+    if (param != none) {
+      g.check_arguments(of, use);
+    }
+    for (int i = 0; i < instance_count && g.ok; ++i) {
+      if (instances[i].of == of && has_arguments(instances[i].arguments, use)) {
+        return instances[i].sym;
+      }
+    }
+    return add_instance(of, use);
+  }
+
+  constexpr bool has_arguments(int row, int use) noexcept {
+    int other = g.nodes[use].child;
+    for (int c = g.nodes[row].child; c >= 0; c = g.nodes[c].sib) {
+      if (g.nodes[c].a != named(other).a) {
+        return false;
+      }
+      other = g.nodes[other].sib;
+    }
+    return true;
+  }
+
+  /// An argument as the name of a rule or of a terminal.
+  constexpr cnode named(int node) noexcept {
+    cnode n = g.nodes[node];
+    if (n.kind == pk::param) {
+      return g.nodes[argument(n.a)];
+    }
+    if (n.kind == pk::use) {
+      n.a = rule_of(node);
+      n.kind = pk::rref;
+    }
+    return n;
+  }
+
+  constexpr int add_instance(int of, int use) noexcept {
+    const int row = g.add(pk::seq);
+    int last = none;
+    for (int c = g.nodes[use].child; c >= 0; c = g.nodes[c].sib) {
+      const cnode n = named(c);
+      last = g.link(row, last, g.add(n.kind, n.a, 0, n.flags));
+    }
+    if (g.sym_count >= lim::syms || instance_count >= lim::instances) {
+      g.fail("ctlark: grammar too large (uses of templates)");
+    }
+    if (!g.ok) {
+      return 0;
+    }
+    const int rule = g.sym_count++;
+    g.syms[rule] = g.syms[of];
+    g.syms[rule].pattern = none;
+    instances[instance_count++] = {rule, of, row};
+    return rule;
+  }
+
+  // Productions
+
   constexpr void add_part(cpart one) noexcept {
     if (part_count >= lim::parts) {
       g.fail("ctlark: rule alternative too long");
@@ -6215,16 +6387,12 @@ private:
     return s;
   }
 
-  /// Puts the names of terminals into the place of all texts and regexes in a
-  /// rule, whose alternatives begin with `first`. lark gives numbers to those
-  /// without a name from the innermost ones to the outermost ones, and there
-  /// from the left to the right. So this lists them from the outside to the
-  /// inside and from the right to the left, and then goes back.
-  constexpr void name_patterns(int first) noexcept {
-    int end = first;
-    while (end < g.alt_count && g.alts[end].sym == g.alts[first].sym) {
-      ++end;
-    }
+  /// Puts the names of terminals into the place of all texts and regexes in
+  /// some alternatives, and makes the rules of their templates. lark gives
+  /// numbers to those without a name from the innermost ones to the outermost
+  /// ones, and there from the left to the right. So this lists them from the
+  /// outside to the inside and from the right to the left, and then goes back.
+  constexpr void name_patterns(int first, int end) noexcept {
     part_count = 0;
     for (int i = end; i > first; --i) {
       add_part({g.alts[i - 1].root, g.alts[i - 1].alias_off >= 0});
@@ -6238,10 +6406,11 @@ private:
   }
 
   /// Lists what is inside of a part, from the right to the left. lark has one
-  /// more level in a group and below an alias. Such a part comes once more.
+  /// more level in a group, around arguments and below an alias. Such a part
+  /// comes once more.
   constexpr void list_inside(int node, bool comes_once_more) noexcept {
     const cnode &n = g.nodes[node];
-    if (n.kind == pk::seq && comes_once_more) {
+    if ((n.kind == pk::seq || n.kind == pk::use) && comes_once_more) {
       return add_part({node, false});
     }
     if (n.kind == pk::str || n.kind == pk::rx) {
@@ -6249,7 +6418,8 @@ private:
     }
     int from = part_count;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
-      if (g.nodes[c].kind != pk::rref && g.nodes[c].kind != pk::tref) {
+      const pk kind = g.nodes[c].kind;
+      if (kind != pk::rref && kind != pk::tref && kind != pk::param) {
         add_part({c, n.kind != pk::alt});
       }
     }
@@ -6262,10 +6432,13 @@ private:
 
   constexpr void name_pattern(int node) noexcept {
     const pk kind = g.nodes[node].kind;
-    if (kind == pk::str || kind == pk::rx) {
+    if (kind == pk::use) {
+      (void)rule_of(node);
+    } else if (kind == pk::str || kind == pk::rx) {
+      const bool is_kept = kind == pk::rx || g.syms[current_rule].bang;
       g.nodes[node].a = g.terminal_for(node);
       g.nodes[node].kind = pk::tref;
-      g.nodes[node].flags = kind == pk::str ? by_text : by_regex;
+      g.nodes[node].flags = is_kept ? kept : dropped;
     }
   }
 
@@ -6286,7 +6459,15 @@ private:
       }
       return;
     case pk::rref:
+      if (g.syms[n.a].is_template()) {
+        g.fail("ctlark: a rule with parameters needs arguments",
+               g.name_of(n.a));
+      }
       return add_part({n.a, false});
+    case pk::use:
+      return add_part({rule_of(node), false});
+    case pk::param:
+      return lower(argument(n.a), depth);
     case pk::tref:
       return add_part({n.a, is_dropped(n)});
     case pk::rep:
@@ -6299,10 +6480,9 @@ private:
     }
   }
 
-  /// Whether the token of a terminal is left out of the tree. That is so for a
-  /// text in a rule, and for a name with a _.
+  /// Whether the token of a terminal is left out of the tree.
   constexpr bool is_dropped(const cnode &n) const noexcept {
-    return n.flags == by_text ||
+    return n.flags == dropped ||
            (n.flags == by_name && g.name_of(n.a)[0] == '_');
   }
 
@@ -6340,14 +6520,16 @@ private:
 
   /// How many children a part leaves in the tree of its rule. lark counts a
   /// loop as none, and takes the longest one of some alternatives.
-  constexpr int most_children(int node) const noexcept {
+  constexpr int most_children(int node) noexcept {
     const cnode &n = g.nodes[node];
-    const bool keeps_all = g.syms[current_rule].bang;
-    if (n.kind == pk::rref) {
-      return g.syms[n.a].inlined ? 0 : 1;
+    if (n.kind == pk::param) {
+      return most_children(argument(n.a));
+    }
+    if (n.kind == pk::rref || n.kind == pk::use) {
+      return g.syms[n.kind == pk::use ? rule_of(node) : n.a].inlined ? 0 : 1;
     }
     if (n.kind == pk::tref) {
-      return keeps_all || !is_dropped(n) ? 1 : 0;
+      return g.syms[current_rule].bang || !is_dropped(n) ? 1 : 0;
     }
     int count = 0;
     for (int c = n.child; c >= 0; c = g.nodes[c].sib) {
@@ -6424,7 +6606,10 @@ template <std::size_t N> struct climits {
   static constexpr int sets = static_cast<int>(N + 128);
   static constexpr int items = static_cast<int>(2 * N + 256);
   static constexpr int regexes = static_cast<int>(N / 3 + 64);
-  static constexpr int parts = static_cast<int>(N + 256);
+  static constexpr int parts = static_cast<int>(2 * N + 256);
+  static constexpr int params = static_cast<int>(N / 2 + 1);    // all of a,
+  static constexpr int templates = static_cast<int>(N / 7 + 1); // and a{b}:b
+  static constexpr int instances = static_cast<int>(N + 32);
   static constexpr int max_depth = 64;
 };
 
@@ -6433,6 +6618,18 @@ struct calt {
   int root;
   int alias_off;
   int alias_len;
+};
+
+/// A rule with parameters.
+struct ctemplate {
+  int first_alt;
+  int param_count;
+};
+
+/// The name of a parameter, in the pool.
+struct cparam {
+  int name_off;
+  int name_len;
 };
 
 /// The tables while they are made.
@@ -6465,6 +6662,13 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
 
   regex_text regexes[static_cast<std::size_t>(lim::regexes)]{};
   int regex_count = 0;
+
+  ctemplate templates[static_cast<std::size_t>(lim::templates)]{};
+  int template_count = 0;
+  cparam params[static_cast<std::size_t>(lim::params)]{};
+  int param_count = 0;
+  int first_param = 0; ///< of the rule that is being read
+  int use_count = 0;   ///< of templates
 
   int ignore_count = 0; // the %ignore statements
   int anon_count = 0;
@@ -6604,8 +6808,40 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     return sym_count++;
   }
   constexpr int add_ref(std::string_view name, bool terminal) noexcept {
+    const int param = terminal ? none : find_param(name);
+    if (param != none) {
+      return add(pk::param, param);
+    }
     return add(terminal ? pk::tref : pk::rref, intern(name, terminal));
   }
+  /// The arguments become its children.
+  constexpr int add_use(std::string_view name) noexcept {
+    ++use_count;
+    const int param = find_param(name);
+    return add(pk::use, param == none ? intern(name, false) : none, param);
+  }
+
+  constexpr void forget_params() noexcept { first_param = param_count; }
+  constexpr void add_param(std::string_view name) noexcept {
+    if (find_param(name) != none) {
+      fail("ctlark: two parameters have the same name", name);
+      return;
+    }
+    params[param_count++] = {pool_add(name), static_cast<int>(name.size())};
+  }
+  constexpr std::string_view name_of_param(int number) const noexcept {
+    return pool_view(params[number].name_off, params[number].name_len);
+  }
+  /// The number of a parameter of the rule that is being read.
+  constexpr int find_param(std::string_view name) const noexcept {
+    for (int i = first_param; i < param_count; ++i) {
+      if (name_of_param(i) == name) {
+        return i - first_param;
+      }
+    }
+    return none;
+  }
+
   constexpr int def_rule(std::string_view name, bool bang, bool cond,
                          int prio) noexcept {
     const int s = intern(name, false);
@@ -6616,6 +6852,10 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     syms[s].bang = bang;
     syms[s].cond = cond;
     syms[s].prio = prio;
+    if (param_count > first_param && ok) {
+      syms[s].pattern = template_count;
+      templates[template_count++] = {alt_count, param_count - first_param};
+    }
     return s;
   }
   constexpr void def_term(std::string_view name, int prio,
@@ -6814,6 +7054,29 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
              name_of(i));
       }
     }
+    for (int i = 0; i < param_count && ok; ++i) {
+      if (is_taken(name_of_param(i))) {
+        fail("ctlark: a parameter has the name of a rule", name_of_param(i));
+      }
+    }
+    for (int i = 0; i < node_count && use_count > 0 && ok; ++i) {
+      if (nodes[i].kind == pk::use && nodes[i].b == none) {
+        check_arguments(nodes[i].a, i);
+      }
+    }
+  }
+
+  /// A rule has to get as many arguments as it has parameters.
+  constexpr void check_arguments(int rule, int use) noexcept {
+    int missing = syms[rule].is_template()
+                      ? templates[syms[rule].pattern].param_count
+                      : 0;
+    for (int c = nodes[use].child; c >= 0; c = nodes[c].sib) {
+      --missing;
+    }
+    if (missing != 0) {
+      fail("ctlark: wrong number of arguments for the rule", name_of(rule));
+    }
   }
 
   // --- the driver
@@ -6822,9 +7085,9 @@ template <std::size_t N> struct grammar_tables : grammar_arrays<climits<N>> {
     if (!ok) {
       return;
     }
+    validate();
     rule_maker<grammar_tables> rules{*this};
     rules.make();
-    validate();
     make_programs();
   }
 };

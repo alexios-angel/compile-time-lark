@@ -21,7 +21,9 @@ enum class pk : std::uint8_t {
   str,   // a text: b bytes from a on in the pool. The flag is folds
   rx,    // regex number a. The child is what it matches
   rref,  // rule a
-  tref,  // terminal a. The flag says how it is named
+  tref,  // terminal a. The flag says what becomes of its token
+  use,   // the rule that template a, or parameter b, makes of the children
+  param, // what the rule gets for its parameter number a
 
   // In regexes only.
   either, // children are alternatives, of which the first ones count first
@@ -42,8 +44,9 @@ enum class pk : std::uint8_t {
 /// In a terminal it means nothing.
 inline constexpr int leaves_none = 128;
 
-/// How a rule names a terminal: by its name, or by what it matches.
-enum naming : std::uint8_t { by_name, by_text, by_regex };
+/// Whether the token of a terminal stays in the tree: a text in a rule goes, a
+/// regex stays, and for a name its first character decides.
+enum token_fate : std::uint8_t { by_name, dropped, kept };
 
 struct cnode {
   pk kind;

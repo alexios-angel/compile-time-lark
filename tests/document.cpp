@@ -98,11 +98,45 @@ static constexpr ctll::fixed_string bad_option =
 CHECK(ctlark::grammar_error<bad_option>() ==
       "ctlark: an optional part [...] has too many parts");
 
+// templates
+template <ctll::fixed_string Grammar>
+constexpr bool is_refused(std::string_view message) {
+  return ctlark::grammar_error<Grammar>() == message;
+}
+CHECK(is_refused<"start: two{A, A}\ntwo{x}: x x\nA: \"a\"">(
+    "ctlark: wrong number of arguments for the rule 'two'"));
+CHECK(is_refused<"start: two\ntwo{x}: x x\nA: \"a\"">(
+    "ctlark: a rule with parameters needs arguments 'two'"));
+CHECK(is_refused<"start: A\ntwo{x, x}: x x\nA: \"a\"">(
+    "ctlark: two parameters have the same name 'x'"));
+CHECK(is_refused<"start: A\ntwo{start}: A\nA: \"a\"">(
+    "ctlark: a parameter has the name of a rule 'start'"));
+CHECK(is_refused<"start: A\ntwo{X}: X X\nA: \"a\"">(
+    "ctlark: the grammar text is not valid Lark at line 2, column 5: a "
+    "parameter is written like a rule, in lower case\n"
+    "  two{X}: X X\n"
+    "      ^"));
+CHECK(is_refused<"start: two{A, (A A)}\ntwo{x}: x x\nA: \"a\"">(
+    "ctlark: the grammar text is not valid Lark at line 1, column 15: an "
+    "argument is a name, a text or a regex\n"
+    "  start: two{A, (A A)}\n"
+    "                ^"));
+CHECK(is_refused<"start: two{two{A}\ntwo{x}: x x\nA: \"a\"">(
+    "ctlark: the grammar text is not valid Lark at line 1, column 11: this is "
+    "never closed\n"
+    "  start: two{two{A}\n"
+    "            ^"));
+// each use asks for one that is larger
+CHECK(is_refused<"start: a{A}\na{x}: x a{b{x}}\nb{x}: x \"b\"\nA: \"a\"">(
+    "ctlark: grammar too large (uses of templates)"));
+
 // a missing start rule is caught per parse (the rule may be named)
 static constexpr ctll::fixed_string other_start_g = "thing: \"x\"\n";
 CHECK(ctlark::grammar_valid<other_start_g>);
 CHECK(!ctlark::is_valid<other_start_g, "x">);         // no rule "start"
 CHECK(ctlark::is_valid<other_start_g, "x", "thing">); // explicit start
+CHECK(
+    !ctlark::is_valid<"start: two{\"x\"}\ntwo{x}: x", "x", "two">); // template
 
 // ---------------------------------------------------------------------------
 // the calculator: left recursion, aliases, ? inlining, associativity

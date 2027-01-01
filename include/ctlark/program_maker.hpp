@@ -196,6 +196,7 @@ private:
     case pk::tref:
       return make_reference(n.a);
     case pk::rref:
+    case pk::use:
       g.fail("ctlark: rule reference inside a terminal");
       return {};
     default:

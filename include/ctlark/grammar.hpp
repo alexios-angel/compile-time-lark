@@ -25,6 +25,7 @@ struct csym {
   int lit_len;
   int prio;
   int pattern;        // terminals: root node id (-1 = not defined)
+                      // rules: number of the template (-1 = is none)
   bool bang;          // rules: ! keep all tokens
   bool cond;          // rules: ? inline when a single child
   bool inlined;       // rules: name starts with _
@@ -34,6 +35,10 @@ struct csym {
   ascii_set begins;   // terminals in use: what a match can begin with
   bool begins_beyond; // the same for characters beyond ASCII
 
+  /// Whether this is a rule with parameters. Only what is made of it can match.
+  constexpr bool is_template() const noexcept {
+    return !terminal && pattern >= 0;
+  }
   /// Whether a match of this terminal can begin with a byte.
   constexpr bool can_begin(int byte) const noexcept {
     return byte < 0x80 ? begins.has(byte) : begins_beyond;
@@ -86,7 +91,7 @@ struct grammar_view {
   constexpr int find_rule(std::string_view name) const noexcept {
     for (int i = 0; i < sym_count; ++i) {
       if (!syms[i].terminal && name_of(i) == name) {
-        return i;
+        return syms[i].is_template() ? none : i;
       }
     }
     return none;

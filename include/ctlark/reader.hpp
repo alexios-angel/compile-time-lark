@@ -14,13 +14,15 @@
 // ordinary recursive-descent parser that hands what it finds to a builder
 // (grammar_tables in compile.hpp).
 //
-//   item         !?name.priority: expansions | %ignore ... | %import ...
+//   item         !?name{a, b}.priority: expansions | %ignore ... | %import ...
 //   expansions   sequence -> alias | sequence ...   (| may start a line)
 //   sequence     atoms, each with *  +  ?  ~ n  or  ~ n..m
-//   atom         name  NAME  "text"i  "a".."z"  /regex/flags  (...)  [...]
+//   atom         argument  (...)  [...]
+//   argument     name  NAME  name{argument, ...}  "text"i  "a".."z"
+//                /regex/flags
 //
-// Comments start with // or #. Not read, so an error: %declare, %override,
-// %extend and templates name{...}.
+// Comments start with // or #. Not read, so an error: %declare, %override and
+// %extend.
 
 namespace ctlark::detail {
 
@@ -109,6 +111,7 @@ private:
   }
 
   constexpr void read_item() noexcept {
+    b.forget_params();
     if (take('%')) {
       read_statement();
       return;
@@ -122,6 +125,9 @@ private:
       fail("only a rule can have ! or ?", at - from);
     }
     skip_spaces();
+    if (!defined.terminal && take('{')) {
+      read_params();
+    }
     int priority = 0;
     if (take('.')) {
       priority = need_number();
@@ -135,6 +141,23 @@ private:
     } else {
       read_rule(b.def_rule(defined.view, bang, cond, priority));
     }
+  }
+
+  /// Reads the parameters of a rule behind a {.
+  constexpr void read_params() noexcept {
+    const int from = at - 1;
+    do {
+      skip_spaces();
+      const name_type param = read_name();
+      if (param.terminal) {
+        fail("a parameter is written like a rule, in lower case",
+             static_cast<int>(param.view.size()));
+      }
+      b.add_param(param.view);
+      skip_spaces();
+    } while (ok() && take(','));
+    close('}', from);
+    skip_spaces();
   }
 
   constexpr void read_statement() noexcept {
@@ -262,10 +285,13 @@ private:
     return alias.view;
   }
 
-  constexpr bool at_atom() const noexcept {
+  constexpr bool at_argument() const noexcept {
     const char c = peek();
-    return c == '"' || c == '(' || c == '[' || c == '_' || is_lower(c) ||
-           is_upper(c) || (c == '/' && !at_comment());
+    return c == '"' || c == '_' || is_lower(c) || is_upper(c) ||
+           (c == '/' && !at_comment());
+  }
+  constexpr bool at_atom() const noexcept {
+    return peek() == '(' || peek() == '[' || at_argument();
   }
 
   constexpr int read_sequence() noexcept {
@@ -279,12 +305,6 @@ private:
   }
 
   constexpr int read_atom() noexcept {
-    if (peek() == '"') {
-      return read_literal();
-    }
-    if (take('/')) {
-      return read_regex();
-    }
     if (take('(')) {
       return read_group(')');
     }
@@ -293,8 +313,45 @@ private:
       b.link(self, none, read_group(']'));
       return self;
     }
+    return read_argument();
+  }
+
+  /// Reads what can stand for a parameter: a name, a text or a regex.
+  constexpr int read_argument() noexcept {
+    if (peek() == '"') {
+      return read_literal();
+    }
+    if (take('/')) {
+      return read_regex();
+    }
     const name_type used = read_name();
+    skip_spaces();
+    if (!used.terminal && take('{')) {
+      return read_use(used.view);
+    }
     return ok() ? b.add_ref(used.view, used.terminal) : 0;
+  }
+
+  /// Reads the arguments of a template behind a {.
+  constexpr int read_use(std::string_view name) noexcept {
+    const int from = at - 1;
+    if (!enter()) {
+      return 0;
+    }
+    const int self = b.add_use(name);
+    int last = none;
+    do {
+      skip_spaces();
+      if (!at_argument()) {
+        fail("an argument is a name, a text or a regex");
+        return 0;
+      }
+      last = b.link(self, last, read_argument());
+      skip_spaces();
+    } while (ok() && take(','));
+    close('}', from);
+    --depth;
+    return self;
   }
 
   /// Reads what follows an atom, and the spaces up to the next one.

@@ -174,6 +174,21 @@ def tree(number: int, question: dict) -> str:
     return test
 
 
+def refused_grammars(number: int, question: dict) -> str:
+    """Grammars that lark refuses. Its own check of templates inside of terminals is an assertion."""
+    test = f"\n// refused: {question['about']}\n"
+    for count, grammar in enumerate(question["grammars"]):
+        name = f"grammar_{number}_{count}"
+        try:
+            Lark(grammar, parser="earley", lexer="basic")
+        except (LarkError, AssertionError) as error:
+            reason = str(error).splitlines()[0]
+            test += f"// lark: {reason}\n{declared(name, grammar)}CHECK(!ctlark::grammar_valid<{name}>);\n"
+        else:
+            sys.exit(f"lark takes this grammar: {grammar}")
+    return test
+
+
 def compare_common() -> None:
     """lark sorts alternatives by the widths and the length of their regexes, so common.hpp needs those of lark's own."""
     header = (ROOT / "include/ctlark/common.hpp").read_text(encoding="utf-8")
@@ -197,7 +212,7 @@ def main() -> None:
     questions = tomllib.loads((TESTS / "lark.toml").read_text(encoding="utf-8"))
     terminals = "".join(matched(*group) for group in enumerate(questions["terminals"]))
     terminals += "".join(refused(*group) for group in enumerate(questions["refused"]))
-    trees = "".join(tree(*question) for question in enumerate(questions["trees"]))
+    trees = "".join((refused_grammars if "grammars" in one else tree)(number, one) for number, one in enumerate(questions["trees"]))
     for name, test in {
         "terminals.cpp": f'{TOP}#include "matches.hpp"\n{terminals}',
         "trees.cpp": f'{TOP}#include "values.hpp"\n{trees}',
