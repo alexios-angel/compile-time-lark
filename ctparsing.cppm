@@ -1,6 +1,7 @@
 module;
 // `import std` brings no macros, such as those that say what the standard
-// library has.
+// library has, and how long the digits of a double are.
+#include <cfloat>
 #include <version>
 
 export module ctparsing;
