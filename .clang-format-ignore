@@ -2,4 +2,5 @@
 include/ctll/*
 single-header/*
 tests/terminals.cpp
+tests/trees.cpp
 include/ctlark/unicode_tables.hpp

@@ -366,14 +366,15 @@ static constexpr ctll::fixed_string imports_text = R"(s = "hi \" there")";
 CHECK(imports::matches<imports_text>);
 CHECK(!imports::matches<"1x = 2">);
 
-// keyword merging: a literal in a rule reuses the terminal defined as
-// that literal, so the token keeps its name
+// a literal in a rule is the terminal that is defined as this literal, but
+// its token is dropped, as in lark
 static constexpr ctll::fixed_string merge_grammar = R"(
-start: "let"
+start: "let" LET
 LET: "let"
+%ignore " "
 )";
-constexpr auto merged = ctlark::parse<merge_grammar, "let">();
-CHECK(merged.child_count() == 1); // named terminals are kept
+constexpr auto merged = ctlark::parse<merge_grammar, "let let">();
+CHECK(merged.child_count() == 1);
 CHECK(merged.child<0>().type() == "LET");
 
 // _TERMINALS are filtered like anonymous ones
@@ -677,7 +678,7 @@ CHECK(ctlark::debug::dump_tokens<hello_grammar, "Hello, W0rld?">() ==
 // dump_grammar shows the lowered tables the Earley parser actually runs
 CHECK(ctlark::debug::dump_grammar<hello_grammar>() ==
       "terminal WORD\n"
-      "terminal __anon_0 ' ' %ignore\n"
+      "terminal __IGNORE_0 ' ' %ignore\n"
       "terminal COMMA ','\n"
       "terminal BANG '!'\n"
       "start: WORD COMMA WORD BANG\n");

@@ -83,7 +83,7 @@ CHECK(ctlark::debug::dump_tokens<hello_grammar, hello_input>() ==
                        "BANG '!' @12..13\n"});
 CHECK(ctlark::debug::dump_grammar<hello_grammar>() ==
       std::string_view{"terminal WORD\n"
-                       "terminal __anon_0 ' ' %ignore\n"
+                       "terminal __IGNORE_0 ' ' %ignore\n"
                        "terminal COMMA ','\n"
                        "terminal BANG '!'\n"
                        "start: WORD COMMA WORD BANG\n"});

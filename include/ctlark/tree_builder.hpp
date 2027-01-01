@@ -12,8 +12,8 @@
 //   * helper rules for groups and repetitions, and rules named _like_this,
 //     leave their children to the rule around them
 //   * a ?rule with a single child leaves that child
-//   * literals, and terminals named _LIKE_THIS, are dropped, but not from a
-//     !rule
+//   * texts in rules, and terminals named _LIKE_THIS, are dropped, but not
+//     from a !rule
 //   * an alternative with an alias is named after it
 
 namespace ctlark::detail {
@@ -112,7 +112,7 @@ private:
       const int symbol = g.rhs_pool[items.at[part] - 1];
       if (items.child[part] != 0) {
         push(work::read, items.child[part], keep_all);
-      } else if (keep_all || !g.filtered(symbol)) {
+      } else if (keep_all || !g.rhs_dropped[items.at[part] - 1]) {
         push(work::token, items.set[items.prev[part]], symbol);
       }
     }

@@ -73,7 +73,7 @@ Four layers, each feeding the next, all during compilation:
 2. **The grammar is lowered to `constexpr` tables**
    ([`compile.hpp`](include/ctlark/compile.hpp)):
    - quantifiers, groups and alternations desugar into synthetic spliced rules (a plain CFG)
-   - string literals become keyword terminals (merged with a terminal defined as the same literal, so `"let"` and `LET: "let"` are one token)
+   - literals and regexes in rules become terminals. One that is defined with a name already, such as `LET: "let"`, is used for `"let"`, too. The others get the names that lark gives them: `LET`, `COMMA` for `","`, `__ANON_0`
    - every terminal becomes a small program for a machine that matches just like Python's `re` ([`machine.hpp`](include/ctlark/machine.hpp))
 
 3. **The input is lexed and parsed as values**
@@ -120,8 +120,9 @@ Grammar syntax:
   and `(?a:...)`. Texts are in UTF-8, and `\w`, `\d`, `\s` and the flag
   `i` know the characters of Unicode that Python 3.14 knows
 
-Tree shaping matches lark: anonymous and keyword tokens are filtered
-from trees (kept under `!`), `?`/`_` inline, aliases rename (an alias
+Tree shaping matches lark: the tokens of literals in rules and of
+terminals like `_THIS` are dropped from trees (kept under `!`), those of
+regexes and of names stay, `?`/`_` inline, aliases rename (an alias
 beats `?` inlining), and token values are the matched input spans.
 
 **Not supported, by design** (grammar-text parse errors or diagnosed

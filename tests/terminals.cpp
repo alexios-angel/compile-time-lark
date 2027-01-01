@@ -779,8 +779,21 @@ CHECK(matches<terminals_20>("12.3.4", 0, {1, 1, 2, 2, 4, -1, 4, 4, 4, 4}));
 CHECK(matches<terminals_20>("", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 CHECK(matches<terminals_20>("\331\243", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 
-// terminals of common.lark: texts, names, white space and comments
+// the longer regex goes first, and lark's own are long
 static constexpr ctll::fixed_string terminals_21 =
+    "start: T0 | T1 | T2\n"
+    "%import common.INT\n"
+    "T0: INT | /[0-9a-z]+/\n"
+    "%import common.INT\n"
+    "T1: INT | /[0-9a-zA-Z]+/\n"
+    "%import common.LETTER\n"
+    "T2: LETTER | /[a-z]{1}(\?<=q)/ | /(\?:qq|q)/\n";
+CHECK(ctlark::grammar_valid<terminals_21>);
+CHECK(matches<terminals_21>("12ab", 0, {2, 4, -1}));
+CHECK(matches<terminals_21>("qq", 0, {2, 2, 2}));
+
+// terminals of common.lark: texts, names, white space and comments
+static constexpr ctll::fixed_string terminals_22 =
     "start: T0 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 | T12 | T13 | T14 | T15 | T16\n"
     "%import common._STRING_INNER\n"
     "T0: \"<\" _STRING_INNER \">\"\n"
@@ -801,32 +814,32 @@ static constexpr ctll::fixed_string terminals_21 =
     "%import common.CPP_COMMENT -> T14\n"
     "%import common.C_COMMENT -> T15\n"
     "%import common.SQL_COMMENT -> T16\n";
-CHECK(ctlark::grammar_valid<terminals_21>);
-CHECK(matches<terminals_21>("<a>b>", 0, {3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("<a\\>b>", 0, {4, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("<a\\\\>b>", 0, {5, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"a\"b\"", 0, {-1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"a\\\"b\"", 0, {-1, -1, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"a\\\\\"b\"", 0, {-1, -1, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"a\nb\"", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\"\"", 0, {-1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("abc", 0, {-1, -1, -1, 1, -1, 1, 3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("Abc_1", 0, {-1, -1, -1, -1, 1, 1, 3, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("_a1-", 0, {-1, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("1a", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\303\251", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>(" \011\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, 2, 3, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\015\n\n\015", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 4, 1, -1, 3, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\015", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("# a\nb", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1}));
-CHECK(matches<terminals_21>("// a\nb", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4, -1, -1}));
-CHECK(matches<terminals_21>("/* a\n*/ */", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 7, -1}));
-CHECK(matches<terminals_21>("/**/", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4, -1}));
-CHECK(matches<terminals_21>("/*/", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
-CHECK(matches<terminals_21>("-- a\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4}));
-CHECK(matches<terminals_21>("-", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(ctlark::grammar_valid<terminals_22>);
+CHECK(matches<terminals_22>("<a>b>", 0, {3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("<a\\>b>", 0, {4, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("<a\\\\>b>", 0, {5, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"a\"b\"", 0, {-1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"a\\\"b\"", 0, {-1, -1, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"a\\\\\"b\"", 0, {-1, -1, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"a\nb\"", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\"\"", 0, {-1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("abc", 0, {-1, -1, -1, 1, -1, 1, 3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("Abc_1", 0, {-1, -1, -1, -1, 1, 1, 3, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("_a1-", 0, {-1, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("1a", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\303\251", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>(" \011\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, 2, 3, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\015\n\n\015", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 4, 1, -1, 3, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\015", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("# a\nb", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1}));
+CHECK(matches<terminals_22>("// a\nb", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4, -1, -1}));
+CHECK(matches<terminals_22>("/* a\n*/ */", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 7, -1}));
+CHECK(matches<terminals_22>("/**/", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4, -1}));
+CHECK(matches<terminals_22>("/*/", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+CHECK(matches<terminals_22>("-- a\n", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 4}));
+CHECK(matches<terminals_22>("-", 0, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
 
 // refused: nothing to repeat
 static constexpr ctll::fixed_string refused_0_0 =

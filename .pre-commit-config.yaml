@@ -27,7 +27,7 @@ repos:
         name: answers of Python's lark up to date
         entry: tools/ask_lark.py --check
         language: system
-        files: ^(tests/(lark|terminals)\.|tools/ask_lark)
+        files: ^(tests/(lark|terminals|trees)\.|tools/ask_lark|include/ctlark/common\.)
         pass_filenames: false
       - id: unicode
         name: tables of Unicode up to date

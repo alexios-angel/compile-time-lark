@@ -104,7 +104,7 @@ namespace detail {
 // keyword literals by their content
 template <typename GT>
 constexpr bool term_is_literal(const GT &g, int sym) noexcept {
-  return g.syms[sym].keyword && g.syms[sym].lit_off >= 0;
+  return g.syms[sym].keyword;
 }
 template <typename GT>
 constexpr std::string_view term_display(const GT &g, int sym) noexcept {

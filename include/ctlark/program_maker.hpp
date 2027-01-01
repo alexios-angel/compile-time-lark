@@ -560,7 +560,8 @@ private:
     groups_before = one.asks ? groups : none;
     piece made = make_piece(g.nodes[node].child, one.flags);
     groups += one.asks ? one.groups : 0;
-    made.value = letters_of(g.pool_view(one.from, one.size));
+    made.value = one.length != 0 ? one.length
+                                 : letters_of(g.pool_view(one.from, one.size));
     made.flag_count = 0;
     for (int left = one.flags; left != 0; left &= left - 1) {
       ++made.flag_count;

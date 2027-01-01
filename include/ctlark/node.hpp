@@ -52,7 +52,8 @@ struct regex_text {
   int size;
   int flags; ///< the letters behind it, as modes
   int groups;
-  bool asks; ///< whether a part of it asks what a group has matched
+  bool asks;  ///< whether a part of it asks what a group has matched
+  int length; ///< of lark's own wording if that is another one, or else 0
 };
 
 /// The mode that a letter stands for, or none.

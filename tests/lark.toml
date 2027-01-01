@@ -1,4 +1,5 @@
-# Questions for Python's lark. tools/ask_lark.py asks them, and writes the answers to tests/terminals.cpp.
+# Questions for Python's lark. tools/ask_lark.py asks them, and writes the answers to tests/terminals.cpp and
+# tests/trees.cpp.
 
 # How much of each text does each terminal match? "at" is where the match begins, or else it is the begin of the text.
 
@@ -147,6 +148,11 @@ define = ["common.DIGIT", "common.HEXDIGIT", "common.INT", "common.SIGNED_INT", 
 texts = ["1", "12", "-12", "+12", "- 1", "1.5", "1.", ".5", ".", "-.5", "1e5", "1e", "1.5e+10", "-1.e-3x", "e5", "E-5", "f", "G", "12.3.4", "", "٣"]
 
 [[terminals]]
+about = "the longer regex goes first, and lark's own are long"
+define = ["common.INT | /[0-9a-z]+/", "common.INT | /[0-9a-zA-Z]+/", "common.LETTER | /[a-z]{1}(?<=q)/ | /(?:qq|q)/"]
+texts = ["12ab", "qq"]
+
+[[terminals]]
 about = "terminals of common.lark: texts, names, white space and comments"
 define = [
   '''"<" common._STRING_INNER ">"''', '''"<" common._STRING_ESC_INNER ">"''', "common.ESCAPED_STRING", "common.LCASE_LETTER", "common.UCASE_LETTER", "common.LETTER", "common.WORD", "common.CNAME", "common.WS_INLINE", "common.WS",
@@ -174,3 +180,520 @@ define = ['''/(?P<a>x)(?P<a>y)/''', '''/(?P<1>x)/''', '''/(?P<>x)/''', '''/(?P=a
 [[refused]]
 about = "ranges and looks that can't be"
 define = ['''/[b-a]/''', '''/[\w-a]/''', '''/[a-\w]/''', '''"b".."a"''', '''"ab".."c"''', '''"a"i.."c"''', '''/(?<=a+)b/''', '''/(?<=ab|c)b/''', '''/(?<!a?)b/''', '''"a"~3..2''', '''""''', '''//''']
+
+# What tree does lark make of each text, if any? `start` is the start rule, which is "start" if it isn't given.
+
+[[trees]]
+about = "a literal is dropped, the same terminal by its name is kept"
+grammar = '''
+start: "let" NAME | LET "=" LET
+LET: "let"
+NAME: /[a-z]+/
+%ignore " "
+'''
+texts = ["let x", "let = let", "let", "x"]
+
+[[trees]]
+about = "! keeps every token of its own alternatives"
+grammar = '''
+start: both plain
+!both: "a" "+" B
+plain: "a" "+" B
+B: "b"
+'''
+texts = ["a+ba+b", "a+b"]
+
+[[trees]]
+about = "! reaches into groups and repetitions"
+grammar = '''
+!start: ("a" ",")* ["b"]
+'''
+texts = ["a,a,b", "", "b"]
+
+[[trees]]
+about = "a literal without a name of its own"
+grammar = '''
+!start: "=>" "if" "+" "a b"
+'''
+texts = ["=>if+a b"]
+
+[[trees]]
+about = "a regex in a rule is kept, and is one terminal wherever it stands"
+grammar = '''
+start: /[a-z]/ "1" | /[a-z]/ "2"
+'''
+texts = ["x1", "x2", "x3"]
+
+[[trees]]
+about = "a regex in a rule that is also a terminal"
+grammar = '''
+start: /[0-9]+/ "," NUMBER
+NUMBER: /[0-9]+/
+'''
+texts = ["12,34", "12,"]
+
+[[trees]]
+about = "a range in a rule"
+grammar = '''
+start: "a".."c" "0".."9"
+'''
+texts = ["b7", "d7"]
+
+[[trees]]
+about = "? inlines a single child, but not with an alias"
+grammar = '''
+start: x x x
+?x: A
+  | A B
+  | B -> only_b
+A: "a"
+B: "b"
+'''
+texts = ["aaba", "aabb", "bbb", "aaa"]
+
+[[trees]]
+about = "both modifiers in both orders"
+grammar = '''
+start: x y
+?!x: "a" | "b" "c"
+!?y: "a" | "b" "c"
+'''
+texts = ["aa", "bca", "abc"]
+
+[[trees]]
+about = "_rules disappear"
+grammar = '''
+start: _pair _pair
+_pair: A _tail
+_tail: "," A?
+A: "a"
+'''
+texts = ["a,aa,", "a,a,a"]
+
+[[trees]]
+about = "_TERMINALS are dropped, but not by !"
+grammar = '''
+start: x y
+x: _A B
+!y: _A B
+_A: "a"
+B: "b"
+'''
+texts = ["abab"]
+
+[[trees]]
+about = "groups, repetitions and optional parts"
+grammar = '''
+start: (A | B)+ [C (A B)*] D?
+D: "d"
+A: "a"
+B: "b"
+C: "c"
+'''
+texts = ["a", "abba", "abcab", "cab", "bcababd", "ad", ""]
+
+[[trees]]
+about = "~ repeats"
+grammar = '''
+start: A ~ 2 B ~ 1..3 (A B) ~ 0..2
+A: "a"
+B: "b"
+'''
+texts = ["aab", "aabbb", "aabbabab", "ab", "aabbbb", "aabababab"]
+
+[[trees]]
+about = "left recursion"
+grammar = '''
+?sum: product | sum "+" product -> add | sum "-" product -> sub
+?product: atom | product "*" atom -> mul
+?atom: NUMBER | "-" atom -> neg | "(" sum ")"
+%import common.NUMBER
+%import common.WS_INLINE
+%ignore WS_INLINE
+'''
+start = "sum"
+texts = ["1", "1 - 2 - 3", "1+2*3", "(1+2)*-3", "1 +", "((((2))))", "- - 1.5e3"]
+
+[[trees]]
+about = "right recursion"
+grammar = '''
+start: A start | A
+A: "a"
+'''
+texts = ["a", "aaaaaa", ""]
+
+[[trees]]
+about = "rules that can be empty"
+grammar = '''
+start: a b a
+a: "x"?
+b: "y"*
+'''
+texts = ["", "x", "xyyx", "yy", "yxy"]
+
+[[trees]]
+about = "a keyword and a name, told apart by length"
+grammar = '''
+start: (kw | NAME)+
+kw: "if" | "in" | "int"
+NAME: /[a-z]+/
+%ignore " "
+'''
+texts = ["if", "iff", "in int inte", "i"]
+
+[[trees]]
+about = "a terminal's priority"
+grammar = '''
+start: (WORD | HEX)+
+HEX.2: /[a-f]{2}/
+WORD: /[a-z]{2}/
+'''
+texts = ["ab", "zz", "abzzcd"]
+
+[[trees]]
+about = "a negative priority"
+grammar = '''
+start: (ANY | X)+
+ANY.-1: /./
+X: /x/
+'''
+texts = ["xax"]
+
+[[trees]]
+about = "the lexer knows what the parser expects"
+grammar = '''
+start: pair ("," pair)*
+pair: KEY "=" VALUE
+KEY: /[a-z]+/
+VALUE: /[a-z0-9]+/
+%ignore /\s+/
+'''
+texts = ["a=b", "a=1, bc = d2", "1=a", "a=b,"]
+
+[[trees]]
+about = "flags of literals and regexes"
+grammar = '''
+start: A B C D
+A: "sel"i
+B: /[a-c]x/i
+C: /./s
+D: /[^q]/i
+'''
+texts = ["SeLbX\nr", "selAx.R", "selaxzQ", "selaxzq"]
+
+[[trees]]
+about = "classes, escapes and counts in regexes"
+grammar = '''
+start: A B C D E
+A: /[\w-]{2}/
+B: /[^\s\]a-c]/
+C: /[]x]/
+D: /\x41\.\//
+E: /(?:0|[1-9]\d*){1,}/
+'''
+texts = ["a-d]A./10", "_9d]A./0", "a-a]A./1", "a-dxA./"]
+
+[[trees]]
+about = "lookahead in a regex"
+grammar = '''
+start: (A | B)+
+A: /a(?=b)/
+B: /[ab](?!b)/
+'''
+texts = ["ab", "aab", "ba", "bb"]
+
+[[trees]]
+about = "alternatives of a terminal, and terminals inside terminals"
+grammar = '''
+start: NUM+
+NUM: SIGN? DIGITS ("." DIGITS)? | "inf"
+SIGN: "+" | "-"
+DIGITS: D+
+D: "0".."9"
+%ignore " "
+'''
+texts = ["1 -2.5 inf", "+", "3."]
+
+[[trees]]
+about = "the imported terminals"
+grammar = '''
+start: (INT "i" | SIGNED_FLOAT "f" | ESCAPED_STRING | CNAME ";" | HEXDIGIT "h")+
+%import common (INT, SIGNED_FLOAT, ESCAPED_STRING, CNAME, HEXDIGIT, WS, CPP_COMMENT, C_COMMENT)
+%ignore WS
+%ignore CPP_COMMENT
+%ignore C_COMMENT
+'''
+texts = ['12i -1.5e3f "a\"b" _x1;', "1i // x\n /* * **/ 2i", '"a', "1.f"]
+
+[[trees]]
+about = "blank space is what lark says it is"
+grammar = '''
+start: "a" WS "a"
+%import common.WS
+'''
+texts = ["a \t\r\n\fa", "a\u000Ba"]
+
+[[trees]]
+about = "lines, comments and continuations in the grammar"
+grammar = '''
+# a comment, as lark also writes it
+
+start: A   // the first one
+
+     | B C  # and the second
+A: "a"
+B: "b"
+C: "c"'''
+texts = ["a", "bc"]
+
+[[trees]]
+about = "an alternative that is empty"
+grammar = '''
+start: | A
+A: "a"
+'''
+texts = ["", "a", "aa"]
+
+[[trees]]
+about = "json, as in lark's tutorial"
+grammar = '''
+?value: dict | list | string | SIGNED_NUMBER -> number
+      | "true" -> true | "false" -> false | "null" -> null
+list: "[" [value ("," value)*] "]"
+dict: "{" [pair ("," pair)*] "}"
+pair: string ":" value
+string: ESCAPED_STRING
+%import common.ESCAPED_STRING
+%import common.SIGNED_NUMBER
+%import common.WS
+%ignore WS
+'''
+start = "value"
+texts = ['{"key": ["item0", "item1", 3.14, true, null, {}]}', "[[], [[]]]", "[1, 2", '{"a" 1}', "-1E+2"]
+
+[[trees]]
+about = "a named literal wins over a regex that matches the same"
+grammar = '''
+start: (NAME | LET)+
+NAME: /[a-z]+/
+LET: "let"
+%ignore " "
+'''
+texts = ["let lets", "x let"]
+
+[[trees]]
+about = "names of literals"
+grammar = '''
+!start: "_" "\n" "\t" " " "a_1" "1a" "=" "==" "A_1" "\r\n"
+'''
+texts = ["_\n\t a_11a===A_1\r\n"]
+
+[[trees]]
+about = "names of signs"
+grammar = '''
+!start: "." "," ":" ";" "+" "-" "*" "/" "\\" "|" "?" "!" "@" "#" "$" "%" "^" "&" "_" "<" ">" "=" "\"" "'" "`" "~" "(" ")" "{" "}" "[" "]"
+'''
+texts = ['''.,:;+-*/\|?!@#$%^&_<>="'`~(){}[]''']
+
+[[trees]]
+about = "more than ten literals without a name"
+grammar = '''
+!start: "<<" ">>" "==" "!=" "<=" ">=" "&&" "||" "->" "=>" "::" "++"
+'''
+texts = ["<<>>==!=<=>=&&||->=>::++"]
+
+[[trees]]
+about = "a literal with a flag is another terminal than one without"
+grammar = '''
+!start: "a" "a"i "a"
+'''
+texts = ["aAa", "aaa", "Aaa"]
+
+[[trees]]
+about = "a terminal of one rule's regex keeps its name everywhere"
+grammar = '''
+start: /x+/ _X
+_X: /x+/
+%ignore " "
+'''
+texts = ["x xx"]
+
+[[trees]]
+about = "an ignored literal that a rule needs"
+grammar = '''
+!start: "a" " "? "b"
+%ignore " "
+%ignore ","
+'''
+texts = ["a,b", "ab"]
+
+[[trees]]
+about = "the same regex is the same terminal, unless lark writes the imported one in another way"
+grammar = '''
+start: "i" /[0-9]+/ | "d" /[0-9]/ | "r" "0".."9" | "s" /[+-]?[0-9]+/ | "q" /[a-z]/ | "f" /x/im /x/mi
+%import common (INT, DIGIT, SIGNED_INT)
+Q: "a".."z"
+'''
+texts = ["i12", "d1", "r1", "s+1", "qq", "fxX"]
+
+[[trees]]
+about = "two names for one literal"
+grammar = '''
+!start: "x"
+A: "x"
+B: "x"
+'''
+texts = ["x"]
+
+[[trees]]
+about = "a name for a name of a literal, which comes later"
+grammar = '''
+!start: "x"
+B: A
+A: "x"
+'''
+texts = ["x"]
+
+[[trees]]
+about = "a name for a name of a literal, which comes before"
+grammar = '''
+!start: "x"
+A: "x"
+B: A
+'''
+texts = ["x"]
+
+[[trees]]
+about = "a terminal has the name that a literal would get"
+grammar = '''
+!start: "+" PLUS "if" IF "A" "a" "ab" ROW
+PLUS: "plus"
+IF: "IF"
+ROW: "a" "b"
+'''
+texts = ["+plusifIFAaabab"]
+
+[[trees]]
+about = "a literal wins over a regex of the same text"
+grammar = '''
+!start: (X | "ab")+
+X: /ab/
+'''
+texts = ["abab"]
+
+[[trees]]
+about = "several patterns to ignore in one line"
+grammar = '''
+start: A+
+A: "a"
+%ignore "x" | "y"
+     | /z+/
+%ignore "u"
+%ignore V W
+V: "v"
+W: "w"
+'''
+texts = ["xaayzzavwauva", "uxavwa"]
+
+[[trees]]
+about = "the same import twice"
+grammar = '''
+start: INT WORD
+%import common.INT
+%import common (INT, WORD)
+%import common.INT -> INT
+'''
+texts = ["1a"]
+
+# Grammars that lark refuses. They have no texts.
+
+[[trees]]
+about = "a terminal that is defined and then imported"
+grammar = '''
+start: DIGIT
+DIGIT: /[0-9]/
+%import common.DIGIT
+'''
+
+[[trees]]
+about = "a terminal that is imported and then defined"
+grammar = '''
+start: DIGIT
+%import common.DIGIT
+DIGIT: /[0-9]/
+'''
+
+[[trees]]
+about = "two imports with one name"
+grammar = '''
+start: A
+%import common.INT -> A
+%import common.WORD -> A
+'''
+
+[[trees]]
+about = "a rule with _ can't have an alias"
+grammar = '''
+start: _x
+_x: "a" -> y
+'''
+
+[[trees]]
+about = "a terminal that can match nothing"
+grammar = '''
+start: A
+A: /a*/
+'''
+
+[[trees]]
+about = "an alias in a terminal"
+grammar = '''
+start: A
+A: "a" -> b
+'''
+
+[[trees]]
+about = "names that nothing defines"
+grammar = '''
+start: A b
+A: "a"
+'''
+
+[[trees]]
+about = "a terminal defined by itself"
+grammar = '''
+start: A
+A: "a" A
+'''
+
+[[trees]]
+about = "a range from high to low"
+grammar = '''
+start: /[z-a]/
+'''
+
+[[trees]]
+about = "a count from high to low"
+grammar = '''
+start: "a" ~ 3..2
+'''
+
+[[trees]]
+about = "two quantifiers in a regex"
+grammar = '''
+start: /a**/
+'''
+
+[[trees]]
+about = "a group that never closes"
+grammar = '''
+start: ("a" "b"
+'''
+
+[[trees]]
+about = "a rule inside a terminal"
+grammar = '''
+start: A
+A: b "a"
+b: "b"
+'''

@@ -15,7 +15,7 @@
 //
 // It tries them one after the other. The longest match wins, and among equal
 // ones the one that the rules want, then the one with the highest priority,
-// then a literal, then the one that was defined first.
+// then a text before a regex, then the one that was defined first.
 
 namespace ctlark::detail {
 
@@ -69,8 +69,9 @@ private:
     if (g.syms[a].prio != g.syms[b].prio) {
       return g.syms[a].prio > g.syms[b].prio;
     }
-    if (g.syms[a].keyword != g.syms[b].keyword) {
-      return g.syms[a].keyword;
+    const bool a_is_text = g.syms[a].lit_off >= 0;
+    if (a_is_text != (g.syms[b].lit_off >= 0)) {
+      return a_is_text;
     }
     return a < b;
   }

@@ -32,8 +32,6 @@ template <typename Builder> struct reader : cursor {
     bool terminal = false;
   };
 
-  enum class defines { rule, terminal, ignore };
-
   /// Says whether the text is a grammar.
   constexpr bool read() noexcept {
     skip_blank();
@@ -133,16 +131,15 @@ private:
       return;
     }
     if (defined.terminal) {
-      read_expansions(defines::terminal, b.def_term(defined.view, priority));
+      b.def_term(defined.view, priority, read_pattern());
     } else {
-      read_expansions(defines::rule,
-                      b.def_rule(defined.view, bang, cond, priority));
+      read_rule(b.def_rule(defined.view, bang, cond, priority));
     }
   }
 
   constexpr void read_statement() noexcept {
     if (take("ignore")) {
-      read_expansions(defines::ignore, none);
+      b.add_ignore(read_pattern());
     } else if (take("import")) {
       read_import();
     } else {
@@ -197,13 +194,17 @@ private:
       b.fail("ctlark: %import supports only common.<NAME>");
       return;
     }
-    const std::string_view body = common_body(terminal);
-    if (body.empty()) {
+    const common_terminal found = find_common(terminal);
+    if (found.body.empty()) {
       b.fail("ctlark: %import: not a supported common.* terminal", terminal);
       return;
     }
-    reader imported{{body}, b};
-    b.def_import(alias, imported.read_sequence());
+    reader imported{{found.body}, b};
+    const int root = imported.read_sequence();
+    if (ok()) {
+      b.regexes[b.nodes[b.unwrapped(root)].a].length = found.length;
+      b.def_import(alias, root);
+    }
   }
 
   // Expansions
@@ -217,27 +218,34 @@ private:
     return take('|');
   }
 
-  constexpr void read_expansions(defines what, int symbol) noexcept {
+  constexpr void read_rule(int symbol) noexcept {
     bool line_over = false;
     do {
       const int root = read_sequence();
       const std::string_view alias = read_alias();
-      if (!ok()) {
-        return;
-      }
-      if (what == defines::rule) {
+      if (ok()) {
         b.add_alternative(symbol, root, alias);
-      } else if (!alias.empty()) {
-        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
-      } else if (what == defines::terminal) {
-        b.add_term_alternative(symbol, root);
-      } else {
-        b.add_ignore(root);
       }
     } while (take_or(line_over));
     if (!line_over) {
       fail("this fits nowhere");
     }
+  }
+
+  /// Reads the alternatives of a terminal, or of what to ignore.
+  constexpr int read_pattern() noexcept {
+    bool line_over = false;
+    int all = none;
+    do {
+      all = b.add_way(all, read_sequence());
+      if (!read_alias().empty()) {
+        b.fail("ctlark: an alias (->) is only for the alternatives of a rule");
+      }
+    } while (take_or(line_over));
+    if (!line_over) {
+      fail("this fits nowhere");
+    }
+    return all;
   }
 
   constexpr std::string_view read_alias() noexcept {
@@ -391,7 +399,19 @@ private:
     if (any_case || low.count != 1 || high.count != 1 || low.last > high.last) {
       fail("this is no range from a lower to a higher character", at - from);
     }
-    return b.add(pk::range, low.last, high.last);
+    return make_range(low.last, high.last);
+  }
+
+  /// lark makes the regex [a-z] of "a".."z".
+  constexpr int make_range(int low, int high) noexcept {
+    const int from = b.pool_count;
+    b.pool_push('[');
+    b.pool_add_character(low);
+    b.pool_push('-');
+    b.pool_add_character(high);
+    b.pool_push(']');
+    return wrap(pk::rx, b.add(pk::range, low, high),
+                b.add_regex({from, b.pool_count - from, 0, 0, false, 0}));
   }
 
   /// Reads a regex behind its first slash. It ends at the first slash that has
@@ -423,7 +443,7 @@ private:
     }
     return wrap(
         pk::rx, all,
-        b.add_regex({in_pool, size, flags, inside.groups, inside.asks}));
+        b.add_regex({in_pool, size, flags, inside.groups, inside.asks, 0}));
   }
 
   /// Reads a character of a regex, or an escape, and adds what lark makes of it
