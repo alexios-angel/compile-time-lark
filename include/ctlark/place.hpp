@@ -2,6 +2,7 @@
 #define CTLARK__PLACE__HPP
 
 #include "output.hpp"
+#include "position.hpp"
 #include "tree_builder.hpp"
 #ifndef CTLARK_IN_A_MODULE
 #include <cstddef>
@@ -13,16 +14,21 @@
 
 namespace ctlark::detail {
 
+/// How many bytes lie between two marks. Each mark knows its line and column,
+/// so that nobody has to count them from the begin of a long text.
+inline constexpr std::size_t mark_distance = 256;
+
 /// A node of a tree, and what it takes to tell all about it.
 struct place {
   const grammar_view *grammar;
   const char *text;
   const stored_node *nodes;
+  const source_position *marks; ///< of the text, or none
   int id;
 
   constexpr const place &where() const noexcept { return *this; }
   constexpr place rooted(int other) const noexcept {
-    return {grammar, text, nodes, other};
+    return {grammar, text, nodes, marks, other};
   }
 
   constexpr bool is_token() const noexcept { return nodes[id].is_token(); }
@@ -41,6 +47,13 @@ struct place {
     const int begin = nodes[id].begin;
     return std::string_view{text + begin,
                             static_cast<std::size_t>(nodes[id].end - begin)};
+  }
+  /// The line and the column of a byte of the text.
+  constexpr source_position locate(int byte) const noexcept {
+    const auto at = static_cast<std::size_t>(byte);
+    return ctlark::locate(std::string_view{text, at}, at,
+                          marks == nullptr ? source_position{}
+                                           : marks[at / mark_distance]);
   }
 };
 

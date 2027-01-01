@@ -22,7 +22,8 @@
 
 - `include/ctlark.hpp`: what users call. Everything under `ctlark::detail` may change.
 - `include/ctlark/lark.hpp`: the parser as an object. `node.hpp` has the trees that it gives, and
-  `place.hpp` walks through their nodes, without recursion and without memory. The names are those of
+  `place.hpp` walks through their nodes, without recursion and without memory. `parse_tree.hpp` has
+  those that own their text, and `unexpected.hpp` what becomes of a wrong one. The names are those of
   Python's lark, and what has a name there does the same here.
 - `include/ctlark/static_parse.hpp` makes the tables of a grammar and the tree of a text, each once.
 - `include/ctlark/reader.hpp` reads the text of a grammar into the nodes of `ast.hpp`, and

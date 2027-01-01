@@ -25,9 +25,10 @@ namespace ctlark::detail {
 
 enum class perr : std::uint8_t {
   nothing,
-  lex,     // no terminal matches at this place
-  parse,   // the text ends too early
-  overflow // it needs more room
+  lex,      // no terminal matches at this place
+  parse,    // the text ends too early
+  overflow, // it needs more room
+  no_start  // the grammar doesn't have the start rule
 };
 
 /// How many expected terminals a failure names. It counts the others.
@@ -161,7 +162,7 @@ private:
       case perr::parse:
         trace->event("earley: rejected at the end (offset)", {}, offset);
         break;
-      case perr::overflow:
+      default:
         trace->event("earley: too many items (offset)", {}, offset);
         break;
       }

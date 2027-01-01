@@ -55,13 +55,25 @@ NUMBER: /[0-9]+(\.[0-9]+)?/
 )x";
 
 constexpr ctlark::lark<calc> parser;
-constexpr auto e = parser.parse<"10 - 4 - 3">();
+constexpr auto e = parser.parse("10 - 4 - 3");
 static_assert(e.data() == "sub");                 // (10 - 4) - 3: left associative
 static_assert(e.children()[0].data() == "sub");
 ```
 
-`examples/calc.cpp` folds that tree into a `double` with a recursive
-`if constexpr` visitor — arithmetic proven by `static_assert`.
+The same call reads what comes while the program runs:
+
+```c++
+for (std::string line; std::getline(std::cin, line);) {
+  try {
+    std::cout << parser.parse(line).pretty();
+  } catch (const ctlark::unexpected_input &error) {
+    std::cerr << error.what() << '\n'; // the line, a mark below the place, and what could come there
+  }
+}
+```
+
+`examples/calc.cpp` folds such a tree into a `double` — arithmetic
+proven by `static_assert`.
 
 ## How it works
 
@@ -160,15 +172,24 @@ template <grammar> constexpr error_info_t ctlark::grammar_error_info();
 
 // the parser as an object, as in Python. Its trees are values
 template <grammar, start = "start"> class ctlark::lark {
-    static constexpr bool valid;
+    static constexpr auto parse(text, std::string_view from = start);     // throws
+    static constexpr auto try_parse(text, std::string_view from = start); // a tree or an error
+    template <input, from = start> static constexpr node parse();         // a constant
+    template <input, from = start> static constexpr bool matches;
+    static constexpr bool valid;                                          // the grammar
     static constexpr std::string_view error();
-    template <input, start> static constexpr node parse();
-    template <input, start> static constexpr bool matches;
 };
 ```
 
-What `parser.parse<"...">()` gives is a `ctlark::node`, a tree or a token, with the names that
-Python's lark gives to everything:
+There are three ways to hand over a text:
+
+| | when | what it gives |
+|------|-----------|-----------|
+| `parser.parse("1 + 2")` | While compiling as well as running. A literal of at most 1,023 bytes, whose tree has no more than about two nodes for each byte | A tree that owns everything, in arrays. It can be a constant |
+| `parser.parse(text)` | While running. A `std::string`, a `std::string_view` or a buffer of any length. From C++20 on also inside of a constant | A `ctlark::parse_tree`, which owns everything, on the heap |
+| `parser.parse<"1 + 2">()` | Always while compiling | A `ctlark::node`, which looks into that constant |
+
+All three give a tree or a token, with the names that Python's lark gives to everything:
 
 | | |
 |------|-----------|
@@ -183,6 +204,39 @@ Python's lark gives to everything:
 Lines and columns count from 1, as in lark. `start_pos()` counts bytes, where lark counts
 characters. `iter_subtrees()` gives children before their parents, from the left to the right. Trees
 can be compared with `==`, and all of this works in a constant as well as while a program runs.
+
+A part of a tree is a `ctlark::node`. It looks into the tree, so it is cheap to copy, and good for
+as long as the tree is there. What you take out of a temporary tree takes the tree along, so both of
+these are fine:
+
+```c++
+for (auto child : parser.parse(line).children()) { ... }
+auto last = parser.parse(line).children()[-1];
+```
+
+To keep a part without the rest, make a tree of it: `ctlark::parse_tree first = tree.children()[0];`
+
+**When a text is wrong**, `parse` throws what Python's lark raises, and `try_parse` gives the same
+as a value:
+
+```c++
+try {
+  use(parser.parse(line));
+} catch (const ctlark::unexpected_characters &error) { // nothing that is expected matches there
+  error.line(), error.column(), error.pos_in_stream(), error.expected(), error.get_context();
+} catch (const ctlark::unexpected_eof &error) {        // the text ends too early
+}                                                      // both are an unexpected_input
+
+if (const auto tree = parser.try_parse(line)) {
+  use(*tree);
+} else {
+  std::cerr << tree.message() << '\n'; // tree.error() has the same as numbers
+}
+```
+
+In a constant there is nobody who could catch that, so the compiler stops. It names the function
+`no_expected_terminal_matches_here` or `the_text_ends_too_early`, and clang shows the line and the
+column next to it: `in call to 'stop_at_line_and_column<unsigned long>(1, 9, 1)'`.
 
 The types that `ctlark::parse` gives:
 

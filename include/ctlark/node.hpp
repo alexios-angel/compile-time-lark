@@ -3,6 +3,7 @@
 
 #include "../ctll/utilities.hpp"
 #include "error.hpp"
+#include "parse_memory.hpp"
 #include "place.hpp"
 #include "position.hpp"
 #ifndef CTLARK_IN_A_MODULE
@@ -41,8 +42,8 @@ CTLL_EXPORT template <typename Memory, typename Order, typename Wanted>
 class node_search;
 CTLL_EXPORT template <typename Memory, typename Format> class printed;
 
-/// A tree or a token that belongs to a tree. It is as cheap to copy as a
-/// pointer, and good for as long as that tree is there.
+/// A tree or a token that belongs to a tree. It is cheap to copy, and good for
+/// as long as that tree is there.
 CTLL_EXPORT using node = basic_node<detail::place>;
 
 namespace detail {
@@ -76,6 +77,15 @@ template <typename Memory> class basic_node {
 public:
   constexpr explicit basic_node(Memory memory) noexcept
       : memory_(static_cast<Memory &&>(memory)) {}
+
+  /// Copies a tree, or a part of one, so that it owns all of it.
+  template <typename Other, typename Mine = Memory,
+            std::enable_if_t<!std::is_same_v<Mine, Other> &&
+                                 !std::is_same_v<Mine, detail::place> &&
+                                 std::is_constructible_v<Mine, detail::place>,
+                             int> = 0>
+  CTLARK_CONSTEXPR_VECTOR basic_node(const basic_node<Other> &tree)
+      : memory_(tree.where()) {}
 
   /// Looks at a tree without taking it along.
   template <typename Other, typename Mine = Memory,
@@ -238,13 +248,10 @@ private:
   constexpr std::string_view value_of_lvalue() const { return value(); }
 
   constexpr source_position start() const noexcept {
-    return locate(whole_text(), start_pos());
+    return where().locate(where().nodes[where().id].begin);
   }
   constexpr source_position end() const noexcept {
-    return locate(whole_text(), end_pos());
-  }
-  constexpr std::string_view whole_text() const noexcept {
-    return std::string_view{where().text, end_pos()};
+    return where().locate(where().nodes[where().id].end);
   }
 
   template <std::size_t... I>

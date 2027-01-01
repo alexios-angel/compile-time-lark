@@ -34,7 +34,7 @@ CTLL_EXPORT enum class error_kind : std::uint8_t {
   no_start_rule, // the requested start rule is not defined in the grammar
   lex,           // no expected terminal matches the input at the position
   parse,         // the token stream does not derive from the start rule
-  overflow       // an internal pool was exhausted (input too large)
+  overflow       // the text or its tree needs more memory than there is
 };
 
 CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
@@ -93,8 +93,11 @@ constexpr std::string_view term_display(const grammar_view &g,
 inline constexpr std::size_t snippet_width = 72;
 inline constexpr std::size_t snippet_caret_max = 60;
 
+/// Writes the line around a place, and below it a mark that shows the place.
+/// Both begin with a margin.
 template <typename Sink>
-constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
+constexpr void put_context(Sink &s, std::string_view text, std::size_t pos,
+                           std::string_view margin) {
   if (pos > text.size()) {
     pos = text.size();
   }
@@ -123,12 +126,13 @@ constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
       ++we;
     }
   }
-  s.put("\n  ");
+  s.put(margin);
   for (std::size_t i = ws; i < we; ++i) {
     const char c = text[i];
     s.put((c == '\t' || c == '\r') ? std::string_view{" "} : text.substr(i, 1));
   }
-  s.put("\n  ");
+  s.put("\n");
+  s.put(margin);
   for (std::size_t i = ws; i < pos; ++i) {
     s.put(is_inside(i) ? "" : " ");
   }
@@ -164,7 +168,7 @@ constexpr std::string_view name_of_error(error_kind kind) noexcept {
   case error_kind::parse:
     return "syntax error";
   default:
-    return "capacity overflow";
+    return "too little memory";
   }
 }
 
@@ -177,8 +181,7 @@ constexpr std::string_view reason_of_error(error_kind kind,
     return is_at_end ? "unexpected end of input"
                      : "the input does not match the grammar here";
   default:
-    return "an internal pool was exhausted (the input is too large for the "
-           "compiled limits)";
+    return "the text can be read in too many ways, or its tree is too large";
   }
 }
 
@@ -214,7 +217,8 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
   s.put(kind == error_kind::bad_grammar_text
             ? grammar_problem
             : reason_of_error(kind, pos >= text.size()));
-  render_snippet(s, text, pos);
+  s.put("\n");
+  put_context(s, text, pos, "  ");
   render_expected(s, g, failure);
 }
 
@@ -228,6 +232,8 @@ constexpr error_kind kind_of(perr failure) noexcept {
     return error_kind::parse;
   case perr::overflow:
     return error_kind::overflow;
+  case perr::no_start:
+    return error_kind::no_start_rule;
   }
   return error_kind::parse;
 }

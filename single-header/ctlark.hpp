@@ -2743,9 +2743,10 @@ namespace ctlark::detail {
 
 enum class perr : std::uint8_t {
   nothing,
-  lex,     // no terminal matches at this place
-  parse,   // the text ends too early
-  overflow // it needs more room
+  lex,      // no terminal matches at this place
+  parse,    // the text ends too early
+  overflow, // it needs more room
+  no_start  // the grammar doesn't have the start rule
 };
 
 /// How many expected terminals a failure names. It counts the others.
@@ -2879,7 +2880,7 @@ private:
       case perr::parse:
         trace->event("earley: rejected at the end (offset)", {}, offset);
         break;
-      case perr::overflow:
+      default:
         trace->event("earley: too many items (offset)", {}, offset);
         break;
       }
@@ -2972,19 +2973,21 @@ constexpr bool begins_character(char byte) noexcept {
 
 } // namespace detail
 
-CTLL_EXPORT constexpr source_position locate(std::string_view text,
-                                             std::size_t offset) noexcept {
-  source_position p{};
-  p.offset = offset < text.size() ? offset : text.size();
-  for (std::size_t i = 0; i < p.offset; ++i) {
-    if (text[i] == '\n') {
-      ++p.line;
-      p.column = 1;
-    } else if (detail::begins_character(text[i])) {
-      ++p.column;
+/// The line and the column of a byte. It counts from the begin of the text, or
+/// from a place before that byte.
+CTLL_EXPORT constexpr source_position
+locate(std::string_view text, std::size_t offset,
+       source_position from = {}) noexcept {
+  const std::size_t to = offset < text.size() ? offset : text.size();
+  for (; from.offset < to; ++from.offset) {
+    if (text[from.offset] == '\n') {
+      ++from.line;
+      from.column = 1;
+    } else if (detail::begins_character(text[from.offset])) {
+      ++from.column;
     }
   }
-  return p;
+  return from;
 }
 
 } // namespace ctlark
@@ -3663,7 +3666,7 @@ CTLL_EXPORT enum class error_kind : std::uint8_t {
   no_start_rule, // the requested start rule is not defined in the grammar
   lex,           // no expected terminal matches the input at the position
   parse,         // the token stream does not derive from the start rule
-  overflow       // an internal pool was exhausted (input too large)
+  overflow       // the text or its tree needs more memory than there is
 };
 
 CTLL_EXPORT constexpr std::string_view to_string(error_kind k) noexcept {
@@ -3722,8 +3725,11 @@ constexpr std::string_view term_display(const grammar_view &g,
 inline constexpr std::size_t snippet_width = 72;
 inline constexpr std::size_t snippet_caret_max = 60;
 
+/// Writes the line around a place, and below it a mark that shows the place.
+/// Both begin with a margin.
 template <typename Sink>
-constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
+constexpr void put_context(Sink &s, std::string_view text, std::size_t pos,
+                           std::string_view margin) {
   if (pos > text.size()) {
     pos = text.size();
   }
@@ -3752,12 +3758,13 @@ constexpr void render_snippet(Sink &s, std::string_view text, std::size_t pos) {
       ++we;
     }
   }
-  s.put("\n  ");
+  s.put(margin);
   for (std::size_t i = ws; i < we; ++i) {
     const char c = text[i];
     s.put((c == '\t' || c == '\r') ? std::string_view{" "} : text.substr(i, 1));
   }
-  s.put("\n  ");
+  s.put("\n");
+  s.put(margin);
   for (std::size_t i = ws; i < pos; ++i) {
     s.put(is_inside(i) ? "" : " ");
   }
@@ -3793,7 +3800,7 @@ constexpr std::string_view name_of_error(error_kind kind) noexcept {
   case error_kind::parse:
     return "syntax error";
   default:
-    return "capacity overflow";
+    return "too little memory";
   }
 }
 
@@ -3806,8 +3813,7 @@ constexpr std::string_view reason_of_error(error_kind kind,
     return is_at_end ? "unexpected end of input"
                      : "the input does not match the grammar here";
   default:
-    return "an internal pool was exhausted (the input is too large for the "
-           "compiled limits)";
+    return "the text can be read in too many ways, or its tree is too large";
   }
 }
 
@@ -3843,7 +3849,8 @@ constexpr void render_error(Sink &s, const grammar_view &g, error_kind kind,
   s.put(kind == error_kind::bad_grammar_text
             ? grammar_problem
             : reason_of_error(kind, pos >= text.size()));
-  render_snippet(s, text, pos);
+  s.put("\n");
+  put_context(s, text, pos, "  ");
   render_expected(s, g, failure);
 }
 
@@ -3857,6 +3864,8 @@ constexpr error_kind kind_of(perr failure) noexcept {
     return error_kind::parse;
   case perr::overflow:
     return error_kind::overflow;
+  case perr::no_start:
+    return error_kind::no_start_rule;
   }
   return error_kind::parse;
 }
@@ -7017,9 +7026,9 @@ constexpr void has_to_parse() noexcept {
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(pd::start_sym < 0 || pd::result.failure.kind != perr::overflow,
-                "ctlark: an internal pool overflowed - the input is too large "
-                "for the compiled "
-                "limits (see the README section on constexpr budgets)");
+                "ctlark: too little memory: the text can be read in too many "
+                "ways, or its tree is too large (see \"Too much for a "
+                "compiler\" in the README)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif
@@ -7463,16 +7472,21 @@ template <typename Error> [[noreturn]] void fail([[maybe_unused]] Error error) {
 
 namespace ctlark::detail {
 
+/// How many bytes lie between two marks. Each mark knows its line and column,
+/// so that nobody has to count them from the begin of a long text.
+inline constexpr std::size_t mark_distance = 256;
+
 /// A node of a tree, and what it takes to tell all about it.
 struct place {
   const grammar_view *grammar;
   const char *text;
   const stored_node *nodes;
+  const source_position *marks; ///< of the text, or none
   int id;
 
   constexpr const place &where() const noexcept { return *this; }
   constexpr place rooted(int other) const noexcept {
-    return {grammar, text, nodes, other};
+    return {grammar, text, nodes, marks, other};
   }
 
   constexpr bool is_token() const noexcept { return nodes[id].is_token(); }
@@ -7491,6 +7505,13 @@ struct place {
     const int begin = nodes[id].begin;
     return std::string_view{text + begin,
                             static_cast<std::size_t>(nodes[id].end - begin)};
+  }
+  /// The line and the column of a byte of the text.
+  constexpr source_position locate(int byte) const noexcept {
+    const auto at = static_cast<std::size_t>(byte);
+    return ctlark::locate(std::string_view{text, at}, at,
+                          marks == nullptr ? source_position{}
+                                           : marks[at / mark_distance]);
   }
 };
 
@@ -7657,8 +7678,8 @@ CTLL_EXPORT template <typename Memory, typename Order, typename Wanted>
 class node_search;
 CTLL_EXPORT template <typename Memory, typename Format> class printed;
 
-/// A tree or a token that belongs to a tree. It is as cheap to copy as a
-/// pointer, and good for as long as that tree is there.
+/// A tree or a token that belongs to a tree. It is cheap to copy, and good for
+/// as long as that tree is there.
 CTLL_EXPORT using node = basic_node<detail::place>;
 
 namespace detail {
@@ -7692,6 +7713,15 @@ template <typename Memory> class basic_node {
 public:
   constexpr explicit basic_node(Memory memory) noexcept
       : memory_(static_cast<Memory &&>(memory)) {}
+
+  /// Copies a tree, or a part of one, so that it owns all of it.
+  template <typename Other, typename Mine = Memory,
+            std::enable_if_t<!std::is_same_v<Mine, Other> &&
+                                 !std::is_same_v<Mine, detail::place> &&
+                                 std::is_constructible_v<Mine, detail::place>,
+                             int> = 0>
+  CTLARK_CONSTEXPR_VECTOR basic_node(const basic_node<Other> &tree)
+      : memory_(tree.where()) {}
 
   /// Looks at a tree without taking it along.
   template <typename Other, typename Mine = Memory,
@@ -7854,13 +7884,10 @@ private:
   constexpr std::string_view value_of_lvalue() const { return value(); }
 
   constexpr source_position start() const noexcept {
-    return locate(whole_text(), start_pos());
+    return where().locate(where().nodes[where().id].begin);
   }
   constexpr source_position end() const noexcept {
-    return locate(whole_text(), end_pos());
-  }
-  constexpr std::string_view whole_text() const noexcept {
-    return std::string_view{where().text, end_pos()};
+    return where().locate(where().nodes[where().id].end);
   }
 
   template <std::size_t... I>
@@ -8235,23 +8262,479 @@ basic_node<Memory>::children() const & noexcept {
 } // namespace ctlark
 
 #endif
+#ifndef CTLARK__PARSE_TREE__HPP
+#define CTLARK__PARSE_TREE__HPP
+
 #ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#include <vector>
+#endif
+
+// Trees that own all that belongs to them, with a copy of the text. One is made
+// of arrays, so that it can be a constant. The other one is on the heap, and as
+// long as it has to be.
+
+namespace ctlark {
+
+namespace detail {
+
+/// A tree with its text, of at most Length bytes with a '\0' at the end.
+template <std::size_t Length> struct array_memory {
+  static constexpr std::size_t node_count = 2 * Length + 64;
+
+  const grammar_view *grammar = nullptr;
+  int id = none;
+  stored_node nodes[node_count]{};
+  char text[Length]{};
+
+  constexpr place where() const noexcept {
+    return {grammar, text, nodes, nullptr, id};
+  }
+  constexpr array_memory rooted(int other) && noexcept {
+    array_memory moved = *this;
+    moved.id = other;
+    return moved;
+  }
+};
+
+/// A mark for each `mark_distance` bytes of a text.
+CTLARK_CONSTEXPR_VECTOR std::vector<source_position>
+marks_of(std::string_view text) {
+  std::vector<source_position> marks{};
+  source_position at{};
+  for (std::size_t i = 0; i <= text.size(); i += mark_distance) {
+    at = locate(text, i, at);
+    marks.push_back(at);
+  }
+  return marks;
+}
+
+/// A tree with its text, both on the heap.
+struct heap_tree {
+  const grammar_view *grammar = nullptr;
+  int id = none;
+  std::vector<stored_node> nodes{};
+  std::vector<char> text{};
+  std::vector<source_position> marks{};
+
+  CTLARK_CONSTEXPR_VECTOR heap_tree() noexcept = default;
+  /// A copy of a tree, with all that lies before its root. That is more than
+  /// what belongs to it, but never less.
+  CTLARK_CONSTEXPR_VECTOR explicit heap_tree(const place &root)
+      : grammar(root.grammar), id(root.id),
+        nodes(root.nodes, root.nodes + id + 1),
+        text(root.text, root.text + root.nodes[id].end),
+        marks(marks_of(std::string_view{text.data(), text.size()})) {}
+
+  CTLARK_CONSTEXPR_VECTOR place where() const noexcept {
+    return {grammar, text.data(), nodes.data(), marks.data(), id};
+  }
+  CTLARK_CONSTEXPR_VECTOR heap_tree rooted(int other) && noexcept {
+    id = other;
+    return static_cast<heap_tree &&>(*this);
+  }
+};
+
+} // namespace detail
+
+/// A tree that was made while a program ran. It owns its nodes and its text.
+CTLL_EXPORT using parse_tree = basic_node<detail::heap_tree>;
+
+/// A tree that can be a constant. It owns its nodes and its text, too.
+CTLL_EXPORT template <std::size_t Length>
+using constant_tree = basic_node<detail::array_memory<Length>>;
+
+namespace detail {
+
+// These are templates only so that nobody pays for them who doesn't use them.
+
+/// Makes the tree of what a parser has read. Gives false if that isn't possible
+/// with any amount of memory.
+template <typename Parser>
+CTLARK_CONSTEXPR_VECTOR bool build_on_heap(std::vector<stored_node> &nodes,
+                                           const Parser &p) {
+  for (int level = 0;; ++level) {
+    const std::size_t size =
+        size_at(2 * static_cast<std::uint64_t>(p.token_count) + 64, level);
+    if (size > 0x7FFFFFFF) {
+      return false;
+    }
+    std::vector<task> tasks(size);
+    std::vector<stored_node> kids(size);
+    nodes.resize(size);
+    tree_builder<Parser> builder{
+        p, {size, tasks.data(), kids.data(), nodes.data()}};
+    builder.build();
+    if (!builder.overflow) {
+      nodes.resize(static_cast<std::size_t>(builder.node_count));
+      nodes.shrink_to_fit();
+      return true;
+    }
+  }
+}
+
+/// Reads a text, with more and more memory until that is enough.
+template <typename Tracer = null_tracer>
+CTLARK_CONSTEXPR_VECTOR parse_failure
+parse_on_heap(std::vector<stored_node> &nodes, const grammar_view &g,
+              std::string_view text, int start) {
+  parse_failure failure{};
+  for (int level = 0;; ++level) {
+    const parse_sizes sizes = sizes_for(g, text.size(), level);
+    if (!sizes.are_possible()) {
+      failure.kind = perr::overflow;
+      return failure;
+    }
+    heap_memory memory{sizes};
+    parser<Tracer> p{g, text, memory.room(sizes)};
+    p.run(start);
+    failure = p.failure;
+    if (failure.kind == perr::nothing && !build_on_heap(nodes, p)) {
+      failure.kind = perr::overflow;
+      return failure;
+    }
+    if (failure.kind != perr::overflow) {
+      return failure;
+    }
+  }
+}
+
+inline constexpr parse_failure no_start{perr::no_start};
+
+/// Reads a text into a tree on the heap. The start rule is `none` if the
+/// grammar doesn't have it.
+template <typename Grammar>
+CTLARK_CONSTEXPR_VECTOR parse_failure read_text(heap_tree &tree,
+                                                std::string_view text,
+                                                int start) {
+  tree.grammar = &Grammar::view;
+  tree.text.assign(text.begin(), text.end());
+  tree.marks = marks_of(text);
+  if (start == none) {
+    return no_start;
+  }
+  const parse_failure failure =
+      parse_on_heap(tree.nodes, Grammar::view, text, start);
+  tree.id = static_cast<int>(tree.nodes.size()) - 1;
+  return failure;
+}
+
+/// The sizes of the memory for all literals that are about as long.
+template <typename Grammar, std::size_t Length, int Level>
+struct literal_sizes {
+  static constexpr parse_sizes sizes = sizes_for(Grammar::view, Length, Level);
+};
+
+/// Keeps the nodes, if there is enough room for them.
+template <std::size_t Length>
+constexpr void keep(array_memory<Length> &tree, parse_failure &failure,
+                    const stored_node *nodes, int count) noexcept {
+  if (static_cast<std::size_t>(count) > tree.node_count) {
+    failure.kind = perr::overflow;
+    return;
+  }
+  tree.id = copy_all(nodes, count, tree.nodes) - 1;
+}
+
+/// Reads a text while compiling.
+template <typename Grammar, int Level, std::size_t Length>
+constexpr parse_failure read_with_arrays(array_memory<Length> &tree,
+                                         std::string_view text,
+                                         int start) noexcept {
+  using memory_sizes = literal_sizes<Grammar, Length, Level>;
+  const auto tables = Grammar::tables; // GCC 9 would copy it for each element
+  parser_memory<memory_sizes::sizes> memory{};
+  parse_result<memory_sizes::sizes.nodes> made{};
+  parse_into(made, tables.view(), text, start, memory.room(),
+             memory.tree(made.nodes));
+  keep(tree, made.failure, made.nodes, made.node_count);
+  return made.failure;
+}
+
+/// Reads a text in a program that runs, where big arrays would take the stack.
+template <typename Grammar, std::size_t Length>
+parse_failure read_with_heap(array_memory<Length> &tree, std::string_view text,
+                             int start) {
+  std::vector<stored_node> nodes{};
+  parse_failure failure = parse_on_heap(nodes, Grammar::view, text, start);
+  keep(tree, failure, nodes.data(), static_cast<int>(nodes.size()));
+  return failure;
+}
+
+/// Reads a text into a tree that is made of arrays.
+template <typename Grammar, std::size_t Length>
+constexpr parse_failure read_text(array_memory<Length> &tree,
+                                  std::string_view text, int start) {
+  tree.grammar = &Grammar::view;
+  copy_sink{tree.text}.put(text);
+  if (start == none) {
+    return no_start;
+  }
+  const std::string_view copy{tree.text, text.size()};
+  if (!is_constant_evaluated()) {
+    return read_with_heap<Grammar>(tree, copy, start);
+  }
+  const parse_failure failure = read_with_arrays<Grammar, 0>(tree, copy, start);
+  return failure.kind == perr::overflow
+             ? read_with_arrays<Grammar, last_level>(tree, copy, start)
+             : failure;
+}
+
+} // namespace detail
+
+} // namespace ctlark
+
+#endif
+#ifndef CTLARK__UNEXPECTED__HPP
+#define CTLARK__UNEXPECTED__HPP
+
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
+#include <string_view>
+#include <vector>
+#endif
+
+// What becomes of a text that doesn't match its grammar. A program that runs
+// gets one of the exceptions that Python's lark has for this:
+//
+//   try {
+//     const auto tree = parser.parse(line);
+//   } catch (const ctlark::unexpected_input &error) {
+//     std::cerr << error.what() << '\n';
+//   }
+//
+// or asks with try_parse(), which gives a `parsed`.
+
+namespace ctlark {
+
+/// Names that lie side by side.
+CTLL_EXPORT struct name_list {
+  using value_type = std::string_view;
+  using const_iterator = const std::string_view *;
+
+  const std::string_view *first;
+  std::size_t count;
+
+  constexpr const std::string_view *begin() const noexcept { return first; }
+  constexpr const std::string_view *end() const noexcept {
+    return first + count;
+  }
+  constexpr std::size_t size() const noexcept { return count; }
+  constexpr std::string_view operator[](std::size_t i) const noexcept {
+    return first[i];
+  }
+};
+
+/// A text doesn't match its grammar. what() says where, shows the line, and
+/// lists what could have come there.
+CTLL_EXPORT class unexpected_input : public lark_error {
+public:
+  unexpected_input(std::string_view message, std::string_view context,
+                   const error_info_t &info)
+      : lark_error(message), context_(context.begin(), context.end()),
+        info_(info) {}
+
+  /// Both count from 1, and a column is a character.
+  std::size_t line() const noexcept { return info_.line; }
+  std::size_t column() const noexcept { return info_.column; }
+  /// The place in the text, in bytes from 0.
+  std::size_t pos_in_stream() const noexcept { return info_.position; }
+  /// The terminals that could have come there, but no more than twelve: their
+  /// names, or their texts if they have no name.
+  name_list expected() const noexcept {
+    return {info_.expected, static_cast<std::size_t>(info_.expected_count)};
+  }
+  /// The line, and another one with a mark below the place.
+  std::string_view get_context() const noexcept {
+    return std::string_view{context_.data(), context_.size()};
+  }
+
+private:
+  std::vector<char> context_;
+  error_info_t info_;
+};
+
+/// There is something that no terminal matches.
+CTLL_EXPORT class unexpected_characters : public unexpected_input {
+public:
+  using unexpected_input::unexpected_input;
+};
+
+/// The text ends too early.
+CTLL_EXPORT class unexpected_eof : public unexpected_input {
+public:
+  using unexpected_input::unexpected_input;
+};
+
+namespace detail {
+
+/// Writes what is wrong with a text, as error_message() does.
+struct failure_format {
+  parse_failure failure;
+  std::size_t length; ///< of the text
+  std::string_view start;
+
+  template <typename Sink>
+  constexpr void operator()(Sink &out, const place &root) const {
+    render_error(out, *root.grammar, kind_of(failure.kind),
+                 std::string_view{root.text, length},
+                 static_cast<std::size_t>(failure.at), failure, start, {});
+  }
+};
+
+/// A template only so that nobody pays for it who doesn't use it.
+template <typename Format>
+[[noreturn]] void throw_unexpected(const place &root, const Format &format) {
+  const std::string_view text{root.text, format.length};
+  const error_info_t info = info_of(*root.grammar, format.failure, text);
+  keep_sink message{};
+  format(message, root);
+  keep_sink context{};
+  put_context(context, text, info.position, "");
+  context.put("\n");
+  if (info.kind == error_kind::lex) {
+    fail(unexpected_characters{message.view(), context.view(), info});
+  }
+  if (info.kind == error_kind::parse) {
+    fail(unexpected_eof{message.view(), context.view(), info});
+  }
+  fail(lark_error{message.view()});
+}
+
+// A constant can't throw. So a compiler that makes one stops at one of these
+// functions, which are not constexpr, and says its name.
+inline void no_expected_terminal_matches_here() {}
+inline void the_text_ends_too_early() {}
+inline void the_text_needs_too_much_memory() {}
+inline void the_start_rule_is_not_defined() {}
+
+/// Compilers show the line and the column as arguments of this function. GCC
+/// wants one way through it that is a constant, which is that of no failure.
+template <typename Size>
+constexpr void stop_at_line_and_column(Size, Size, perr kind) {
+  if (kind == perr::lex) {
+    no_expected_terminal_matches_here();
+  } else if (kind == perr::parse) {
+    the_text_ends_too_early();
+  } else if (kind == perr::no_start) {
+    the_start_rule_is_not_defined();
+  } else if (kind == perr::overflow) {
+    the_text_needs_too_much_memory();
+  }
+}
+
+/// Says that a text could not be parsed.
+constexpr void report(const place &root, const failure_format &format) {
+  if (is_constant_evaluated()) {
+    const auto at = static_cast<std::size_t>(format.failure.at);
+    const source_position here =
+        ctlark::locate(std::string_view{root.text, format.length}, at);
+    stop_at_line_and_column(here.line, here.column, format.failure.kind);
+  } else {
+    throw_unexpected(root, format);
+  }
+}
+
+} // namespace detail
+
+} // namespace ctlark
+
+#endif
+#ifndef CTLARK_IN_A_MODULE
+#include <cstddef>
 #include <string_view>
 #endif
 
 // The parser as an object, with the names that things have in Python's lark:
 //
 //   constexpr ctlark::lark<grammar> parser;
-//   constexpr auto tree = parser.parse<"1 + 2">();
+//
+//   constexpr auto tree = parser.parse("1 + 2"); // while compiling
 //   static_assert(tree.data() == "add");
+//
+//   const auto tree = parser.parse(line); // in a program that runs
+//   std::cout << tree.pretty();
 
 namespace ctlark {
+
+/// A tree, or what is wrong with its text:
+///
+///   if (const auto tree = parser.try_parse(line)) {
+///     std::cout << tree->pretty();
+///   } else {
+///     std::cerr << tree.message() << '\n';
+///   }
+CTLL_EXPORT template <typename Memory> class parsed {
+public:
+  constexpr parsed(Memory memory, const detail::failure_format &format) noexcept
+      : tree_(static_cast<Memory &&>(memory)), format_(format) {}
+
+  /// Whether there is a tree. Otherwise nobody may ask for it.
+  constexpr explicit operator bool() const noexcept {
+    return format_.failure.kind == detail::perr::nothing;
+  }
+  constexpr const basic_node<Memory> &operator*() const & noexcept {
+    return tree_;
+  }
+  constexpr basic_node<Memory> &&operator*() && noexcept {
+    return static_cast<basic_node<Memory> &&>(tree_);
+  }
+  constexpr const basic_node<Memory> *operator->() const noexcept {
+    return &tree_;
+  }
+
+  /// What is wrong: its kind, its place, and what could have come there.
+  constexpr error_info_t error() const noexcept {
+    const detail::place root = tree_.where();
+    return detail::info_of(*root.grammar, format_.failure,
+                           std::string_view{root.text, format_.length});
+  }
+  /// The same in words, with the line of the text. It can be printed.
+  constexpr printed<detail::place, detail::failure_format>
+  message() const noexcept {
+    return {tree_.where(), format_};
+  }
+
+private:
+  basic_node<Memory> tree_;
+  detail::failure_format format_;
+};
 
 /// A parser for a grammar. It reads texts from its start rule, unless it is
 /// told of another one.
 CTLL_EXPORT template <CTLARK_STRING_INPUT grammar,
                       CTLARK_STRING_INPUT start = default_start_rule>
 class lark {
+  using def = detail::grammar_def<grammar>;
+#if CTLL_CNTTP_COMPILER_CHECK
+  static constexpr auto start_name = start;
+#else
+  static constexpr auto &start_name = start;
+#endif
+  static constexpr std::string_view start_rule =
+      detail::bytes_of<start_name>::view;
+
+  static constexpr std::size_t longest_literal = 1024;
+
+  /// Literals of about the same length have trees of the same type.
+  static constexpr std::size_t rounded(std::size_t length) noexcept {
+    std::size_t room = 32;
+    while (room < length && room < longest_literal) {
+      room *= 2;
+    }
+    return room;
+  }
+  template <std::size_t Length>
+  using memory_for = detail::array_memory<rounded(Length)>;
+
+  template <std::size_t Length> static constexpr void has_to_be_short() {
+    static_assert(Length <= longest_literal,
+                  "ctlark: this literal is too long for a tree that is a "
+                  "value. Write parser.parse<\"...\">() for a constant, or "
+                  "parser.parse(std::string_view{\"...\"}) while running");
+  }
+
 public:
   static constexpr bool valid = grammar_valid<grammar>;
   static constexpr std::string_view error() noexcept {
@@ -8273,9 +8756,71 @@ public:
   static constexpr node parse() noexcept {
     using made = detail::parse_def<grammar, text, from>;
     detail::has_to_parse<grammar, text, from>();
-    return node{detail::place{&made::def::view,
-                              detail::bytes_of<made::in>::view.data(),
-                              made::result.nodes, made::result.root()}};
+    return node{
+        detail::place{&made::def::view, detail::bytes_of<made::in>::view.data(),
+                      made::result.nodes, nullptr, made::result.root()}};
+  }
+
+  /// The tree of a text. Throws unexpected_input if it doesn't match.
+  static CTLARK_CONSTEXPR_VECTOR parse_tree
+  parse(std::string_view text, std::string_view from = start_rule) {
+    return read<detail::heap_tree>(text, from);
+  }
+  template <std::size_t Length>
+  static CTLARK_CONSTEXPR_VECTOR parse_tree
+  parse(char (&text)[Length], std::string_view from = start_rule) {
+    return parse(std::string_view{text}, from);
+  }
+  /// The tree of a literal, which can be a constant. That stops the compiler if
+  /// the text doesn't match.
+  template <std::size_t Length>
+  static constexpr basic_node<memory_for<Length>>
+  parse(const char (&text)[Length], std::string_view from = start_rule) {
+    has_to_be_short<Length>();
+    return read<memory_for<Length>>(text, from);
+  }
+
+  /// The tree of a text, or what is wrong with it. Doesn't throw for a text.
+  static CTLARK_CONSTEXPR_VECTOR parsed<detail::heap_tree>
+  try_parse(std::string_view text, std::string_view from = start_rule) {
+    return try_to_read<detail::heap_tree>(text, from);
+  }
+  template <std::size_t Length>
+  static CTLARK_CONSTEXPR_VECTOR parsed<detail::heap_tree>
+  try_parse(char (&text)[Length], std::string_view from = start_rule) {
+    return try_parse(std::string_view{text}, from);
+  }
+  template <std::size_t Length>
+  static constexpr parsed<memory_for<Length>>
+  try_parse(const char (&text)[Length], std::string_view from = start_rule) {
+    has_to_be_short<Length>();
+    return try_to_read<memory_for<Length>>(text, from);
+  }
+
+private:
+  template <typename Memory>
+  static constexpr detail::parse_failure
+  fill(Memory &tree, std::string_view text, std::string_view from) {
+    return detail::read_text<def>(tree, text, def::view.find_rule(from));
+  }
+
+  template <typename Memory>
+  static constexpr parsed<Memory> try_to_read(std::string_view text,
+                                              std::string_view from) {
+    Memory tree{};
+    const detail::parse_failure failure = fill(tree, text, from);
+    return {static_cast<Memory &&>(tree), {failure, text.size(), from}};
+  }
+
+  template <typename Memory>
+  static constexpr basic_node<Memory> read(std::string_view text,
+                                           std::string_view from) {
+    Memory tree{};
+    const detail::parse_failure failure = fill(tree, text, from);
+    if (failure.kind != detail::perr::nothing) {
+      detail::report(tree.where(), {failure, text.size(), from});
+    }
+    return basic_node<Memory>{static_cast<Memory &&>(tree)};
   }
 };
 

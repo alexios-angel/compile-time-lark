@@ -3,6 +3,19 @@
 
 #include <ctlark.hpp>
 
+#include <string>
+#include <string_view>
+
+/// A text that is a template argument, as the parser gets it when it runs.
+template <CTLARK_STRING_INPUT text> struct text_of {
+#if CTLL_CNTTP_COMPILER_CHECK
+  static constexpr auto here = text;
+#else
+  static constexpr auto &here = text;
+#endif
+  static constexpr std::string_view view = ctlark::detail::bytes_of<here>::view;
+};
+
 /// Writes where each node is in the text, a tree before its children: its bytes
 /// from 0, and its lines and columns from 1. A tree without a text has a `-`.
 struct places_format {
@@ -41,18 +54,42 @@ constexpr auto places(ctlark::node tree) {
                                                                {}};
 }
 
+/// Whether the parser makes the same tree once more when it runs.
+template <typename Parser>
+bool is_same_later(std::string_view text, ctlark::node tree) {
+  const ctlark::parse_tree later = Parser::parse(text);
+  return later == tree && std::string(later.repr()) == tree.repr() &&
+         std::string(places(later)) == places(tree);
+}
+
 /// Whether the value that lark<grammar>::parse<text>() gives is the same tree
 /// as the type that ctlark::parse<grammar, text>() gives.
 template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT text,
           CTLARK_STRING_INPUT start = ctlark::default_start_rule>
 constexpr bool is_same_as_type() {
+  using parser = ctlark::lark<grammar, start>;
   const auto type = ctlark::parse<grammar, text, start>();
-  const auto value = ctlark::lark<grammar, start>::template parse<text>();
+  const ctlark::node value = parser::template parse<text>();
+  if (!ctlark::detail::is_constant_evaluated() &&
+      !is_same_later<parser>(text_of<text>::view, value)) {
+    return false;
+  }
   if constexpr (type.is_tree()) {
     return value.repr() == type.repr() && value.pretty() == type.pretty();
   } else {
     return value.repr() == type.repr() && value == type.value();
   }
+}
+
+/// Whether a text is refused, while compiling and when this runs.
+template <CTLARK_STRING_INPUT grammar, CTLARK_STRING_INPUT text,
+          CTLARK_STRING_INPUT start = ctlark::default_start_rule>
+constexpr bool is_refused() {
+  if (!ctlark::detail::is_constant_evaluated() &&
+      ctlark::lark<grammar, start>::try_parse(text_of<text>::view)) {
+    return false;
+  }
+  return !ctlark::is_valid<grammar, text, start>;
 }
 
 #endif

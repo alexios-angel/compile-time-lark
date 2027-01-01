@@ -138,7 +138,7 @@ def answered(parsers: list[Lark], text: str, name: str, grammar: str, start: str
     test = f"static constexpr ctll::fixed_string {name} = {quoted(text)};\n"
     found = parsed(parsers, text)
     if found is None:
-        return test + f"CHECK(!ctlark::is_valid<{arguments}>);\n"
+        return test + f"CHECK(is_refused<{arguments}>());\n"
     test += f"CHECK(ctlark::parse<{arguments}>().repr() == {quoted(shown(found))});\n"
     if isinstance(found, Tree):
         test += f"CHECK(ctlark::parse<{arguments}>().pretty() == {quoted(found.pretty())});\n"

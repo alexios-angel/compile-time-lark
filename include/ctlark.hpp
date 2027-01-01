@@ -201,9 +201,9 @@ constexpr void has_to_parse() noexcept {
       "ctlark::error_message<grammar, input>() for the location and the "
       "expected terminals");
   static_assert(pd::start_sym < 0 || pd::result.failure.kind != perr::overflow,
-                "ctlark: an internal pool overflowed - the input is too large "
-                "for the compiled "
-                "limits (see the README section on constexpr budgets)");
+                "ctlark: too little memory: the text can be read in too many "
+                "ways, or its tree is too large (see \"Too much for a "
+                "compiler\" in the README)");
 #ifdef CTLARK_VERBOSE_ERRORS
   (void)verbose_report<grammar, input, start>();
 #endif

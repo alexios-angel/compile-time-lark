@@ -26,19 +26,21 @@ constexpr bool begins_character(char byte) noexcept {
 
 } // namespace detail
 
-CTLL_EXPORT constexpr source_position locate(std::string_view text,
-                                             std::size_t offset) noexcept {
-  source_position p{};
-  p.offset = offset < text.size() ? offset : text.size();
-  for (std::size_t i = 0; i < p.offset; ++i) {
-    if (text[i] == '\n') {
-      ++p.line;
-      p.column = 1;
-    } else if (detail::begins_character(text[i])) {
-      ++p.column;
+/// The line and the column of a byte. It counts from the begin of the text, or
+/// from a place before that byte.
+CTLL_EXPORT constexpr source_position
+locate(std::string_view text, std::size_t offset,
+       source_position from = {}) noexcept {
+  const std::size_t to = offset < text.size() ? offset : text.size();
+  for (; from.offset < to; ++from.offset) {
+    if (text[from.offset] == '\n') {
+      ++from.line;
+      from.column = 1;
+    } else if (detail::begins_character(text[from.offset])) {
+      ++from.column;
     }
   }
-  return p;
+  return from;
 }
 
 } // namespace ctlark
