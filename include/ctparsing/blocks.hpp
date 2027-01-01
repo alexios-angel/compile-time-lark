@@ -36,11 +36,13 @@
 
 #if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
-#define CTPARSING_HAS_TABLES
 #ifdef __AVX2__
+#define CTPARSING_HAS_TABLES
 #define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
-#else
+#elif defined(__clang__) || !defined(CTPARSING_IN_A_MODULE)
 // Nobody has told the compiler that there is AVX2, so the program has to ask.
+// In a module, GCC forgets for which processor a function is.
+#define CTPARSING_HAS_TABLES
 #define CTPARSING_ASKS_FOR_TABLES
 #define CTPARSING_FOR_TABLES __attribute__((target("avx2"))) inline
 #endif

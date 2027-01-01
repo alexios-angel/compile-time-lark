@@ -4526,12 +4526,13 @@ struct numbered_name {
 
 // For functions that run once in a program, or only while it compiles. The
 // makers of the fast parser's tables take about a millisecond. To make them
-// faster, compilers took half a second, in each file that reads a text.
+// faster, compilers took half a second, in each file that reads a text. GCC
+// can't be told so in a module.
 
 #if defined(__clang__)
 #define CTPARSING_RUN_ONCE_BEGIN _Pragma("clang optimize off")
 #define CTPARSING_RUN_ONCE_END _Pragma("clang optimize on")
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) && !defined(CTPARSING_IN_A_MODULE)
 #define CTPARSING_RUN_ONCE_BEGIN                                               \
   _Pragma("GCC push_options") _Pragma("GCC optimize(\"O0\")")
 #define CTPARSING_RUN_ONCE_END _Pragma("GCC pop_options")
@@ -9461,11 +9462,13 @@ using constant_tree = basic_node<detail::array_memory<Length>>;
 
 #if defined(__GNUC__) && defined(__SSE2__) && !defined(CTPARSING_NO_SIMD)
 #define CTPARSING_HAS_BLOCKS
-#define CTPARSING_HAS_TABLES
 #ifdef __AVX2__
+#define CTPARSING_HAS_TABLES
 #define CTPARSING_FOR_TABLES CTPARSING_ALWAYS_INLINE
-#else
+#elif defined(__clang__) || !defined(CTPARSING_IN_A_MODULE)
 // Nobody has told the compiler that there is AVX2, so the program has to ask.
+// In a module, GCC forgets for which processor a function is.
+#define CTPARSING_HAS_TABLES
 #define CTPARSING_ASKS_FOR_TABLES
 #define CTPARSING_FOR_TABLES __attribute__((target("avx2"))) inline
 #endif
